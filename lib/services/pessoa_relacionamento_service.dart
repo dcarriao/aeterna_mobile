@@ -82,19 +82,30 @@ class PessoaRelacionamentoService {
       };
       final nomes = <int, String>{};
       final fotos = <int, String>{};
+      final falecidoIds = <int>[];
       if (todosIds.isNotEmpty) {
         final pRows = await PessoaRepository.supabaseClient
             .from('pessoas')
-            .select('id, nome, sobrenome, foto_perfil, situacao')
+            .select('id, nome, sobrenome, foto_perfil, situacao, falecido')
             .inFilter('id', todosIds.toList())
             .neq('situacao', 'inativo');
         for (final r in pRows) {
-          nomes[(r['id'] as num).toInt()] =
+          final id = (r['id'] as num).toInt();
+          nomes[id] =
               '${r['nome'] ?? ''} ${r['sobrenome'] ?? ''}'.trim();
-          final foto = r['foto_perfil'] as String?;
-          if (foto != null && foto.startsWith('http')) {
-            fotos[(r['id'] as num).toInt()] = foto;
+          final foto = PessoaRepository.resolverUrlFoto(
+            r['foto_perfil'] as String?,
+          );
+          if (foto != null) {
+            fotos[id] = foto;
+          } else if (r['falecido'] == true) {
+            falecidoIds.add(id);
           }
+        }
+        if (falecidoIds.isNotEmpty) {
+          final viaMem =
+              await PessoaRepository.fotosPerfilViaMemorial(falecidoIds);
+          fotos.addAll(viaMem);
         }
       }
 
