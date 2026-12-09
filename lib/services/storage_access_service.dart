@@ -27,7 +27,7 @@ class StorageAccessService {
     return value.replaceFirst(RegExp(r'^/+'), '');
   }
 
-  Future<String> signedUrl(String bucket, String path) async {
+  Future<String> signedUrl(String bucket, String path, {int expiresIn = 3600}) async {
     final normalized = normalizePath(path);
     final key = '$bucket/$normalized';
     final cached = _signedUrls[key];
@@ -36,7 +36,17 @@ class StorageAccessService {
     }
     final url = await client.storage
         .from(bucket)
-        .createSignedUrl(normalized, 60 * 60);
+        .createSignedUrl(normalized, expiresIn);
+    try {
+      await client.rpc('record_storage_event', params: {
+        'p_action': 'url_issued',
+        'p_bucket': bucket,
+        'p_path': normalized,
+        'p_metadata': {'ttl_seconds': expiresIn},
+      });
+    } catch (_) {
+      // Access remains governed by Storage; audit failure must not expose data.
+    }
     _signedUrls[key] = _CachedSignedUrl(
       url,
       DateTime.now().add(const Duration(minutes: 50)),
