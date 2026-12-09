@@ -1,0 +1,153 @@
+// M.2.1.B - controlled legacy-to-Supabase-Auth transition.
+// Deploy only after the additive identity migration and secrets are approved.
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const jsonHeaders = {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store',
+};
+const genericFailure = { error: 'authentication_failed' };
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+
+  const url = Deno.env.get('SUPABASE_URL');
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  const bridgeKey = Deno.env.get('AUTH_BRIDGE_HMAC_KEY');
+  if (!url || !serviceKey || !anonKey || !bridgeKey) {
+    return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+  }
+
+  let body: { email?: unknown; password?: unknown };
+  try {
+    body = await req.json();
+  } catch (_) {
+    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+  }
+
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!email || email.length > 320 || !password || password.length > 1024) {
+    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+  }
+
+  const service = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  // The edge gateway is the place for IP/global throttling. This application
+  // rate limit is keyed only by a protected email digest so a client cannot
+  // bypass it by forging forwarding headers.
+  const digest = await hmacHex(bridgeKey, email);
+  const { data: allowed, error: rateError } = await service.rpc('auth_bridge_consume_attempt', {
+    p_key_hmac: digest,
+    p_window_seconds: 900,
+    p_max_attempts: 10,
+  });
+  if (rateError || allowed !== true) {
+    await audit(service, null, 'rate_limited', 'rejected', digest, null, 'rate_limited');
+    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+  }
+
+  const { data: rows, error: peopleError } = await service
+    .from('pessoas')
+    .select('id, auth_user_id, senha_hash, salt, tipo, situacao')
+    .eq('email', email)
+    .eq('tipo', 'humano')
+    .is('merged_into_id', null)
+    .limit(2);
+  if (peopleError || !rows || rows.length !== 1) {
+    await audit(service, null, 'legacy_login', 'rejected', digest, null, 'generic_failure');
+    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+  }
+
+  const person = rows[0] as {
+    id: number; auth_user_id: string | null; senha_hash: string | null;
+    salt: string | null; tipo: string; situacao: string;
+  };
+  let authUserId = person.auth_user_id;
+  const hasLegacyCredential = Boolean(person.senha_hash && person.salt);
+
+  if (hasLegacyCredential) {
+    const calculated = await sha256Hex(`${password}${person.salt}`);
+    if (!constantTimeEqual(calculated, person.senha_hash!)) {
+      await audit(service, person.id, 'legacy_login', 'rejected', digest, authUserId, 'invalid_credentials');
+      return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+    }
+
+    if (authUserId) {
+      const { error } = await service.auth.admin.updateUserById(authUserId, { password });
+      if (error) {
+        await audit(service, person.id, 'identity_link', 'failed', digest, authUserId, 'auth_password_sync_failed');
+        return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+      }
+    } else {
+      const { data: created, error } = await service.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+      });
+      if (error || !created.user) {
+        await audit(service, person.id, 'identity_link', 'failed', digest, null, 'auth_user_create_failed');
+        return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+      }
+      authUserId = created.user.id;
+      const { error: linkError } = await service
+        .from('pessoas')
+        .update({ auth_user_id: authUserId })
+        .eq('id', person.id)
+        .is('auth_user_id', null);
+      if (linkError) {
+        await service.auth.admin.deleteUser(authUserId);
+        await audit(service, person.id, 'identity_link', 'failed', digest, authUserId, 'identity_link_conflict');
+        return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+      }
+    }
+  }
+
+  const publicClient = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: session, error: signInError } = await publicClient.auth.signInWithPassword({ email, password });
+  if (signInError || !session.session || !session.user || !authUserId) {
+    await audit(service, person.id, 'auth_login', 'rejected', digest, authUserId, 'auth_login_failed');
+    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+  }
+
+  await audit(service, person.id, hasLegacyCredential ? 'identity_link' : 'auth_login', 'success', digest, authUserId, null);
+  return new Response(JSON.stringify({
+    access_token: session.session.access_token,
+    refresh_token: session.session.refresh_token,
+    expires_in: session.session.expires_in,
+    token_type: session.session.token_type,
+    user_id: session.user.id,
+    pessoa_id: person.id,
+  }), { status: 200, headers: jsonHeaders });
+});
+
+async function audit(client: ReturnType<typeof createClient>, pessoaId: number | null, eventType: string, status: string, emailHmac: string, authUserId: string | null, errorCode: string | null) {
+  await client.from('auth_identity_migration_events').insert({
+    pessoa_id: pessoaId,
+    event_type: eventType,
+    status,
+    email_hmac: emailHmac,
+    auth_user_id: authUserId,
+    error_code: errorCode,
+    metadata: {},
+  });
+}
+
+async function hmacHex(key: string, value: string): Promise<string> {
+  const cryptoKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, new TextEncoder().encode(value)));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function constantTimeEqual(left: string, right: string): boolean {
+  if (left.length !== right.length) return false;
+  let result = 0;
+  for (let i = 0; i < left.length; i++) result |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return result === 0;
+}
