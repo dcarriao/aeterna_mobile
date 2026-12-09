@@ -12,6 +12,7 @@ import '../services/memory_growth_invitation_service.dart';
 import '../services/memory_growth_scoring_service.dart';
 import '../services/memory_relationship_service.dart';
 import '../services/supabase_service.dart';
+import '../services/storage_access_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/remote_foto.dart';
 import 'curador_screen.dart';
@@ -33,7 +34,8 @@ class MemoriaDetalheScreen extends StatefulWidget {
   final bool somenteLeitura;
 
   final Memoria memoria;
-  final VoidCallback? onEditar; // Mantido para compatibilidade, mas faremos a navegação reativa interna
+  final VoidCallback?
+  onEditar; // Mantido para compatibilidade, mas faremos a navegação reativa interna
 
   /// Sprint K — Lista de memórias conhecidas (passada pela main)
   /// para que "Histórias relacionadas" possa navegar para a memória
@@ -122,13 +124,16 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
     try {
       final todasAsPessoas = await PessoaRepository.listar();
 
-      final famIds = _memoria.familiaresIds ??
+      final famIds =
+          _memoria.familiaresIds ??
           await PessoaRepository.obterFamiliaresDaMemoria(_memoria.id);
 
-      final partIds = _memoria.pessoasIds ??
+      final partIds =
+          _memoria.pessoasIds ??
           await PessoaRepository.obterPessoasDaMemoria(_memoria.id);
 
-      final videoUrl = _memoria.videoUrl ??
+      final videoUrl =
+          _memoria.videoUrl ??
           await PessoaRepository.obterVideoDaMemoria(_memoria.id);
 
       // Sprint G — Enriquecimento: carregar contribuições + flag de aprovação
@@ -140,10 +145,12 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
       final results = await Future.wait(futuros);
       final todasContribuicoes = results[0] as List<Contribuicao>;
       final exigeAprovacao = results[1] as bool;
-      final aprovadas =
-          todasContribuicoes.where((c) => c.aprovado).toList(growable: false);
-      final pendentes =
-          todasContribuicoes.where((c) => c.pendente).toList(growable: false);
+      final aprovadas = todasContribuicoes
+          .where((c) => c.aprovado)
+          .toList(growable: false);
+      final pendentes = todasContribuicoes
+          .where((c) => c.pendente)
+          .toList(growable: false);
 
       if (mounted) {
         setState(() {
@@ -159,8 +166,8 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
             videoUrl: videoUrl,
             // Preservar temVideo: rebuild sem ele (default false) apagava
             // o vídeo na Home/Timeline ao voltar do detalhe (pop(_memoria)).
-            temVideo: _memoria.temVideo ||
-                (videoUrl != null && videoUrl.isNotEmpty),
+            temVideo:
+                _memoria.temVideo || (videoUrl != null && videoUrl.isNotEmpty),
             pessoasIds: partIds,
             isCompartilhada: famIds.isNotEmpty,
             familiaresIds: famIds,
@@ -168,8 +175,12 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
             donoUsuarioId: _memoria.donoUsuarioId,
             compartilhadaPorNome: _memoria.compartilhadaPorNome,
           );
-          _familiares = todasAsPessoas.where((p) => famIds.contains(p.id)).toList();
-          _participantes = todasAsPessoas.where((p) => partIds.contains(p.id)).toList();
+          _familiares = todasAsPessoas
+              .where((p) => famIds.contains(p.id))
+              .toList();
+          _participantes = todasAsPessoas
+              .where((p) => partIds.contains(p.id))
+              .toList();
           _videoUrl = videoUrl;
           _contribuicoesAprovadas = aprovadas;
           _contribuicoesPendentes = pendentes;
@@ -231,12 +242,23 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
     final confirmou = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Excluir história', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800)),
-        content: const Text('Tem certeza de que deseja excluir esta história do seu legado para sempre? Esta ação não pode ser desfeita.'),
+        title: const Text(
+          'Excluir história',
+          style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800),
+        ),
+        content: const Text(
+          'Tem certeza de que deseja excluir esta história do seu legado para sempre? Esta ação não pode ser desfeita.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w700)),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(
+                color: AppColors.roxo,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -256,7 +278,9 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
         if (mounted) {
           setState(() => _carregandoDados = false);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Não foi possível excluir a história.')),
+            const SnackBar(
+              content: Text('Não foi possível excluir a história.'),
+            ),
           );
         }
       }
@@ -274,7 +298,9 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
         builder: (_) => MemoriaContribuicaoScreen(
           memoriaId: _memoria.id!,
           memoriaTitulo: _memoria.titulo,
-          usuarioDonoId: _souDono ? SupabaseService.usuarioId : (_memoria.donoUsuarioId ?? SupabaseService.usuarioId),
+          usuarioDonoId: _souDono
+              ? SupabaseService.usuarioId
+              : (_memoria.donoUsuarioId ?? SupabaseService.usuarioId),
           aprovacaoObrigatoria: _aprovacaoObrigatoria,
         ),
       ),
@@ -284,7 +310,10 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
     }
   }
 
-  Future<void> _moderarContribuicaoMemoria(Contribuicao c, bool aprovado) async {
+  Future<void> _moderarContribuicaoMemoria(
+    Contribuicao c,
+    bool aprovado,
+  ) async {
     if (!_souDono) return;
     try {
       await _supabase.moderarContribuicao(
@@ -294,17 +323,21 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(aprovado
-              ? 'Contribuição aprovada — agora aparece na história.'
-              : 'Contribuição rejeitada.')),
+          SnackBar(
+            content: Text(
+              aprovado
+                  ? 'Contribuição aprovada — agora aparece na história.'
+                  : 'Contribuição rejeitada.',
+            ),
+          ),
         );
       }
       _carregarDados();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao moderar: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao moderar: $e')));
       }
     }
   }
@@ -331,8 +364,9 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
 
   Future<void> _dispensarConviteComplemento() async {
     if (_conviteCuradorComplemento == null) return;
-    await MemoryGrowthScoringService.instance
-        .dispensarConvite(_conviteCuradorComplemento!.memoria.memoriaId);
+    await MemoryGrowthScoringService.instance.dispensarConvite(
+      _conviteCuradorComplemento!.memoria.memoriaId,
+    );
     if (mounted) {
       setState(() => _conviteCuradorComplemento = null);
     }
@@ -480,7 +514,8 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
         .where((c) => c.pontos > 0)
         .map((c) => c.nome.toLowerCase())
         .toList();
-    if (positivos.isEmpty) return 'O Curador percebeu que esta história pode crescer.';
+    if (positivos.isEmpty)
+      return 'O Curador percebeu que esta história pode crescer.';
     if (positivos.any((p) => p.contains('colaborador'))) {
       return 'Existem familiares cadastrados para essa história que ainda não contribuíram.';
     }
@@ -503,7 +538,11 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
     final children = <Widget>[
       Row(
         children: [
-          const Icon(Icons.history_edu_outlined, color: AppColors.dourado, size: 20),
+          const Icon(
+            Icons.history_edu_outlined,
+            color: AppColors.dourado,
+            size: 20,
+          ),
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
@@ -576,10 +615,12 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
     final pendentesVisiveis = _souDono
         ? _contribuicoesPendentes
         : _contribuicoesPendentes
-            .where((c) =>
-                emailSessao.isNotEmpty &&
-                c.usuarioContribuidorEmail.toLowerCase() == emailSessao)
-            .toList();
+              .where(
+                (c) =>
+                    emailSessao.isNotEmpty &&
+                    c.usuarioContribuidorEmail.toLowerCase() == emailSessao,
+              )
+              .toList();
     if (pendentesVisiveis.isNotEmpty) {
       children.add(const SizedBox(height: 24));
       children.add(const Divider());
@@ -602,7 +643,11 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
           _souDono
               ? 'Aprove ou rejeite contribuições dos seus familiares para que passem a fazer parte da história.'
               : 'O dono da memória ainda precisa aprovar. Elas continuam salvas.',
-          style: const TextStyle(color: Color(0xFF7A7280), fontSize: 12, height: 1.4),
+          style: const TextStyle(
+            color: Color(0xFF7A7280),
+            fontSize: 12,
+            height: 1.4,
+          ),
         ),
       );
       children.add(const SizedBox(height: 12));
@@ -629,7 +674,11 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
               Expanded(
                 child: Text(
                   'Esta história ainda não foi enriquecida por outras pessoas. Convide familiares para começar.',
-                  style: TextStyle(color: Color(0xFF7A7280), fontSize: 13, height: 1.4),
+                  style: TextStyle(
+                    color: Color(0xFF7A7280),
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
                 ),
               ),
             ],
@@ -659,8 +708,18 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
 
   String _formatarMes(DateTime data) {
     const meses = [
-      'jan', 'fev', 'mar', 'abr', 'mai', 'jun',
-      'jul', 'ago', 'set', 'out', 'nov', 'dez',
+      'jan',
+      'fev',
+      'mar',
+      'abr',
+      'mai',
+      'jun',
+      'jul',
+      'ago',
+      'set',
+      'out',
+      'nov',
+      'dez',
     ];
     return '${meses[data.month - 1]} ${data.year}';
   }
@@ -733,8 +792,10 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                         height: 100,
                         color: const Color(0xFFF0EAF5),
                         child: const Center(
-                          child: Icon(Icons.image_not_supported_outlined,
-                              color: AppColors.roxo),
+                          child: Icon(
+                            Icons.image_not_supported_outlined,
+                            color: AppColors.roxo,
+                          ),
                         ),
                       ),
                     ),
@@ -795,7 +856,10 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
           child: SizedBox(
             width: 24,
             height: 24,
-            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.roxo),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.roxo,
+            ),
           ),
         ),
       );
@@ -863,8 +927,7 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: const Color(0x1AD4A84F),
                   borderRadius: BorderRadius.circular(6),
@@ -882,25 +945,30 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
           ),
           if (legendas.isNotEmpty) ...[
             const SizedBox(height: 8),
-            ...legendas.map((s) => Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.check_circle_outline,
-                          size: 14, color: AppColors.verdeApoio),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          s,
-                          style: const TextStyle(
-                            color: Color(0xFF625B67),
-                            fontSize: 12,
-                          ),
+            ...legendas.map(
+              (s) => Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline,
+                      size: 14,
+                      color: AppColors.verdeApoio,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        s,
+                        style: const TextStyle(
+                          color: Color(0xFF625B67),
+                          fontSize: 12,
                         ),
                       ),
-                    ],
-                  ),
-                )),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
           const SizedBox(height: 8),
           Align(
@@ -924,9 +992,9 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
     final callback = widget.onAbrirMemoria;
     if (mems == null || callback == null) return;
     final m = mems.cast<Memoria?>().firstWhere(
-          (x) => x?.id == outroId,
-          orElse: () => null,
-        );
+      (x) => x?.id == outroId,
+      orElse: () => null,
+    );
     if (m == null) return;
     callback(m);
   }
@@ -938,14 +1006,21 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFD4A84F).withValues(alpha: 0.5), width: 1.4),
+        border: Border.all(
+          color: const Color(0xFFD4A84F).withValues(alpha: 0.5),
+          width: 1.4,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.hourglass_top_outlined, color: AppColors.dourado, size: 16),
+              const Icon(
+                Icons.hourglass_top_outlined,
+                color: AppColors.dourado,
+                size: 16,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -971,17 +1046,18 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
             const SizedBox(height: 8),
             Text(
               c.texto!,
-              style: const TextStyle(color: Color(0xFF625B67), fontSize: 13, height: 1.4),
+              style: const TextStyle(
+                color: Color(0xFF625B67),
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
           ],
           if (c.tipoContribuicao == 'foto' && c.arquivoUrl != null) ...[
             const SizedBox(height: 8),
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: RemoteFoto.card(
-                url: c.arquivoUrl!,
-                height: 140,
-              ),
+              child: RemoteFoto.card(url: c.arquivoUrl!, height: 140),
             ),
           ],
           const SizedBox(height: 12),
@@ -1114,7 +1190,9 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 6),
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
                               decoration: BoxDecoration(
                                 color: const Color(0x262B1747),
                                 borderRadius: BorderRadius.circular(8),
@@ -1122,8 +1200,11 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.people_alt_outlined,
-                                      size: 14, color: AppColors.roxo),
+                                  const Icon(
+                                    Icons.people_alt_outlined,
+                                    size: 14,
+                                    color: AppColors.roxo,
+                                  ),
                                   const SizedBox(width: 6),
                                   Text(
                                     'Compartilhada por '
@@ -1148,7 +1229,9 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 6),
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
                               decoration: BoxDecoration(
                                 color: const Color(0x26D4A84F),
                                 borderRadius: BorderRadius.circular(8),
@@ -1156,8 +1239,11 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                               child: const Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.share_outlined,
-                                      size: 14, color: AppColors.dourado),
+                                  Icon(
+                                    Icons.share_outlined,
+                                    size: 14,
+                                    color: AppColors.dourado,
+                                  ),
                                   SizedBox(width: 6),
                                   Text(
                                     'Compartilhada',
@@ -1255,12 +1341,17 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                                       ? MemoryImage(p.fotoBytes!)
                                       : null,
                                   child: p.fotoBytes == null
-                                      ? const Icon(Icons.person,
-                                          size: 14, color: AppColors.roxo)
+                                      ? const Icon(
+                                          Icons.person,
+                                          size: 14,
+                                          color: AppColors.roxo,
+                                        )
                                       : null,
                                 ),
-                                label: Text(p.nome,
-                                    style: const TextStyle(fontSize: 12)),
+                                label: Text(
+                                  p.nome,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
                                 visualDensity: VisualDensity.compact,
                               );
                             }).toList(),
@@ -1281,7 +1372,9 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                             children: _analise.valores.map((v) {
                               return Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 5),
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFF5E6E8),
                                   borderRadius: BorderRadius.circular(6),
@@ -1317,9 +1410,11 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                                   children: [
                                     const Padding(
                                       padding: EdgeInsets.only(top: 2),
-                                      child: Icon(Icons.check,
-                                          size: 14,
-                                          color: AppColors.verdeApoio),
+                                      child: Icon(
+                                        Icons.check,
+                                        size: 14,
+                                        color: AppColors.verdeApoio,
+                                      ),
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -1359,11 +1454,17 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                                       ? MemoryImage(f.fotoBytes!)
                                       : null,
                                   child: f.fotoBytes == null
-                                      ? const Icon(Icons.person,
-                                          size: 14, color: AppColors.roxo)
+                                      ? const Icon(
+                                          Icons.person,
+                                          size: 14,
+                                          color: AppColors.roxo,
+                                        )
                                       : null,
                                 ),
-                                label: Text(f.nome, style: const TextStyle(fontSize: 13)),
+                                label: Text(
+                                  f.nome,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
                                 visualDensity: VisualDensity.compact,
                               );
                             }).toList(),
@@ -1414,7 +1515,10 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
                           onPressed: _abrirTelaContribuicao,
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.roxo,
-                            side: const BorderSide(color: AppColors.roxo, width: 1.4),
+                            side: const BorderSide(
+                              color: AppColors.roxo,
+                              width: 1.4,
+                            ),
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             minimumSize: const Size.fromHeight(50),
                             shape: RoundedRectangleBorder(
@@ -1509,12 +1613,12 @@ class _CategoriaBadge extends StatelessWidget {
   final String categoria;
 
   String get _label => switch (categoria) {
-        'familia' => 'Família',
-        'aprendizados' => 'Aprendizados',
-        'viagens' => 'Viagens',
-        'tradicoes' => 'Tradições',
-        _ => 'Momentos',
-      };
+    'familia' => 'Família',
+    'aprendizados' => 'Aprendizados',
+    'viagens' => 'Viagens',
+    'tradicoes' => 'Tradições',
+    _ => 'Momentos',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -1524,11 +1628,14 @@ class _CategoriaBadge extends StatelessWidget {
         color: const Color(0xFFF5E6E8),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(_label,
-          style: const TextStyle(
-              color: Color(0xFF8B5E6B),
-              fontSize: 12,
-              fontWeight: FontWeight.w600)),
+      child: Text(
+        _label,
+        style: const TextStyle(
+          color: Color(0xFF8B5E6B),
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
@@ -1550,14 +1657,32 @@ class _VideoInlineState extends State<_VideoInline> {
   @override
   void initState() {
     super.initState();
-    final c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _iniciar();
+  }
+
+  Future<void> _iniciar() async {
+    final normalized =
+        PessoaRepository.resolverUrlFoto(widget.url) ?? widget.url;
+    final resolved = Uri.tryParse(normalized)?.hasScheme == true
+        ? normalized
+        : await StorageAccessService(
+            PessoaRepository.supabaseClient,
+          ).signedUrl('fotos', normalized);
+    final c = VideoPlayerController.networkUrl(Uri.parse(resolved));
+    if (!mounted) {
+      await c.dispose();
+      return;
+    }
     _ctrl = c;
-    c.initialize().then((_) {
-      if (mounted) setState(() {});
-    }).catchError((e) {
-      print('[VIDEO] erro ao inicializar: $e');
-      if (mounted) setState(() => _erro = true);
-    });
+    c
+        .initialize()
+        .then((_) {
+          if (mounted) setState(() {});
+        })
+        .catchError((e) {
+          print('[VIDEO] erro ao inicializar: $e');
+          if (mounted) setState(() => _erro = true);
+        });
     c.setLooping(false);
   }
 
@@ -1573,8 +1698,10 @@ class _VideoInlineState extends State<_VideoInline> {
     if (_erro) {
       return const Padding(
         padding: EdgeInsets.all(12),
-        child: Text('Não foi possível carregar o vídeo.',
-            style: TextStyle(color: Color(0xFF7A7280))),
+        child: Text(
+          'Não foi possível carregar o vídeo.',
+          style: TextStyle(color: Color(0xFF7A7280)),
+        ),
       );
     }
     if (c == null || !c.value.isInitialized) {
@@ -1582,23 +1709,25 @@ class _VideoInlineState extends State<_VideoInline> {
         height: 180,
         child: Center(
           child: CircularProgressIndicator(
-              strokeWidth: 2, color: AppColors.roxo),
+            strokeWidth: 2,
+            color: AppColors.roxo,
+          ),
         ),
       );
     }
     return Column(
       children: [
         GestureDetector(
-          onTap: () => setState(
-              () => c.value.isPlaying ? c.pause() : c.play()),
+          onTap: () => setState(() => c.value.isPlaying ? c.pause() : c.play()),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Stack(
               alignment: Alignment.center,
               children: [
                 AspectRatio(
-                  aspectRatio:
-                      c.value.aspectRatio == 0 ? 16 / 9 : c.value.aspectRatio,
+                  aspectRatio: c.value.aspectRatio == 0
+                      ? 16 / 9
+                      : c.value.aspectRatio,
                   child: VideoPlayer(c),
                 ),
                 if (!c.value.isPlaying)
@@ -1608,15 +1737,21 @@ class _VideoInlineState extends State<_VideoInline> {
                       shape: BoxShape.circle,
                     ),
                     padding: const EdgeInsets.all(14),
-                    child: const Icon(Icons.play_arrow,
-                        color: Colors.white, size: 36),
+                    child: const Icon(
+                      Icons.play_arrow,
+                      color: Colors.white,
+                      size: 36,
+                    ),
                   ),
               ],
             ),
           ),
         ),
-        VideoProgressIndicator(c, allowScrubbing: true,
-            padding: const EdgeInsets.only(top: 8)),
+        VideoProgressIndicator(
+          c,
+          allowScrubbing: true,
+          padding: const EdgeInsets.only(top: 8),
+        ),
       ],
     );
   }

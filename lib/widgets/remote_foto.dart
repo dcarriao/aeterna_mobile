@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/pessoa.dart';
+import '../services/storage_access_service.dart';
 
 /// Foto remota (Supabase Storage / URL http) decodificada no tamanho de
 /// exibição — evita baixar+decodificar originais de vários MB em listas.
@@ -28,12 +29,12 @@ class RemoteFoto extends StatelessWidget {
     this.errorBuilder,
     this.gaplessPlayback = true,
     super.key,
-  })  : width = size,
-        height = size,
-        fit = BoxFit.cover,
-        alignment = Alignment.center,
-        decodeLogicalWidth = size,
-        decodeLogicalHeight = size;
+  }) : width = size,
+       height = size,
+       fit = BoxFit.cover,
+       alignment = Alignment.center,
+       decodeLogicalWidth = size,
+       decodeLogicalHeight = size;
 
   /// Card de lista (capa ~largura da tela × altura fixa, ou só largura se
   /// [height] for null — ex.: dentro de [AspectRatio]).
@@ -45,9 +46,9 @@ class RemoteFoto extends StatelessWidget {
     this.errorBuilder,
     this.gaplessPlayback = true,
     super.key,
-  })  : width = double.infinity,
-        decodeLogicalWidth = null,
-        decodeLogicalHeight = null;
+  }) : width = double.infinity,
+       decodeLogicalWidth = null,
+       decodeLogicalHeight = null;
 
   /// Hero / detalhe (contain ou cover, decode limitado à largura da tela).
   const RemoteFoto.hero({
@@ -59,8 +60,8 @@ class RemoteFoto extends StatelessWidget {
     this.errorBuilder,
     this.gaplessPlayback = true,
     super.key,
-  })  : decodeLogicalWidth = null,
-        decodeLogicalHeight = null;
+  }) : decodeLogicalWidth = null,
+       decodeLogicalHeight = null;
 
   final String url;
   final double? width;
@@ -100,15 +101,36 @@ class RemoteFoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvida = PessoaRepository.resolverUrlFoto(url) ?? url;
+    return FutureBuilder<String>(
+      future: _resolveUrl(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return _placeholder();
+        }
+        return _buildImage(context, snapshot.data!);
+      },
+    );
+  }
+
+  Future<String> _resolveUrl() async {
+    final normalized = PessoaRepository.resolverUrlFoto(url) ?? url;
+    if (Uri.tryParse(normalized)?.hasScheme == true) return normalized;
+    return StorageAccessService(
+      PessoaRepository.supabaseClient,
+    ).signedUrl('fotos', normalized);
+  }
+
+  Widget _buildImage(BuildContext context, String resolvida) {
     final screenW = MediaQuery.sizeOf(context).width;
 
-    final logicalW = decodeLogicalWidth ??
+    final logicalW =
+        decodeLogicalWidth ??
         (width != null && width!.isFinite ? width! : screenW);
     // NUNCA passar cacheWidth E cacheHeight iguais: o decode ESTICA a
     // imagem para o retângulo exato (fotos de perfil ficam achatadas).
     // Decode só pela largura; BoxFit.cover recorta no viewport quadrado.
-    final logicalH = (decodeLogicalWidth != null &&
+    final logicalH =
+        (decodeLogicalWidth != null &&
             decodeLogicalHeight != null &&
             decodeLogicalWidth == decodeLogicalHeight)
         ? null
@@ -131,27 +153,26 @@ class RemoteFoto extends StatelessWidget {
         if (wasSynchronouslyLoaded || frame != null) return child;
         final w = width != null && width!.isFinite ? width : null;
         final h = height != null && height!.isFinite ? height : null;
-        return ColoredBox(
-          color: const Color(0xFFF0EAF5),
-          child: SizedBox(width: w, height: h),
-        );
+        return _placeholder(width: w, height: h);
       },
-      errorBuilder: errorBuilder ??
+      errorBuilder:
+          errorBuilder ??
           (context, error, stackTrace) {
             final w = width != null && width!.isFinite ? width : null;
             final h = height != null && height!.isFinite ? height : null;
-            return ColoredBox(
-              color: const Color(0xFFF0EAF5),
-              child: SizedBox(
-                width: w,
-                height: h,
-                child: const Center(
-                  child: Icon(Icons.image_outlined,
-                      color: Color(0xFF6B4C8A), size: 28),
-                ),
-              ),
-            );
+            return _placeholder(width: w, height: h);
           },
     );
   }
+
+  Widget _placeholder({double? width, double? height}) => ColoredBox(
+    color: const Color(0xFFF0EAF5),
+    child: SizedBox(
+      width: width ?? this.width,
+      height: height ?? this.height,
+      child: const Center(
+        child: Icon(Icons.image_outlined, color: Color(0xFF6B4C8A), size: 28),
+      ),
+    ),
+  );
 }

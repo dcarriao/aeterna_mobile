@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:video_player/video_player.dart';
+import '../services/storage_access_service.dart';
 
 import '../models/memoria.dart';
 import '../models/pessoa.dart';
@@ -32,18 +33,20 @@ class _MemoryCardState extends State<MemoryCard> {
     final renderer = m.foto != null || m.fotoUrl != null
         ? 'foto'
         : (m.temVideo && m.videoUrl != null)
-            ? 'video'
-            : (m.temVideo)
-                ? 'video_sem_url'
-                : 'sem_midia';
+        ? 'video'
+        : (m.temVideo)
+        ? 'video_sem_url'
+        : 'sem_midia';
 
-    print('[HOME_MEDIA] memoria_id=${m.id ?? -1} '
-        'titulo="${m.titulo}" '
-        'fotos=${m.fotoUrl != null ? 1 : 0} '
-        'videos=${m.temVideo ? 1 : 0} '
-        'video_url=${m.videoUrl ?? "NULL"} '
-        'thumbnail=${m.temVideo && m.videoUrl != null ? "video_player" : "NULL"} '
-        'renderer=$renderer');
+    print(
+      '[HOME_MEDIA] memoria_id=${m.id ?? -1} '
+      'titulo="${m.titulo}" '
+      'fotos=${m.fotoUrl != null ? 1 : 0} '
+      'videos=${m.temVideo ? 1 : 0} '
+      'video_url=${m.videoUrl ?? "NULL"} '
+      'thumbnail=${m.temVideo && m.videoUrl != null ? "video_player" : "NULL"} '
+      'renderer=$renderer',
+    );
 
     return GestureDetector(
       onTap: widget.onLer,
@@ -69,8 +72,11 @@ class _MemoryCardState extends State<MemoryCard> {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 child: Row(
                   children: [
-                    const Icon(Icons.people_alt_outlined,
-                        size: 14, color: AppColors.roxo),
+                    const Icon(
+                      Icons.people_alt_outlined,
+                      size: 14,
+                      color: AppColors.roxo,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       'Compartilhada por ${widget.compartilhadaPorNome}',
@@ -83,15 +89,15 @@ class _MemoryCardState extends State<MemoryCard> {
                   ],
                 ),
               ),
-            if (widget.compartilhadaPorNome != null)
-              const SizedBox(height: 10),
+            if (widget.compartilhadaPorNome != null) const SizedBox(height: 10),
             if (m.foto != null)
               _buildFotoMemory(m.foto!)
             else if (m.fotoUrl != null)
               _buildFotoNetwork(m.fotoUrl!)
             else if (m.temVideo && m.videoUrl != null)
               VideoFramePreview(
-                url: PessoaRepository.resolverUrlFoto(m.videoUrl) ?? m.videoUrl!,
+                url:
+                    PessoaRepository.resolverUrlFoto(m.videoUrl) ?? m.videoUrl!,
                 height: 200,
               )
             else if (m.temVideo)
@@ -103,27 +109,40 @@ class _MemoryCardState extends State<MemoryCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(m.titulo,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: AppColors.roxo,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800)),
+                  Text(
+                    m.titulo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.roxo,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      const Icon(Icons.calendar_today_outlined,
-                          size: 13, color: AppColors.dourado),
+                      const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 13,
+                        color: AppColors.dourado,
+                      ),
                       const SizedBox(width: 5),
-                      Text(DateFormat('dd/MM/yyyy').format(m.criadaEm),
-                          style: const TextStyle(
-                              color: Color(0xFF817987), fontSize: 12)),
+                      Text(
+                        DateFormat('dd/MM/yyyy').format(m.criadaEm),
+                        style: const TextStyle(
+                          color: Color(0xFF817987),
+                          fontSize: 12,
+                        ),
+                      ),
                       const SizedBox(width: 12),
                       _CategoriaChip(categoria: m.categoria),
                       const Spacer(),
-                      Icon(Icons.arrow_forward_ios,
-                          size: 12, color: Colors.grey.shade400),
+                      Icon(
+                        Icons.arrow_forward_ios,
+                        size: 12,
+                        color: Colors.grey.shade400,
+                      ),
                     ],
                   ),
                 ],
@@ -162,8 +181,11 @@ class _MemoryCardState extends State<MemoryCard> {
           errorBuilder: (_, _, _) => Container(
             color: const Color(0xFFF0EAF5),
             child: const Center(
-              child: Icon(Icons.image_outlined,
-                  color: AppColors.roxo, size: 32),
+              child: Icon(
+                Icons.image_outlined,
+                color: AppColors.roxo,
+                size: 32,
+              ),
             ),
           ),
         ),
@@ -184,8 +206,10 @@ class _MemoryCardState extends State<MemoryCard> {
             children: [
               Icon(Icons.videocam_outlined, color: Colors.white38, size: 32),
               SizedBox(height: 8),
-              Text('Video indisponivel',
-                  style: TextStyle(color: Colors.white38, fontSize: 12)),
+              Text(
+                'Video indisponivel',
+                style: TextStyle(color: Colors.white38, fontSize: 12),
+              ),
             ],
           ),
         ),
@@ -197,11 +221,7 @@ class _MemoryCardState extends State<MemoryCard> {
 /// Preview de vídeo sem `video_thumbnail` (quebrado no Gradle 9):
 /// carrega o primeiro frame via [video_player] e pausa.
 class VideoFramePreview extends StatefulWidget {
-  const VideoFramePreview({
-    required this.url,
-    this.height = 200,
-    super.key,
-  });
+  const VideoFramePreview({required this.url, this.height = 200, super.key});
 
   final String url;
   final double height;
@@ -223,7 +243,12 @@ class _VideoFramePreviewState extends State<VideoFramePreview> {
   Future<void> _iniciar() async {
     try {
       final raw = widget.url;
-      final resolvida = PessoaRepository.resolverUrlFoto(raw) ?? raw;
+      final normalized = PessoaRepository.resolverUrlFoto(raw) ?? raw;
+      final resolvida = Uri.tryParse(normalized)?.hasScheme == true
+          ? normalized
+          : await StorageAccessService(
+              PessoaRepository.supabaseClient,
+            ).signedUrl('fotos', normalized);
       final c = VideoPlayerController.networkUrl(Uri.parse(resolvida));
       await c.initialize();
       await c.seekTo(Duration.zero);
@@ -303,12 +328,12 @@ class _CategoriaChip extends StatelessWidget {
   final String categoria;
 
   String get _label => switch (categoria) {
-        'familia' => 'Familia',
-        'aprendizados' => 'Aprendizados',
-        'viagens' => 'Viagens',
-        'tradicoes' => 'Tradicoes',
-        _ => 'Momentos',
-      };
+    'familia' => 'Familia',
+    'aprendizados' => 'Aprendizados',
+    'viagens' => 'Viagens',
+    'tradicoes' => 'Tradicoes',
+    _ => 'Momentos',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -318,11 +343,14 @@ class _CategoriaChip extends StatelessWidget {
         color: const Color(0xFFF5E6E8),
         borderRadius: BorderRadius.circular(5),
       ),
-      child: Text(_label,
-          style: const TextStyle(
-              color: Color(0xFF8B5E6B),
-              fontSize: 11,
-              fontWeight: FontWeight.w600)),
+      child: Text(
+        _label,
+        style: const TextStyle(
+          color: Color(0xFF8B5E6B),
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

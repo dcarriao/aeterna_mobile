@@ -293,6 +293,7 @@ class PessoaRepository {
     try {
       if (isConfigured) await _supabase.auth.signOut();
     } finally {
+      StorageAccessService.clearCache();
       await _secureStorage.delete(key: _authRefreshTokenKey);
       await _secureStorage.delete(key: _authSessionModeKey);
     }
@@ -690,7 +691,7 @@ class PessoaRepository {
             fileOptions: FileOptions(contentType: 'video/mp4', upsert: false),
           );
 
-    final publicUrl = StorageAccessService.normalizePath(caminho);
+      final publicUrl = StorageAccessService.normalizePath(caminho);
 
       final video = await _supabase
           .from('videos')

@@ -4,7 +4,9 @@ class StorageAccessService {
   StorageAccessService(this.client);
 
   final SupabaseClient client;
-  final Map<String, _CachedSignedUrl> _signedUrls = {};
+  static final Map<String, _CachedSignedUrl> _signedUrls = {};
+
+  static void clearCache() => _signedUrls.clear();
 
   static String normalizePath(String path) {
     var value = path.trim();
