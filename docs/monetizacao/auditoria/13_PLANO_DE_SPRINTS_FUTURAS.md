@@ -125,6 +125,63 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.
 
+## Programa Parceiros aEterna
+
+Bloco aprovado para o roadmap futuro. Nenhuma etapa foi implementada nesta
+sprint; percentuais, descontos, niveis, base de calculo e assinaturas anuais
+serao definidos em M.20.
+
+### M.20 — Arquitetura e regras comerciais do programa
+Definir regras, percentuais, descontos, niveis, base de calculo, carencia e
+tratamento de assinaturas anuais.
+
+### M.21 — Cadastro de parceiros e cupons personalizados
+Cadastro gratuito, botao "Seja nosso parceiro" e cupons personalizados.
+
+### M.22 — Links de indicacao e atribuicao de assinaturas
+Links rastreaveis e atribuicao segura de novos assinantes indicados.
+
+### M.23 — Integracao de descontos com Apple e Google
+Integrar desconto com os fluxos de StoreKit e Google Play sem autoridade no
+cliente.
+
+### M.24 — Motor de comissoes recorrentes e progressivas
+Calcular comissoes recorrentes sobre assinaturas pagas elegiveis e permitir
+remuneracao progressiva conforme regras aprovadas.
+
+### M.25 — Carencia, estornos e prevencao de fraudes
+Aplicar bonus apos a terceira mensalidade efetivamente paga e tratar estornos,
+duplicidades, autoindicacao e fraude.
+
+### M.26 — Interface mobile e painel do parceiro
+Expor cadastro, links, cupons, saldo e status por interface autorizada.
+
+### M.27 — Pagamentos via Pix e conciliacao financeira
+Liquidar pagamentos via Pix e conciliar financeiramente com trilha auditavel.
+
+### M.28 — Termos de participacao e obrigacoes fiscais
+Definir aceite, responsabilidades, documentos e obrigacoes fiscais.
+
+### M.29 — Testes integrados e lancamento
+Testar atribuicao, descontos, comissoes, carencia, estornos, Pix e lancamento.
+
+### Premissas aprovadas
+
+- Cadastro gratuito e botao "Seja nosso parceiro".
+- Cupons personalizados e links de indicacao.
+- Desconto para novos assinantes indicados.
+- Bonus correspondente a receita do primeiro mes, liberado apos a terceira
+  mensalidade efetivamente paga.
+- Comissoes recorrentes sobre assinaturas pagas elegiveis.
+- Possibilidade de remuneracao progressiva.
+- Pagamentos via Pix.
+- Proibicao de autoindicacao, duplicidade de comissoes e remuneracao por
+  recrutamento de parceiros.
+
+O programa deve ser considerado nas decisoes arquiteturais de M.14, M.15 e
+M.16, especialmente em atribuicao, webhooks, idempotencia, estornos e
+conciliacao. Nao implementar agora.
+
 ---
 
 ## Ordem recomendada (crítica)
