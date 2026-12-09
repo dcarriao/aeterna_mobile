@@ -6,6 +6,7 @@ import 'package:supabase/supabase.dart';
 
 import 'convite_familiar.dart';
 import 'memoria.dart';
+import '../services/storage_access_service.dart';
 
 class Pessoa {
   Pessoa({
@@ -26,8 +27,8 @@ class Pessoa {
     this.falecido = false,
     DateTime? createdAt,
     int? id,
-  })  : id = id ?? DateTime.now().millisecondsSinceEpoch,
-        createdAt = createdAt ?? DateTime.now();
+  }) : id = id ?? DateTime.now().millisecondsSinceEpoch,
+       createdAt = createdAt ?? DateTime.now();
 
   final int id;
   final String nome;
@@ -81,6 +82,7 @@ class Pessoa {
     if (r.isEmpty) return e;
     return '$e • $r';
   }
+
   bool get isAutenticavel => isHumano && authUserId != null;
 
   Pessoa copyWith({String? fotoBase64}) {
@@ -129,10 +131,12 @@ class Pessoa {
     final criadaEm = map['created_at'] != null
         ? DateTime.tryParse('${map['created_at']}')
         : (map['data_criacao'] != null
-            ? DateTime.tryParse('${map['data_criacao']}')
-            : null);
+              ? DateTime.tryParse('${map['data_criacao']}')
+              : null);
     return Pessoa(
-      id: map['id'] is int ? map['id'] as int : int.tryParse('${map['id']}') ?? 0,
+      id: map['id'] is int
+          ? map['id'] as int
+          : int.tryParse('${map['id']}') ?? 0,
       nome: (map['nome'] as String?) ?? '',
       apelido: (map['sobrenome'] as String?) ?? (map['apelido'] as String?),
       parentesco: (map['parentesco'] as String?) ?? '',
@@ -142,7 +146,8 @@ class Pessoa {
       dataNascimento: map['data_nascimento'] != null
           ? DateTime.tryParse('${map['data_nascimento']}')
           : null,
-      fotoBase64: (map['foto_perfil'] as String?) ?? (map['fotoBase64'] as String?),
+      fotoBase64:
+          (map['foto_perfil'] as String?) ?? (map['fotoBase64'] as String?),
       email: map['email'] as String?,
       telefone: map['telefone'] as String?,
       authUserId: map['auth_user_id'] as String?,
@@ -163,7 +168,7 @@ class PessoaRepository {
     defaultValue: 'https://zfpvfljmnlgsqiqdxmka.supabase.co',
   );
   static const _anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
-  
+
   // ID de usuário dinâmico para isolamento de dados
   static int usuarioId = 2;
 
@@ -217,9 +222,7 @@ class PessoaRepository {
     final client = SupabaseClient(
       _url,
       _anonKey,
-      authOptions: const AuthClientOptions(
-        authFlowType: AuthFlowType.implicit,
-      ),
+      authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
     client.auth.onAuthStateChange.listen((event) {
       if (event.event == AuthChangeEvent.signedOut) {
@@ -404,7 +407,9 @@ class PessoaRepository {
           .from('pessoas_relacionamentos')
           .select('pessoa_a_id, pessoa_b_id')
           .or('pessoa_a_id.eq.$usuarioId,pessoa_b_id.eq.$usuarioId');
-      print('[PERF] query=listar.relacionamentos duracao_ms=${sw.elapsedMilliseconds} linhas=${relRows.length}');
+      print(
+        '[PERF] query=listar.relacionamentos duracao_ms=${sw.elapsedMilliseconds} linhas=${relRows.length}',
+      );
       final ids = <int>{usuarioId};
       for (final r in relRows) {
         ids.add((r['pessoa_a_id'] as num).toInt());
@@ -416,13 +421,16 @@ class PessoaRepository {
       final rows = await _supabase
           .from('pessoas')
           .select(
-              'id, nome, sobrenome, email, telefone, tipo, especie, raca, '
-              'data_nascimento, foto_perfil, situacao, falecido, created_at, '
-              'criado_por_id')
+            'id, nome, sobrenome, email, telefone, tipo, especie, raca, '
+            'data_nascimento, foto_perfil, situacao, falecido, created_at, '
+            'criado_por_id',
+          )
           .inFilter('id', ids.toList())
           .neq('situacao', 'inativo')
           .order('nome');
-      print('[PERF] query=listar.pessoas duracao_ms=${t2.elapsedMilliseconds} linhas=${rows.length} total_ms=${sw.elapsedMilliseconds}');
+      print(
+        '[PERF] query=listar.pessoas duracao_ms=${t2.elapsedMilliseconds} linhas=${rows.length} total_ms=${sw.elapsedMilliseconds}',
+      );
       final pessoas = rows.map((r) => Pessoa.fromMap(r)).toList();
       final semFoto = [
         for (final p in pessoas)
@@ -444,17 +452,24 @@ class PessoaRepository {
   static Future<int?> salvar(Pessoa pessoa, {bool isUpdate = false}) async {
     if (!isConfigured) return null;
 
-    print('[PessoaRepo] salvar() isUpdate=$isUpdate nome=${pessoa.nome} id=${pessoa.id}');
-    
+    print(
+      '[PessoaRepo] salvar() isUpdate=$isUpdate nome=${pessoa.nome} id=${pessoa.id}',
+    );
+
     String? fotoUrl = pessoa.fotoUrl;
-    
+
     // Se houver bytes locais de foto nova, faz o upload para o Storage primeiro.
     // S.9.3.1 — uploadFoto() é puro (só sobe o arquivo e retorna a URL).
     // A URL é gravada APENAS na linha desta pessoa (filtro id = pessoa.id
     // abaixo). Nunca toca em pessoas.id = usuarioId.
     if (pessoa.fotoBytes != null) {
-      print('[PET_PHOTO] pet_id=${pessoa.id} usuario_logado_id=$usuarioId (upload via salvar)');
-      final url = await uploadFoto(pessoa.fotoBytes!, 'contato_${pessoa.id}.jpg');
+      print(
+        '[PET_PHOTO] pet_id=${pessoa.id} usuario_logado_id=$usuarioId (upload via salvar)',
+      );
+      final url = await uploadFoto(
+        pessoa.fotoBytes!,
+        'contato_${pessoa.id}.jpg',
+      );
       if (url != null) {
         fotoUrl = url;
       }
@@ -496,10 +511,7 @@ class PessoaRepository {
 
     try {
       if (isUpdate) {
-        await _supabase
-            .from('pessoas')
-            .update(data)
-            .eq('id', pessoa.id);
+        await _supabase.from('pessoas').update(data).eq('id', pessoa.id);
         return pessoa.id;
       } else {
         data['criado_por_id'] = usuarioId;
@@ -601,28 +613,36 @@ class PessoaRepository {
     if (!isConfigured) return null;
 
     final nomeSeguro = nomeArquivo.toLowerCase().replaceAll(
-      RegExp(r'[^a-z0-9._-]'), '_',
+      RegExp(r'[^a-z0-9._-]'),
+      '_',
     );
     final caminho =
         'usuario_$usuarioId/app_mobile/${DateTime.now().millisecondsSinceEpoch}_$nomeSeguro';
 
-    await _supabase.storage.from('fotos').uploadBinary(
+    await _supabase.storage
+        .from('fotos')
+        .uploadBinary(
           caminho,
           bytes,
           fileOptions: FileOptions(
-            contentType: nomeArquivo.endsWith('.png') ? 'image/png' : 'image/jpeg',
+            contentType: nomeArquivo.endsWith('.png')
+                ? 'image/png'
+                : 'image/jpeg',
             upsert: false,
           ),
         );
 
-    final publicUrl =
-        _supabase.storage.from('fotos').getPublicUrl(caminho);
+    final publicUrl = StorageAccessService.normalizePath(caminho);
 
-    final foto = await _supabase.from('fotos').insert({
-      'usuario_id': usuarioId,
-      'titulo': 'Foto da memória',
-      'caminho_arquivo': publicUrl,
-    }).select('id').single();
+    final foto = await _supabase
+        .from('fotos')
+        .insert({
+          'usuario_id': usuarioId,
+          'titulo': 'Foto da memória',
+          'caminho_arquivo': publicUrl,
+        })
+        .select('id')
+        .single();
 
     final fotoId = (foto['id'] as num).toInt();
 
@@ -655,29 +675,32 @@ class PessoaRepository {
     if (!isConfigured) return null;
 
     final nomeSeguro = nomeArquivo.toLowerCase().replaceAll(
-      RegExp(r'[^a-z0-9._-]'), '_',
+      RegExp(r'[^a-z0-9._-]'),
+      '_',
     );
     final caminho =
         'usuario_$usuarioId/app_mobile/${DateTime.now().millisecondsSinceEpoch}_$nomeSeguro';
 
     try {
-      await _supabase.storage.from('fotos').uploadBinary(
+      await _supabase.storage
+          .from('fotos')
+          .uploadBinary(
             caminho,
             bytes,
-            fileOptions: FileOptions(
-              contentType: 'video/mp4',
-              upsert: false,
-            ),
+            fileOptions: FileOptions(contentType: 'video/mp4', upsert: false),
           );
 
-      final publicUrl =
-          _supabase.storage.from('fotos').getPublicUrl(caminho);
+    final publicUrl = StorageAccessService.normalizePath(caminho);
 
-      final video = await _supabase.from('videos').insert({
-        'usuario_id': usuarioId,
-        'titulo': 'Vídeo da memória',
-        'caminho_arquivo': publicUrl,
-      }).select('id').single();
+      final video = await _supabase
+          .from('videos')
+          .insert({
+            'usuario_id': usuarioId,
+            'titulo': 'Vídeo da memória',
+            'caminho_arquivo': publicUrl,
+          })
+          .select('id')
+          .single();
 
       final videoId = (video['id'] as num).toInt();
 
@@ -715,7 +738,9 @@ class PessoaRepository {
     try {
       final rows = await _supabase
           .from('pessoas')
-          .select('nome, sobrenome, email, telefone, data_nascimento, foto_perfil, tipo, auth_user_id')
+          .select(
+            'nome, sobrenome, email, telefone, data_nascimento, foto_perfil, tipo, auth_user_id',
+          )
           .eq('id', usuarioId);
       if (rows.isEmpty) return null;
       return rows.first as Map<String, dynamic>;
@@ -730,9 +755,7 @@ class PessoaRepository {
   static Future<Set<int>> listarPessoasComMemorial() async {
     if (!isConfigured) return {};
     try {
-      final rows = await _supabase
-          .from('memorial_pessoas')
-          .select('pessoa_id');
+      final rows = await _supabase.from('memorial_pessoas').select('pessoa_id');
       return {
         for (final r in rows)
           if (r['pessoa_id'] != null) (r['pessoa_id'] as num).toInt(),
@@ -750,9 +773,10 @@ class PessoaRepository {
       final rows = await _supabase
           .from('pessoas')
           .select(
-              'id, nome, sobrenome, email, telefone, tipo, especie, raca, '
-              'data_nascimento, foto_perfil, situacao, falecido, created_at, '
-              'criado_por_id')
+            'id, nome, sobrenome, email, telefone, tipo, especie, raca, '
+            'data_nascimento, foto_perfil, situacao, falecido, created_at, '
+            'criado_por_id',
+          )
           .eq('id', id)
           .limit(1);
       if (rows.isEmpty) return null;
@@ -781,9 +805,7 @@ class PessoaRepository {
           .eq('tipo_conteudo', 'memoria')
           .eq('papel', 'participante')
           .eq('pessoa_id', pessoaId);
-      return rows
-          .map<int>((r) => (r['conteudo_id'] as num).toInt())
-          .toList();
+      return rows.map<int>((r) => (r['conteudo_id'] as num).toInt()).toList();
     } catch (_) {
       return [];
     }
@@ -798,7 +820,8 @@ class PessoaRepository {
       final rows = await _supabase
           .from('memorias')
           .select(
-              'id, titulo, conteudo, categoria, data_criacao, data_evento, usuario_id')
+            'id, titulo, conteudo, categoria, data_criacao, data_evento, usuario_id',
+          )
           .eq('id', memoriaId)
           .limit(1);
       if (rows.isEmpty) return null;
@@ -829,7 +852,8 @@ class PessoaRepository {
         row,
         fotoUrl: fotoResolvida,
         videoUrl: videoResolvido,
-        temVideo: (videoResolvido != null && videoResolvido.isNotEmpty) ||
+        temVideo:
+            (videoResolvido != null && videoResolvido.isNotEmpty) ||
             (videoUrl != null && videoUrl.isNotEmpty),
         donoUsuarioId: (row['usuario_id'] as num?)?.toInt(),
       );
@@ -842,7 +866,8 @@ class PessoaRepository {
   /// Contagem de memórias que cada pessoa PUBLICOU (`memorias.usuario_id`).
   /// Participar/receber share NÃO conta. Pendente sem publicações → 0.
   static Future<Map<int, int>> contarMemoriasPublicadas(
-      Iterable<int> pessoaIds) async {
+    Iterable<int> pessoaIds,
+  ) async {
     if (!isConfigured) return {};
     final ids = pessoaIds.where((id) => id > 0).toSet().toList();
     if (ids.isEmpty) return {};
@@ -874,8 +899,7 @@ class PessoaRepository {
       return {
         for (final r in rows)
           if (r['pessoa_id'] != null && r['memorial_id'] != null)
-            (r['pessoa_id'] as num).toInt():
-                (r['memorial_id'] as num).toInt(),
+            (r['pessoa_id'] as num).toInt(): (r['memorial_id'] as num).toInt(),
       };
     } catch (_) {
       return {};
@@ -901,7 +925,25 @@ class PessoaRepository {
     if (!isConfigured) return null;
     try {
       final path = v.startsWith('fotos/') ? v.substring(6) : v;
-      return _supabase.storage.from('fotos').getPublicUrl(path);
+      return path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> resolverUrlFotoAsync(String? raw) async {
+    if (raw == null) return null;
+    final value = raw.trim();
+    if (value.isEmpty) return null;
+    if (!_pareceCaminhoStorage(value) &&
+        !value.startsWith('http://') &&
+        !value.startsWith('https://')) {
+      return null;
+    }
+    if (!isConfigured) return null;
+    try {
+      final path = StorageAccessService.normalizePath(value);
+      return await StorageAccessService(_supabase).signedUrl('fotos', path);
     } catch (_) {
       return null;
     }
@@ -975,10 +1017,13 @@ class PessoaRepository {
       final pessoa = await obterPessoaDoMemorial(memorialId);
       if (pessoa == null || !pessoa.falecido) return;
       if (pessoa.fotoUrl != null && pessoa.fotoUrl!.isNotEmpty) return;
-      await _supabase.from('pessoas').update({
-        'foto_perfil': fotoUrl,
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', pessoa.id);
+      await _supabase
+          .from('pessoas')
+          .update({
+            'foto_perfil': fotoUrl,
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', pessoa.id);
     } catch (e) {
       print('[PessoaRepo] sincronizarFotoMemorialNaPessoa ERRO: $e');
     }
@@ -1085,8 +1130,7 @@ class PessoaRepository {
           .inFilter('id', todosPessoaIds);
       final pessoasPorId = <int, Map<String, dynamic>>{};
       for (final r in pRows) {
-        pessoasPorId[(r['id'] as num).toInt()] =
-            r as Map<String, dynamic>;
+        pessoasPorId[(r['id'] as num).toInt()] = r as Map<String, dynamic>;
       }
 
       // 2) Para cada memorial, escolhe a pessoa representada
@@ -1112,16 +1156,13 @@ class PessoaRepository {
         int escolhida;
         // Nome igual ao memorial > falecido > primeiro
         if (memNome.isNotEmpty) {
-          final match = humanos.firstWhere(
-            (id) {
-              final p = pessoasPorId[id];
-              final nome = '${p?['nome'] ?? ''} ${p?['sobrenome'] ?? ''}'
-                  .trim()
-                  .toLowerCase();
-              return nome == memNome;
-            },
-            orElse: () => -1,
-          );
+          final match = humanos.firstWhere((id) {
+            final p = pessoasPorId[id];
+            final nome = '${p?['nome'] ?? ''} ${p?['sobrenome'] ?? ''}'
+                .trim()
+                .toLowerCase();
+            return nome == memNome;
+          }, orElse: () => -1);
           if (match > 0) {
             escolhida = match;
             pessoaPorMemorial[mId] = escolhida;
@@ -1186,22 +1227,27 @@ class PessoaRepository {
     if (!isConfigured) return null;
 
     final nomeSeguro = nomeArquivo.toLowerCase().replaceAll(
-      RegExp(r'[^a-z0-9._-]'), '_',
+      RegExp(r'[^a-z0-9._-]'),
+      '_',
     );
     final caminho =
         'usuario_$usuarioId/app_mobile/perfil_${DateTime.now().millisecondsSinceEpoch}_$nomeSeguro';
 
     try {
-      await _supabase.storage.from('fotos').uploadBinary(
+      await _supabase.storage
+          .from('fotos')
+          .uploadBinary(
             caminho,
             bytes,
             fileOptions: FileOptions(
-              contentType: nomeArquivo.endsWith('.png') ? 'image/png' : 'image/jpeg',
+              contentType: nomeArquivo.endsWith('.png')
+                  ? 'image/png'
+                  : 'image/jpeg',
               upsert: false,
             ),
           );
 
-      final publicUrl = _supabase.storage.from('fotos').getPublicUrl(caminho);
+      final publicUrl = StorageAccessService.normalizePath(caminho);
       print('[PET_PHOTO] storage_path=$caminho');
       print('[PET_PHOTO] public_url=$publicUrl');
       return publicUrl;
@@ -1213,10 +1259,15 @@ class PessoaRepository {
 
   /// Upload da foto de perfil DO USUÁRIO LOGADO. Único lugar onde a URL é
   /// gravada em pessoas.id = usuarioId (usado apenas pela tela Perfil).
-  static Future<String?> uploadFotoPerfil(Uint8List bytes, String nomeArquivo) async {
+  static Future<String?> uploadFotoPerfil(
+    Uint8List bytes,
+    String nomeArquivo,
+  ) async {
     final publicUrl = await uploadFoto(bytes, nomeArquivo);
     if (publicUrl != null) {
-      print('[PET_PHOTO] update_filter=pessoas.id=$usuarioId (perfil do usuário — intencional)');
+      print(
+        '[PET_PHOTO] update_filter=pessoas.id=$usuarioId (perfil do usuário — intencional)',
+      );
       await salvarUsuario({'foto_perfil': publicUrl});
     }
     return publicUrl;
@@ -1334,7 +1385,10 @@ class PessoaRepository {
       _listarPermissoes('participante');
 
   static Future<void> _salvarPermissoes(
-      int memoriaId, List<int> pessoaIds, String papel) async {
+    int memoriaId,
+    List<int> pessoaIds,
+    String papel,
+  ) async {
     if (!isConfigured) return;
     // Apaga e regrava SOMENTE o próprio papel — o outro conjunto fica
     // intacto (antes, salvar compartilhamento apagava os participantes).
@@ -1411,7 +1465,7 @@ class PessoaRepository {
   // atual, e busca vínculos em `conteudo_permissoes`. Cobre o caso de um
   // ambiente onde o backfill SQL ainda não foi rodado.
   static Future<Map<int, Map<String, dynamic>>>
-      listarMemoriasCompartilhadasComigo() async {
+  listarMemoriasCompartilhadasComigo() async {
     if (!isConfigured) return {};
 
     final resultado = <int, Map<String, dynamic>>{};
@@ -1437,14 +1491,17 @@ class PessoaRepository {
           final donoId = (r['concedido_por'] as num?)?.toInt();
           resultado[memId] = {
             'usuario_id': donoId,
-            'nome': (donoId != null && (nomesPorDono[donoId]?.isNotEmpty ?? false))
+            'nome':
+                (donoId != null && (nomesPorDono[donoId]?.isNotEmpty ?? false))
                 ? nomesPorDono[donoId]
                 : 'Familiar',
           };
         }
       }
     } catch (e) {
-      print('[PessoaRepo] listarMemoriasCompartilhadasComigo() (real) ERRO: $e');
+      print(
+        '[PessoaRepo] listarMemoriasCompartilhadasComigo() (real) ERRO: $e',
+      );
     }
 
     // 1b) S.9.3.2 — Fonte DIRETA (modelo atual): conteudo_permissoes com
@@ -1458,7 +1515,7 @@ class PessoaRepository {
           .eq('pessoa_id', usuarioId)
           .eq('papel', 'compartilhado');
       final memIds = [
-        for (final r in permsDiretas) (r['conteudo_id'] as num).toInt()
+        for (final r in permsDiretas) (r['conteudo_id'] as num).toInt(),
       ].where((id) => !resultado.containsKey(id)).toList();
       if (memIds.isNotEmpty) {
         final mems = await _supabase
@@ -1475,17 +1532,23 @@ class PessoaRepository {
         for (final r in mems) {
           final memId = (r['id'] as num).toInt();
           final donoId = (r['usuario_id'] as num?)?.toInt();
-          resultado.putIfAbsent(memId, () => {
-                'usuario_id': donoId,
-                'nome': (donoId != null &&
-                        (nomesPorDono[donoId]?.isNotEmpty ?? false))
-                    ? nomesPorDono[donoId]
-                    : 'Familiar',
-              });
+          resultado.putIfAbsent(
+            memId,
+            () => {
+              'usuario_id': donoId,
+              'nome':
+                  (donoId != null &&
+                      (nomesPorDono[donoId]?.isNotEmpty ?? false))
+                  ? nomesPorDono[donoId]
+                  : 'Familiar',
+            },
+          );
         }
       }
     } catch (e) {
-      print('[PessoaRepo] listarMemoriasCompartilhadasComigo() (direta) ERRO: $e');
+      print(
+        '[PessoaRepo] listarMemoriasCompartilhadasComigo() (direta) ERRO: $e',
+      );
     }
 
     // 2) Fonte legada: cruzamento por e-mail (pessoas x conteudo_permissoes).
@@ -1528,17 +1591,22 @@ class PessoaRepository {
 
             for (final entry in donoPorMemoria.entries) {
               // Não sobrescreve se já veio da fonte primária (real).
-              resultado.putIfAbsent(entry.key, () => {
-                    'usuario_id': entry.value,
-                    'nome': (nomesPorDono[entry.value]?.isNotEmpty ?? false)
-                        ? nomesPorDono[entry.value]
-                        : 'Familiar',
-                  });
+              resultado.putIfAbsent(
+                entry.key,
+                () => {
+                  'usuario_id': entry.value,
+                  'nome': (nomesPorDono[entry.value]?.isNotEmpty ?? false)
+                      ? nomesPorDono[entry.value]
+                      : 'Familiar',
+                },
+              );
             }
           }
         }
       } catch (e) {
-        print('[PessoaRepo] listarMemoriasCompartilhadasComigo() (legado) ERRO: $e');
+        print(
+          '[PessoaRepo] listarMemoriasCompartilhadasComigo() (legado) ERRO: $e',
+        );
       }
     }
 
@@ -1554,8 +1622,8 @@ class PessoaRepository {
           .inFilter('id', ids);
       return {
         for (final u in rows)
-          (u['id'] as num).toInt():
-              '${u['nome'] ?? ''} ${u['sobrenome'] ?? ''}'.trim(),
+          (u['id'] as num).toInt(): '${u['nome'] ?? ''} ${u['sobrenome'] ?? ''}'
+              .trim(),
       };
     } catch (_) {
       return {};
@@ -1605,19 +1673,23 @@ class PessoaRepository {
     }
   }
 
-  static Future<void> atualizarPessoasDoMemorial(int memorialId, List<int> pessoaIds) async {
+  static Future<void> atualizarPessoasDoMemorial(
+    int memorialId,
+    List<int> pessoaIds,
+  ) async {
     if (!isConfigured) return;
     await _supabase
         .from('memorial_pessoas')
         .delete()
         .eq('memorial_id', memorialId);
     if (pessoaIds.isNotEmpty) {
-      await _supabase.from('memorial_pessoas').insert(
-        pessoaIds.map((pid) => {
-          'memorial_id': memorialId,
-          'pessoa_id': pid,
-        }).toList(),
-      );
+      await _supabase
+          .from('memorial_pessoas')
+          .insert(
+            pessoaIds
+                .map((pid) => {'memorial_id': memorialId, 'pessoa_id': pid})
+                .toList(),
+          );
     }
   }
 
@@ -1643,8 +1715,9 @@ class PessoaRepository {
           .from('pessoas')
           .select('id, auth_user_id, senha_hash')
           .eq('email', email.trim().toLowerCase());
-      return rows.any((r) =>
-          r['auth_user_id'] != null || r['senha_hash'] != null);
+      return rows.any(
+        (r) => r['auth_user_id'] != null || r['senha_hash'] != null,
+      );
     } catch (_) {
       return false;
     }
@@ -1726,15 +1799,17 @@ class PessoaRepository {
           .inFilter('id', origemIds);
       final nomesPorId = <int, String>{
         for (final p in pessoasRows)
-          (p['id'] as num).toInt():
-              '${p['nome'] ?? ''} ${p['sobrenome'] ?? ''}'.trim(),
+          (p['id'] as num).toInt(): '${p['nome'] ?? ''} ${p['sobrenome'] ?? ''}'
+              .trim(),
       };
 
       return rows
-          .map<ConviteFamiliar>((r) => ConviteFamiliar.fromMap(
-                r,
-                nomeOrigem: nomesPorId[(r['usuario_origem_id'] as num).toInt()],
-              ))
+          .map<ConviteFamiliar>(
+            (r) => ConviteFamiliar.fromMap(
+              r,
+              nomeOrigem: nomesPorId[(r['usuario_origem_id'] as num).toInt()],
+            ),
+          )
           .toList();
     } catch (e) {
       print('[PessoaRepo] listarConvitesRecebidos() ERRO: $e');
@@ -1752,7 +1827,9 @@ class PessoaRepository {
           .select('*')
           .eq('usuario_origem_id', usuarioId)
           .order('criado_em', ascending: false);
-      return rows.map<ConviteFamiliar>((r) => ConviteFamiliar.fromMap(r)).toList();
+      return rows
+          .map<ConviteFamiliar>((r) => ConviteFamiliar.fromMap(r))
+          .toList();
     } catch (e) {
       print('[PessoaRepo] listarConvitesEnviados() ERRO: $e');
       return [];
@@ -1765,11 +1842,14 @@ class PessoaRepository {
   static Future<void> aceitarConviteFamiliar(ConviteFamiliar convite) async {
     if (!isConfigured || convite.id == null) return;
 
-    await _supabase.from('convites_familiares').update({
-      'status': 'aceito',
-      'aceito_em': DateTime.now().toIso8601String(),
-      'usuario_destino_id': usuarioId,
-    }).eq('id', convite.id!);
+    await _supabase
+        .from('convites_familiares')
+        .update({
+          'status': 'aceito',
+          'aceito_em': DateTime.now().toIso8601String(),
+          'usuario_destino_id': usuarioId,
+        })
+        .eq('id', convite.id!);
 
     // Vínculo bilateral (ON CONFLICT tratado via try/catch — a constraint
     // UNIQUE de `vinculos_familiares` impede duplicidade).
@@ -1796,7 +1876,8 @@ class PessoaRepository {
           tipoConteudo: convite.tipoConteudoAlvo!,
           conteudoId: convite.conteudoIdAlvo!,
           usuarioIdColaborador: usuarioId,
-          papel: PapelColaborador.fromValor(convite.papelSugerido) ??
+          papel:
+              PapelColaborador.fromValor(convite.papelSugerido) ??
               PapelColaborador.colaborador,
           conviteId: convite.id,
           concedidoPor: convite.usuarioOrigemId,
@@ -1809,7 +1890,8 @@ class PessoaRepository {
     if (!isConfigured) return;
     await _supabase
         .from('convites_familiares')
-        .update({'status': 'recusado'}).eq('id', conviteId);
+        .update({'status': 'recusado'})
+        .eq('id', conviteId);
   }
 
   /// Familiares (contas reais) vinculados bilateralmente ao usuário logado.
@@ -1831,12 +1913,14 @@ class PessoaRepository {
           .inFilter('id', ids);
 
       return usuariosRows
-          .map<VinculoFamiliar>((u) => VinculoFamiliar(
-                usuarioId: (u['id'] as num).toInt(),
-                nome: '${u['nome'] ?? ''} ${u['sobrenome'] ?? ''}'.trim(),
-                fotoUrl: u['foto_perfil'] as String?,
-                email: u['email'] as String?,
-              ))
+          .map<VinculoFamiliar>(
+            (u) => VinculoFamiliar(
+              usuarioId: (u['id'] as num).toInt(),
+              nome: '${u['nome'] ?? ''} ${u['sobrenome'] ?? ''}'.trim(),
+              fotoUrl: u['foto_perfil'] as String?,
+              email: u['email'] as String?,
+            ),
+          )
           .toList();
     } catch (e) {
       print('[PessoaRepo] listarVinculosFamiliares() ERRO: $e');
@@ -1856,17 +1940,14 @@ class PessoaRepository {
     int? concedidoPor,
   }) async {
     if (!isConfigured) return;
-    await _supabase.from('conteudo_colaboradores').upsert(
-      {
-        'tipo_conteudo': tipoConteudo,
-        'conteudo_id': conteudoId,
-        'usuario_id': usuarioIdColaborador,
-        'papel': papel.valor,
-        if (conviteId != null) 'convite_id': conviteId,
-        'concedido_por': concedidoPor ?? usuarioId,
-      },
-      onConflict: 'tipo_conteudo,conteudo_id,usuario_id',
-    );
+    await _supabase.from('conteudo_colaboradores').upsert({
+      'tipo_conteudo': tipoConteudo,
+      'conteudo_id': conteudoId,
+      'usuario_id': usuarioIdColaborador,
+      'papel': papel.valor,
+      if (conviteId != null) 'convite_id': conviteId,
+      'concedido_por': concedidoPor ?? usuarioId,
+    }, onConflict: 'tipo_conteudo,conteudo_id,usuario_id');
   }
 
   /// Remove o acesso de um colaborador a um conteúdo.
@@ -1899,15 +1980,17 @@ class PessoaRepository {
           .eq('conteudo_id', conteudoId);
       if (rows.isEmpty) return [];
 
-      final ids = rows.map<int>((r) => (r['usuario_id'] as num).toInt()).toList();
+      final ids = rows
+          .map<int>((r) => (r['usuario_id'] as num).toInt())
+          .toList();
       final pessoasRows = await _supabase
           .from('pessoas')
           .select('id, nome, sobrenome')
           .inFilter('id', ids);
       final nomesPorId = <int, String>{
         for (final p in pessoasRows)
-          (p['id'] as num).toInt():
-              '${p['nome'] ?? ''} ${p['sobrenome'] ?? ''}'.trim(),
+          (p['id'] as num).toInt(): '${p['nome'] ?? ''} ${p['sobrenome'] ?? ''}'
+              .trim(),
       };
 
       return rows.map<Colaborador>((r) {
@@ -1915,7 +1998,8 @@ class PessoaRepository {
         return Colaborador(
           usuarioId: uid,
           nome: nomesPorId[uid] ?? 'Familiar',
-          papel: PapelColaborador.fromValor(r['papel'] as String?) ??
+          papel:
+              PapelColaborador.fromValor(r['papel'] as String?) ??
               PapelColaborador.leitor,
         );
       }).toList();

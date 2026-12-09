@@ -8,6 +8,7 @@ import '../models/memorial.dart';
 import '../models/contribuicao.dart';
 import '../models/pessoa.dart';
 import 'push_notification_service.dart';
+import 'storage_access_service.dart';
 
 class SupabaseService {
   SupabaseService._();
@@ -20,6 +21,7 @@ class SupabaseService {
   );
   static const _anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
   static const _bucketFotos = 'fotos';
+
   /// Limite cliente para vídeo de contribuição (Storage/API costuma rejeitar
   /// ~50MB com 413). Deixe margem abaixo do teto do bucket.
   static const int maxVideoContribuicaoBytes = 40 * 1024 * 1024;
@@ -39,12 +41,16 @@ class SupabaseService {
   }
 
   static Future<void> initialize() async {
-    final anonMasked = _anonKey.length > 8 ? '${_anonKey.substring(0, 8)}...' : '(vazio)';
+    final anonMasked = _anonKey.length > 8
+        ? '${_anonKey.substring(0, 8)}...'
+        : '(vazio)';
     print('[Supabase] Inicializando SupabaseService...');
     print('[Supabase] URL: $_url');
     print('[Supabase] ANON_KEY: $anonMasked');
     if (!instance.isConfigured) {
-      print('[Supabase] ALERTA: SUPABASE_ANON_KEY está vazia! O app funcionará em modo offline.');
+      print(
+        '[Supabase] ALERTA: SUPABASE_ANON_KEY está vazia! O app funcionará em modo offline.',
+      );
     }
     if (!instance.isConfigured) return;
     PessoaRepository.supabaseClient;
@@ -56,7 +62,9 @@ class SupabaseService {
     final uid = PessoaRepository.usuarioId;
     final memoriaRows = await _client
         .from('memorias')
-        .select('id, titulo, conteudo, categoria, data_criacao, data_evento, usuario_id')
+        .select(
+          'id, titulo, conteudo, categoria, data_criacao, data_evento, usuario_id',
+        )
         .eq('usuario_id', uid)
         .order('data_criacao', ascending: false);
 
@@ -132,16 +140,21 @@ class SupabaseService {
       // S.9.4c — visibilidade: por que o bloco de vídeo não aparece no card
       // da home. Registra no painel de diagnóstico do Perfil.
       PushNotificationService.registrarDiagnostico(
-          'videos lote: ${vidVinculos.length} vinculo(s), '
-          '${videoPorMemoria.length} card(s) com vídeo');
+        'videos lote: ${vidVinculos.length} vinculo(s), '
+        '${videoPorMemoria.length} card(s) com vídeo',
+      );
       // Log específico: Gol no Morumbi (memoria 52)
       if (temVideoPorMemoria.contains(52)) {
         final url52 = videoPorMemoria[52];
-        print('[HOME_MEDIA] memoria_id=52 titulo="Gol no Morumbi" '
-            'tem_vinculo=true video_url=${url52 ?? "NULL"}');
+        print(
+          '[HOME_MEDIA] memoria_id=52 titulo="Gol no Morumbi" '
+          'tem_vinculo=true video_url=${url52 ?? "NULL"}',
+        );
       } else {
-        print('[HOME_MEDIA] memoria_id=52 titulo="Gol no Morumbi" '
-            'tem_vinculo=false (sem registro em memoria_videos)');
+        print(
+          '[HOME_MEDIA] memoria_id=52 titulo="Gol no Morumbi" '
+          'tem_vinculo=false (sem registro em memoria_videos)',
+        );
       }
     } catch (e) {
       print('[SupabaseService] videos em lote ERRO: $e');
@@ -158,20 +171,24 @@ class SupabaseService {
       final fotoUrl = PessoaRepository.resolverUrlFoto(fotoRaw) ?? fotoRaw;
       final videoUrl = PessoaRepository.resolverUrlFoto(videoRaw) ?? videoRaw;
       final temVideo = temVideoPorMemoria.contains(id);
-      print('[HOME_MEDIA] memoria_id=$id '
-          'titulo="${row['titulo']}" '
-          'fotos=${fotoUrl != null ? 1 : 0} '
-          'videos=${temVideo ? 1 : 0} '
-          'video_url=${videoUrl ?? "NULL"} '
-          'thumbnail=NULL '
-          'renderer=${fotoUrl != null ? "foto" : (temVideo ? "video" : "sem_midia")}');
-      return Memoria.fromMap(row,
-          fotoUrl: fotoUrl,
-          videoUrl: videoUrl,
-          temVideo: temVideo,
-          // Dono real = memorias.usuario_id (necessário p/ moderar
-          // contribuições pendentes — sem isso _souDono ficava sempre false).
-          donoUsuarioId: (row['usuario_id'] as num?)?.toInt() ?? uid);
+      print(
+        '[HOME_MEDIA] memoria_id=$id '
+        'titulo="${row['titulo']}" '
+        'fotos=${fotoUrl != null ? 1 : 0} '
+        'videos=${temVideo ? 1 : 0} '
+        'video_url=${videoUrl ?? "NULL"} '
+        'thumbnail=NULL '
+        'renderer=${fotoUrl != null ? "foto" : (temVideo ? "video" : "sem_midia")}',
+      );
+      return Memoria.fromMap(
+        row,
+        fotoUrl: fotoUrl,
+        videoUrl: videoUrl,
+        temVideo: temVideo,
+        // Dono real = memorias.usuario_id (necessário p/ moderar
+        // contribuições pendentes — sem isso _souDono ficava sempre false).
+        donoUsuarioId: (row['usuario_id'] as num?)?.toInt() ?? uid,
+      );
     }).toList();
   }
 
@@ -192,14 +209,14 @@ class SupabaseService {
     final memoriaRows = await _client
         .from('memorias')
         .select(
-            'id, titulo, conteudo, categoria, data_criacao, data_evento, usuario_id')
+          'id, titulo, conteudo, categoria, data_criacao, data_evento, usuario_id',
+        )
         .inFilter('id', ids)
         .order('data_criacao', ascending: false);
 
     if (memoriaRows.isEmpty) return const [];
 
-    final memoriaIds =
-        memoriaRows.map<int>((row) => asInt(row['id'])).toList();
+    final memoriaIds = memoriaRows.map<int>((row) => asInt(row['id'])).toList();
 
     final fotoPorMemoria = <int, String>{};
     try {
@@ -279,16 +296,18 @@ class SupabaseService {
       final tipoPreview = fotoUrl != null
           ? 'foto'
           : (temVideo && videoUrl != null)
-              ? 'video'
-              : (temVideo ? 'video_sem_url' : 'nenhum');
+          ? 'video'
+          : (temVideo ? 'video_sem_url' : 'nenhum');
       final preview = fotoUrl ?? videoUrl;
-      print('[SHARED_MEDIA] memoria_id=$id '
-          'compartilhada_por=${info?['usuario_id'] ?? '?'} '
-          'fotos=${fotoUrl != null ? 1 : 0} '
-          'videos=${temVideo ? 1 : 0} '
-          'preview=${preview ?? "NULL"} '
-          'tipo_preview=$tipoPreview '
-          'erro=${(temVideo && videoUrl == null) ? "video_sem_url" : "null"}');
+      print(
+        '[SHARED_MEDIA] memoria_id=$id '
+        'compartilhada_por=${info?['usuario_id'] ?? '?'} '
+        'fotos=${fotoUrl != null ? 1 : 0} '
+        'videos=${temVideo ? 1 : 0} '
+        'preview=${preview ?? "NULL"} '
+        'tipo_preview=$tipoPreview '
+        'erro=${(temVideo && videoUrl == null) ? "video_sem_url" : "null"}',
+      );
       return Memoria.fromMap(
         row,
         fotoUrl: fotoUrl,
@@ -344,9 +363,7 @@ class SupabaseService {
           bytes: rascunho.foto!,
           nomeArquivo: rascunho.nomeArquivo,
         );
-        publicUrl = _client.storage
-            .from(_bucketFotos)
-            .getPublicUrl(caminhoStorage);
+        publicUrl = StorageAccessService.normalizePath(caminhoStorage);
 
         final foto = await _client
             .from('fotos')
@@ -512,8 +529,7 @@ class SupabaseService {
   Future<Set<int>> listarMemorialIdsDePets() async {
     if (!isConfigured) return {};
     try {
-      final pets =
-          await _client.from('pessoas').select('id').eq('tipo', 'pet');
+      final pets = await _client.from('pessoas').select('id').eq('tipo', 'pet');
       final petIds = [for (final r in pets) (r['id'] as num).toInt()];
       if (petIds.isEmpty) return {};
       final rows = await _client
@@ -545,9 +561,7 @@ class SupabaseService {
         bytes: memorial.fotoBytes!,
         nomeArquivo: 'foto.jpg',
       );
-      publicUrl = _client.storage
-          .from(_bucketFotos)
-          .getPublicUrl(caminhoStorage);
+      publicUrl = StorageAccessService.normalizePath(caminhoStorage);
     }
 
     final data = memorial.toMap();
@@ -558,7 +572,9 @@ class SupabaseService {
     final row = await _client
         .from('memoriais')
         .insert(data)
-        .select('id, nome, parentesco, data_nascimento, data_falecimento, biografia, foto_perfil, usuario_id, criado_em')
+        .select(
+          'id, nome, parentesco, data_nascimento, data_falecimento, biografia, foto_perfil, usuario_id, criado_em',
+        )
         .single();
 
     final salvo = _memorialComFotoResolvida(row);
@@ -578,7 +594,10 @@ class SupabaseService {
   /// leitura).
   Future<void> atualizarBiografiaMemorial(int id, String biografia) async {
     if (!isConfigured) return;
-    await _client.from('memoriais').update({'biografia': biografia}).eq('id', id);
+    await _client
+        .from('memoriais')
+        .update({'biografia': biografia})
+        .eq('id', id);
   }
 
   /// Conversa compartilhada do Curador IA do memorial (`memoriais.conversa_curador`).
@@ -628,19 +647,24 @@ class SupabaseService {
     if (!isConfigured) return;
     try {
       final payload = conversa
-          .map((m) => {
-                'role': m['role'] ?? 'user',
-                'content': m['content'] ?? '',
-                if (m['usuario_id'] != null && m['usuario_id']!.isNotEmpty)
-                  'usuario_id': int.tryParse(m['usuario_id']!) ?? m['usuario_id'],
-                if (m['usuario_nome'] != null && m['usuario_nome']!.isNotEmpty)
-                  'usuario_nome': m['usuario_nome'],
-              })
+          .map(
+            (m) => {
+              'role': m['role'] ?? 'user',
+              'content': m['content'] ?? '',
+              if (m['usuario_id'] != null && m['usuario_id']!.isNotEmpty)
+                'usuario_id': int.tryParse(m['usuario_id']!) ?? m['usuario_id'],
+              if (m['usuario_nome'] != null && m['usuario_nome']!.isNotEmpty)
+                'usuario_nome': m['usuario_nome'],
+            },
+          )
           .toList();
-      await _client.from('memoriais').update({
-        'conversa_curador': jsonEncode(payload),
-        'curador_etapa': 'chat',
-      }).eq('id', memorialId);
+      await _client
+          .from('memoriais')
+          .update({
+            'conversa_curador': jsonEncode(payload),
+            'curador_etapa': 'chat',
+          })
+          .eq('id', memorialId);
     } catch (e) {
       print('Erro ao salvar conversa_curador memorial $memorialId: $e');
     }
@@ -655,7 +679,8 @@ class SupabaseService {
       await _client.from('contribuicoes').delete().eq('memorial_id', id);
     } catch (_) {}
     try {
-      await _client.from('conteudo_colaboradores')
+      await _client
+          .from('conteudo_colaboradores')
           .delete()
           .eq('tipo_conteudo', 'memorial')
           .eq('conteudo_id', id);
@@ -706,7 +731,9 @@ class SupabaseService {
 
       final rows = await _client
           .from('memoriais')
-          .select('id, nome, parentesco, data_nascimento, data_falecimento, biografia, foto_perfil, usuario_id, criado_em')
+          .select(
+            'id, nome, parentesco, data_nascimento, data_falecimento, biografia, foto_perfil, usuario_id, criado_em',
+          )
           .inFilter('id', ids.toList())
           .neq('usuario_id', uid)
           .order('criado_em', ascending: false);
@@ -737,7 +764,9 @@ class SupabaseService {
       }
 
       final rows = await query.order('criado_em', ascending: false);
-      return rows.map<Contribuicao>((row) => Contribuicao.fromMap(row)).toList();
+      return rows
+          .map<Contribuicao>((row) => Contribuicao.fromMap(row))
+          .toList();
     } catch (e) {
       print('Erro ao listar contribuicoes: $e');
       return const [];
@@ -766,7 +795,9 @@ class SupabaseService {
       }
 
       final rows = await query.order('criado_em', ascending: true);
-      return rows.map<Contribuicao>((row) => Contribuicao.fromMap(row)).toList();
+      return rows
+          .map<Contribuicao>((row) => Contribuicao.fromMap(row))
+          .toList();
     } catch (e) {
       print('Erro ao listar contribuicoes da memoria: $e');
       return const [];
@@ -809,9 +840,7 @@ class SupabaseService {
         bytes: contribuicao.fotoBytes!,
         nomeArquivo: 'foto.jpg',
       );
-      arquivoPublicUrl = _client.storage
-          .from(_bucketFotos)
-          .getPublicUrl(caminhoStorage);
+      arquivoPublicUrl = StorageAccessService.normalizePath(caminhoStorage);
     } else if (contribuicao.videoBytes != null) {
       final bytes = contribuicao.videoBytes!;
       if (bytes.lengthInBytes > maxVideoContribuicaoBytes) {
@@ -827,14 +856,16 @@ class SupabaseService {
         'contrib_video_${agora.millisecondsSinceEpoch}.mp4',
       );
       try {
-        await _client.storage.from(_bucketFotos).uploadBinary(
-          caminhoStorage,
-          bytes,
-          fileOptions: const FileOptions(
-            contentType: 'video/mp4',
-            upsert: true,
-          ),
-        );
+        await _client.storage
+            .from(_bucketFotos)
+            .uploadBinary(
+              caminhoStorage,
+              bytes,
+              fileOptions: const FileOptions(
+                contentType: 'video/mp4',
+                upsert: true,
+              ),
+            );
       } on StorageException catch (e) {
         final code = e.statusCode ?? '';
         if (code == '413' ||
@@ -849,22 +880,20 @@ class SupabaseService {
         }
         rethrow;
       }
-      arquivoPublicUrl = _client.storage
-          .from(_bucketFotos)
-          .getPublicUrl(caminhoStorage);
+      arquivoPublicUrl = StorageAccessService.normalizePath(caminhoStorage);
     } else if (contribuicao.audioBytes != null) {
       final caminhoStorage = _criarCaminhoArquivo(
         agora,
         'contrib_audio_${agora.millisecondsSinceEpoch}.m4a',
       );
-      await _client.storage.from(_bucketFotos).uploadBinary(
-        caminhoStorage,
-        contribuicao.audioBytes!,
-        fileOptions: const FileOptions(contentType: 'audio/m4a'),
-      );
-      audioPublicUrl = _client.storage
+      await _client.storage
           .from(_bucketFotos)
-          .getPublicUrl(caminhoStorage);
+          .uploadBinary(
+            caminhoStorage,
+            contribuicao.audioBytes!,
+            fileOptions: const FileOptions(contentType: 'audio/m4a'),
+          );
+      audioPublicUrl = StorageAccessService.normalizePath(caminhoStorage);
     }
 
     final data = contribuicao.toMap();
@@ -891,11 +920,14 @@ class SupabaseService {
   }) async {
     if (!isConfigured) return;
     try {
-      await _client.from('contribuicoes').update({
-        'status': aprovado ? 'aprovado' : 'rejeitado',
-        'avaliado_em': DateTime.now().toIso8601String(),
-        if (avaliadoPor != null) 'avaliado_por': avaliadoPor,
-      }).eq('id', id);
+      await _client
+          .from('contribuicoes')
+          .update({
+            'status': aprovado ? 'aprovado' : 'rejeitado',
+            'avaliado_em': DateTime.now().toIso8601String(),
+            if (avaliadoPor != null) 'avaliado_por': avaliadoPor,
+          })
+          .eq('id', id);
     } catch (e) {
       print('Erro ao moderar contribuicao: $e');
     }
