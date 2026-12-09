@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
   }
 
-  let body: { email?: unknown; password?: unknown };
+  let body: { email?: unknown; password?: unknown; nome?: unknown; sobrenome?: unknown };
   try {
     body = await req.json();
   } catch (_) {
@@ -29,6 +29,8 @@ Deno.serve(async (req) => {
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
+  const nome = typeof body.nome === 'string' ? body.nome.trim() : '';
+  const sobrenome = typeof body.sobrenome === 'string' ? body.sobrenome.trim() : '';
   if (!email || email.length > 320 || !password || password.length > 1024) {
     return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
   }
@@ -50,22 +52,62 @@ Deno.serve(async (req) => {
 
   const { data: rows, error: peopleError } = await service
     .from('pessoas')
-    .select('id, auth_user_id, senha_hash, salt, tipo, situacao')
+    .select('id, auth_user_id, senha_hash, salt, tipo, situacao, falecido')
     .eq('email', email)
     .eq('tipo', 'humano')
     .is('merged_into_id', null)
     .limit(2);
-  if (peopleError || !rows || rows.length !== 1) {
+  if (peopleError || !rows || rows.length > 1) {
     await audit(service, null, 'legacy_login', 'rejected', digest, null, 'generic_failure');
     return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
   }
 
+  if (rows.length === 0) {
+    if (!nome || nome.length > 120 || sobrenome.length > 120) {
+      await audit(service, null, 'legacy_login', 'rejected', digest, null, 'generic_failure');
+      return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+    }
+    const { data: created, error: createError } = await service.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+    if (createError || !created.user) {
+      await audit(service, null, 'identity_link', 'failed', digest, null, 'account_create_failed');
+      return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+    }
+    const { data: inserted, error: insertError } = await service
+      .from('pessoas')
+      .insert({
+        nome,
+        sobrenome,
+        email,
+        tipo: 'humano',
+        situacao: 'ativo',
+        auth_user_id: created.user.id,
+      })
+      .select('id')
+      .single();
+    if (insertError || !inserted) {
+      await service.auth.admin.deleteUser(created.user.id);
+      await audit(service, null, 'identity_link', 'failed', digest, created.user.id, 'account_link_failed');
+      return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+    }
+    await audit(service, inserted.id, 'identity_link', 'success', digest, created.user.id, null);
+    return await issueSession(service, url, anonKey, email, password, inserted.id, created.user.id, digest);
+  }
+
   const person = rows[0] as {
     id: number; auth_user_id: string | null; senha_hash: string | null;
-    salt: string | null; tipo: string; situacao: string;
+    salt: string | null; tipo: string; situacao: string; falecido: boolean;
   };
-  let authUserId = person.auth_user_id;
   const hasLegacyCredential = Boolean(person.senha_hash && person.salt);
+  if (person.falecido || person.situacao === 'inativo' ||
+      (person.situacao !== 'ativo' && hasLegacyCredential)) {
+    await audit(service, person.id, 'legacy_login', 'rejected', digest, person.auth_user_id, 'generic_failure');
+    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+  }
+  let authUserId = person.auth_user_id;
 
   if (hasLegacyCredential) {
     const calculated = await sha256Hex(`${password}${person.salt}`);
@@ -104,23 +146,41 @@ Deno.serve(async (req) => {
     }
   }
 
-  const publicClient = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: session, error: signInError } = await publicClient.auth.signInWithPassword({ email, password });
-  if (signInError || !session.session || !session.user || !authUserId) {
-    await audit(service, person.id, 'auth_login', 'rejected', digest, authUserId, 'auth_login_failed');
-    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+  if (!authUserId) {
+    const { data: created, error } = await service.auth.admin.createUser({ email, password, email_confirm: true });
+    if (error || !created.user) {
+      await audit(service, person.id, 'identity_link', 'failed', digest, null, 'auth_user_create_failed');
+      return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+    }
+    authUserId = created.user.id;
+    const { error: linkError } = await service.from('pessoas').update({ auth_user_id: authUserId, situacao: 'ativo' }).eq('id', person.id).is('auth_user_id', null);
+    if (linkError) {
+      await service.auth.admin.deleteUser(authUserId);
+      await audit(service, person.id, 'identity_link', 'failed', digest, authUserId, 'identity_link_conflict');
+      return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+    }
   }
 
-  await audit(service, person.id, hasLegacyCredential ? 'identity_link' : 'auth_login', 'success', digest, authUserId, null);
+  return await issueSession(service, url, anonKey, email, password, person.id, authUserId, digest);
+});
+
+async function issueSession(service: ReturnType<typeof createClient>, url: string, anonKey: string, email: string, password: string, pessoaId: number, authUserId: string, digest: string): Promise<Response> {
+  const publicClient = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: session, error: signInError } = await publicClient.auth.signInWithPassword({ email, password });
+  if (signInError || !session.session || !session.user || session.user.id !== authUserId) {
+    await audit(service, pessoaId, 'auth_login', 'rejected', digest, authUserId, 'auth_login_failed');
+    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+  }
+  await audit(service, pessoaId, 'auth_login', 'success', digest, authUserId, null);
   return new Response(JSON.stringify({
     access_token: session.session.access_token,
     refresh_token: session.session.refresh_token,
     expires_in: session.session.expires_in,
     token_type: session.session.token_type,
     user_id: session.user.id,
-    pessoa_id: person.id,
+    pessoa_id: pessoaId,
   }), { status: 200, headers: jsonHeaders });
-});
+}
 
 async function audit(client: ReturnType<typeof createClient>, pessoaId: number | null, eventType: string, status: string, emailHmac: string, authUserId: string | null, errorCode: string | null) {
   await client.from('auth_identity_migration_events').insert({

@@ -209,6 +209,29 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
   }
 
   Future<void> _carregarSessao() async {
+    final authPessoaId = await PessoaRepository.restaurarSessaoAuth();
+    if (authPessoaId == -1) {
+      final invalidPrefs = await SharedPreferences.getInstance();
+      await invalidPrefs.setBool('is_logged_in', false);
+      await invalidPrefs.remove('session_user_email');
+      await invalidPrefs.remove('session_pessoa_id');
+      await invalidPrefs.remove('session_user_id');
+      _carregarUsuario();
+      _carregarMemorias();
+      return;
+    }
+    if (authPessoaId != null) {
+      PessoaRepository.usuarioId = authPessoaId;
+      PessoaRepository.legadoUsuarioId = null;
+      SupabaseService.usuarioId = authPessoaId;
+      if (mounted) {
+        setState(() => _entrou = true);
+        _carregarUsuario();
+        _carregarMemorias();
+      }
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final logado = prefs.getBool('is_logged_in') ?? false;
     if (!logado) {
@@ -578,6 +601,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
             totalMemorias: _memorias.length,
             totalPessoas: totalPessoas,
             onLogout: () async {
+              await PessoaRepository.encerrarSessaoAuth();
               final prefs = await SharedPreferences.getInstance();
               await prefs.setBool('is_logged_in', false);
               await prefs.remove('session_user_email');

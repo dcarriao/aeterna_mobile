@@ -1,8 +1,7 @@
 import 'dart:convert';
-import 'dart:math' as dart_math;
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase/supabase.dart';
 
 import 'convite_familiar.dart';
@@ -181,6 +180,10 @@ class PessoaRepository {
 
   static bool get isConfigured => _anonKey.isNotEmpty;
 
+  static const _authRefreshTokenKey = 'aeterna.auth.refresh_token';
+  static const _authSessionModeKey = 'aeterna.auth.session_mode';
+  static const _secureStorage = FlutterSecureStorage();
+
   static SupabaseClient? _client;
 
   /// Getter público (Sprint H) — usado por `PessoaTimelineService` para
@@ -191,11 +194,7 @@ class PessoaRepository {
     if (!isConfigured) {
       throw Exception('SUPABASE_ANON_KEY não configurada.');
     }
-    return _client ??= SupabaseClient(
-      _url,
-      _anonKey,
-      authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
-    );
+    return _client ??= _criarClient();
   }
 
   static SupabaseClient get _supabase {
@@ -211,11 +210,26 @@ class PessoaRepository {
     // "Null check operator used on a null value". Usamos o fluxo `implicit`,
     // que não depende de storage local — o link recebido por e-mail já
     // contém o token de redefinição de senha diretamente.
-    return _client ??= SupabaseClient(
+    return _client ??= _criarClient();
+  }
+
+  static SupabaseClient _criarClient() {
+    final client = SupabaseClient(
       _url,
       _anonKey,
-      authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
+      authOptions: const AuthClientOptions(
+        authFlowType: AuthFlowType.implicit,
+      ),
     );
+    client.auth.onAuthStateChange.listen((event) {
+      if (event.event == AuthChangeEvent.signedOut) {
+        _secureStorage.delete(key: _authRefreshTokenKey);
+        _secureStorage.delete(key: _authSessionModeKey);
+      } else if (event.session != null) {
+        _guardarRefreshToken();
+      }
+    });
+    return client;
   }
 
   static Future<int?> obterUsuarioIdPorEmail(String email) async {
@@ -235,50 +249,63 @@ class PessoaRepository {
   }
 
   static Future<int?> autenticarUsuario(String email, String senha) async {
+    return _autenticarViaBridge(email: email, senha: senha);
+  }
+
+  static Future<int?> restaurarSessaoAuth() async {
     if (!isConfigured) return null;
-
-    // ── 1. SHA-256 (senha_hash + salt na própria tabela pessoas) ──
-    // Só `pessoas` — nunca `contatos`/`usuarios` (mortas desde S.3).
     try {
-      final emailLimpo = email.trim().toLowerCase();
-      final rows = await _supabase
-          .from('pessoas')
-          .select('id, senha_hash, salt, tipo')
-          .eq('email', emailLimpo)
-          .eq('tipo', 'humano')
-          .order('situacao', ascending: true);
-      for (final row in rows) {
-        final hashEsperado = (row['senha_hash'] as String?) ?? '';
-        final salt = (row['salt'] as String?) ?? '';
-        if (hashEsperado.isEmpty || salt.isEmpty) continue;
-        final hashCalculado =
-            sha256.convert(utf8.encode(senha + salt)).toString();
-        if (hashCalculado == hashEsperado) {
-          return (row['id'] as num).toInt();
-        }
+      final refreshToken = await _secureStorage.read(key: _authRefreshTokenKey);
+      final sessionMode = await _secureStorage.read(key: _authSessionModeKey);
+      if (refreshToken == null || refreshToken.isEmpty) {
+        return sessionMode == 'supabase_auth' ? -1 : null;
       }
-    } catch (e) {
-      print('[PessoaRepo] autenticarUsuario SHA-256 ERRO: $e');
-    }
-
-    // ── 2. Fallback: Supabase Auth (contas com auth_user_id) ──
-    try {
-      final response = await _supabase.auth.signInWithPassword(
-        email: email.trim().toLowerCase(),
-        password: senha,
-      );
-      if (response.user == null) return null;
+      final response = await _supabase.auth.setSession(refreshToken);
+      final authUserId = response.user?.id;
+      if (authUserId == null) throw const AuthException('Sessao Auth invalida');
       final rows = await _supabase
           .from('pessoas')
           .select('id')
-          .eq('auth_user_id', response.user!.id)
+          .eq('auth_user_id', authUserId)
           .eq('tipo', 'humano')
           .limit(1);
-      if (rows.isEmpty) return null;
-      return (rows.first['id'] as num).toInt();
+      if (rows.isEmpty) throw const AuthException('Pessoa Auth nao encontrada');
+      final pessoaId = (rows.first['id'] as num).toInt();
+      await _guardarRefreshToken();
+      usuarioId = pessoaId;
+      legadoUsuarioId = null;
+      return pessoaId;
     } catch (e) {
-      print('[PessoaRepo] autenticarUsuario Supabase ERRO: $e');
-      return null;
+      await _secureStorage.delete(key: _authRefreshTokenKey);
+      await _secureStorage.delete(key: _authSessionModeKey);
+      try {
+        await _supabase.auth.signOut();
+      } catch (_) {}
+      print('[PessoaRepo] sessao Auth invalida: $e');
+      return -1;
+    }
+  }
+
+  static Future<void> encerrarSessaoAuth() async {
+    try {
+      if (isConfigured) await _supabase.auth.signOut();
+    } finally {
+      await _secureStorage.delete(key: _authRefreshTokenKey);
+      await _secureStorage.delete(key: _authSessionModeKey);
+    }
+  }
+
+  static Future<void> _guardarRefreshToken() async {
+    final refreshToken = _supabase.auth.currentSession?.refreshToken;
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      await _secureStorage.write(
+        key: _authRefreshTokenKey,
+        value: refreshToken,
+      );
+      await _secureStorage.write(
+        key: _authSessionModeKey,
+        value: 'supabase_auth',
+      );
     }
   }
 
@@ -288,93 +315,47 @@ class PessoaRepository {
     required String email,
     required String senha,
   }) async {
-    if (!isConfigured) return null;
-    final emailLimpo = email.trim().toLowerCase();
-    try {
-      // Verifica se o e-mail já existe em `pessoas` (nunca contatos/usuarios).
-      final existentes = await _supabase
-          .from('pessoas')
-          .select('id, senha_hash, salt, tipo')
-          .eq('email', emailLimpo)
-          .order('situacao', ascending: true)
-          .limit(1);
-
-      if (existentes.isNotEmpty) {
-        final row = existentes.first;
-        final hashExistente = (row['senha_hash'] as String?) ?? '';
-        final saltExistente = (row['salt'] as String?) ?? '';
-        final jaTemSenha = hashExistente.isNotEmpty && saltExistente.isNotEmpty;
-        final tipo = (row['tipo'] as String?) ?? 'humano';
-        final id = (row['id'] as num).toInt();
-
-        // Pet nunca autentica.
-        if (tipo != 'humano') return -1;
-
-        if (jaTemSenha) {
-          // Conta já ativa: confere a senha digitada. Se bate, ENTRA;
-          // se não bate, senha incorreta — sem revelar nada.
-          final hashDigitado =
-              sha256.convert(utf8.encode(senha + saltExistente)).toString();
-          if (hashDigitado == hashExistente) {
-            print('[PessoaRepo] criarUsuario -> login transparente id=$id');
-            return id;
-          }
-          return -2;
-        }
-
-        // Contato pendente (sem senha): grava a senha e ativa.
-        final salt = _gerarSalt();
-        final hash = sha256.convert(utf8.encode(senha + salt)).toString();
-        final dados = <String, dynamic>{
-          'senha_hash': hash,
-          'salt': salt,
-          'situacao': 'ativo',
-        };
-        if (nome.trim().isNotEmpty) dados['nome'] = nome.trim();
-        if (sobrenome.trim().isNotEmpty) dados['sobrenome'] = sobrenome.trim();
-        await _supabase.from('pessoas').update(dados).eq('id', id);
-
-        // Confirma que o hash ficou gravado (RLS/update silencioso quebrava login).
-        final conf = await _supabase
-            .from('pessoas')
-            .select('senha_hash, salt')
-            .eq('id', id)
-            .limit(1);
-        final confHash = conf.isEmpty ? '' : (conf.first['senha_hash'] as String?) ?? '';
-        final confSalt = conf.isEmpty ? '' : (conf.first['salt'] as String?) ?? '';
-        if (confHash.isEmpty || confSalt.isEmpty || confHash != hash) {
-          print('[PessoaRepo] criarUsuario -> ATIVACAO FALHOU (hash nao persistiu) id=$id');
-          return null;
-        }
-        print('[PessoaRepo] criarUsuario -> ATIVOU contato pendente id=$id');
-        return id;
-      }
-
-      // ── E-mail NÃO existe em pessoas: insere novo registro ──
-      final salt = _gerarSalt();
-      final hash = sha256.convert(utf8.encode(senha + salt)).toString();
-      final resp = await _supabase.from('pessoas').insert({
-        'nome': nome.trim(),
-        'sobrenome': sobrenome.trim(),
-        'email': emailLimpo,
-        'senha_hash': hash,
-        'salt': salt,
-        'situacao': 'ativo',
-        'tipo': 'humano',
-      }).select('id').single();
-      final novoId = (resp['id'] as num?)?.toInt();
-      print('[PessoaRepo] criarUsuario -> CRIOU conta nova id=$novoId');
-      return novoId;
-    } catch (e) {
-      print('[PessoaRepo] criarUsuario ERRO: $e');
-      return null;
-    }
+    return _autenticarViaBridge(
+      email: email,
+      senha: senha,
+      nome: nome,
+      sobrenome: sobrenome,
+    );
   }
 
-  static String _gerarSalt() {
-    final random = dart_math.Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  static Future<int?> _autenticarViaBridge({
+    required String email,
+    required String senha,
+    String? nome,
+    String? sobrenome,
+  }) async {
+    if (!isConfigured) return null;
+    try {
+      final response = await _supabase.functions.invoke(
+        'auth-identity-bridge',
+        body: {
+          'email': email.trim().toLowerCase(),
+          'password': senha,
+          if (nome != null) 'nome': nome.trim(),
+          if (sobrenome != null) 'sobrenome': sobrenome.trim(),
+        },
+      );
+      if (response.status != 200 || response.data is! Map) return null;
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final refreshToken = data['refresh_token'] as String?;
+      final pessoaId = (data['pessoa_id'] as num?)?.toInt();
+      final authUserId = data['user_id'] as String?;
+      if (refreshToken == null || pessoaId == null || authUserId == null) {
+        return null;
+      }
+      final authResponse = await _supabase.auth.setSession(refreshToken);
+      if (authResponse.user?.id != authUserId) return null;
+      await _guardarRefreshToken();
+      return pessoaId;
+    } catch (e) {
+      print('[PessoaRepo] bridge de autenticacao indisponivel: $e');
+      return null;
+    }
   }
 
   // ── CONTATOS (Supabase) ──

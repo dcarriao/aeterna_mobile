@@ -44,6 +44,7 @@ dependencies:
   intl: ^0.20.2
   # Cliente Dart oficial: evita plugins de passkeys enquanto o MVP não tem login.
   supabase: ^2.13.0
+  flutter_secure_storage: ^9.2.4
   shared_preferences: ^2.5.5
   http: ^1.4.0
   local_auth: ^2.2.0

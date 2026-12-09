@@ -64,6 +64,32 @@ create table if not exists public.auth_bridge_rate_limits (
   constraint auth_bridge_rate_limits_count_ck check (attempt_count >= 0)
 );
 
+-- Legacy clients may still have broad UPDATE policies on pessoas. Sensitive
+-- authentication fields must therefore be server-only before the bridge is
+-- exposed. Non-sensitive profile updates remain governed by existing policies.
+create or replace function public.protect_pessoa_auth_fields()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if current_user in ('anon', 'authenticated') and (
+    new.senha_hash is distinct from old.senha_hash
+    or new.salt is distinct from old.salt
+    or new.auth_user_id is distinct from old.auth_user_id
+    or new.auth_id is distinct from old.auth_id
+  ) then
+    raise exception 'identity_fields_server_only' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists protect_pessoa_auth_fields_trigger on public.pessoas;
+create trigger protect_pessoa_auth_fields_trigger
+before update on public.pessoas
+for each row execute function public.protect_pessoa_auth_fields();
+
 create or replace function public.auth_bridge_consume_attempt(
   p_key_hmac text,
   p_window_seconds integer default 900,
