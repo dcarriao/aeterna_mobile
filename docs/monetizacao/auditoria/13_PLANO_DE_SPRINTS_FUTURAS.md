@@ -125,6 +125,29 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.
 
+### M.2.1.A.2 — Identidade civil, CPF e arquitetura de confiança
+- **Objetivo:** CPF protegido por conta, estados de verificação, comunidades
+  privadas, proteção de menores e auditoria server-side.
+- **Deps:** M.2.1.A; parecer jurídico LGPD; contrato de identidade Auth.
+- **Riscos:** coleta obrigatória sem base legal; correlação indevida; fraude;
+  impacto em contas legadas e no site compartilhado.
+- **Migration:** Somente após desenho aprovado; não nesta etapa documental.
+- **Site+mobile:** Contrato compartilhado obrigatório antes de enforcement.
+
+### M.2.8 — Denúncias, bloqueios e moderação
+- **Objetivo:** Denunciar conteúdo/comportamento, bloquear, moderar, suspender,
+  investigar e contestar decisões em comunidades privadas.
+- **Deps:** M.2.1.A.2; identidade Auth; auditoria server-side.
+- **Riscos:** abuso de moderacao, falso positivo, vazamento de denuncia.
+- **Migration:** Possivel ledger e estados de moderacao.
+
+### M.2.9 — Proteção de menores e segurança comunitária
+- **Objetivo:** Privacidade por padrao, responsaveis legais, consentimento,
+  destinatarios explicitos, resposta a abuso e preservacao legal restrita.
+- **Deps:** M.2.1.A.2; M.2.8; parecer juridico especifico.
+- **Riscos:** exposicao de menores, redistribuicao, retencao inadequada.
+- **Migration:** Possivel politica de protecao e auditoria.
+
 ## Programa Parceiros aEterna
 
 Bloco aprovado para o roadmap futuro. Nenhuma etapa foi implementada nesta
@@ -181,6 +204,21 @@ Testar atribuicao, descontos, comissoes, carencia, estornos, Pix e lancamento.
 O programa deve ser considerado nas decisoes arquiteturais de M.14, M.15 e
 M.16, especialmente em atribuicao, webhooks, idempotencia, estornos e
 conciliacao. Nao implementar agora.
+
+## Protecao futura de midias
+
+### M.30 — Protecao contra captura e gravacao de tela
+Mitigacoes especificas para iOS e Android, sem prometer bloqueio absoluto.
+
+### M.31 — Protecao contra copia e download nao autorizado
+URLs temporarias, acesso autenticado, revogacao e controles de exportacao.
+
+### M.32 — Marcas d'agua e rastreabilidade avancada de midias
+Marcas individualizadas, ledger de acesso e investigacao de redistribuicao.
+
+M.30-M.32 devem preservar exportacao das proprias memorias e a futura
+portabilidade `.etr`; nao substituem moderacao, consentimento ou controle de
+acesso.
 
 ---
 
