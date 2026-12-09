@@ -161,12 +161,98 @@ nao e uma simulacao completa de todos os fluxos do Storage.
 - A inicializacao de espacos nao implementa cobrança, bloqueio, preservacao ou
   selecao de objetos.
 
+## M.2.R - Reconciliação do armazenamento legado
+
+### Causas investigadas
+
+- Uma referencia duplicada apontava para o mesmo objeto fisico a partir de um
+  memorial e de uma foto de pessoa. A referencia do memorial tinha proprietario
+  comprovado; a referencia da foto de pessoa nao tinha. A regra anterior
+  exigia proprietario em todas as referencias e deixou o objeto sem atribuicao.
+- As sete referencias sem objeto usavam formatos historicos: separadores
+  invertidos de Windows e, em alguns casos, o nome do bucket embutido no valor.
+  O normalizador foi corrigido para canonicalizar esses formatos. Depois da
+  canonicalizacao, os sete caminhos continuaram sem correspondencia em
+  `storage.objects`; sao referencias para objetos efetivamente ausentes, nao
+  apenas diferencas de codificacao.
+- Os objetos restantes sem atribuicao incluem caminhos legados e objetos sem
+  referencia operacional atual. O mapeamento legado existente nao foi usado
+  como prova suficiente de propriedade, pois o caminho historico nao identifica
+  inequivocamente o proprietario canonico.
+- Quatro objetos legados possuem metadata `text/plain` apesar de extensoes de
+  imagem. Isso indica metadata inconsistente, mas nao prova arquivo tecnico,
+  derivado ou descartavel; permanecem contabilizados como objetos fisicos sem
+  atribuicao quando nao ha referencia de conteudo.
+
+### Correcoes implementadas
+
+- A funcao de reconciliacao agora aceita uma propriedade confirmada quando ha
+  uma unica pessoa proprietaria nas referencias, mesmo que outra referencia do
+  mesmo objeto nao tenha proprietario. Isso preserva a evidencia forte e nao
+  infere propriedade por nome ou caminho.
+- O normalizador agora converte `\\` para `/`, reconhece prefixos de buckets
+  conhecidos e remove o prefixo do bucket antes da comparacao com Storage.
+- A reconciliacao continua idempotente, sem alterar referencias operacionais,
+  objetos Storage ou dados de conteudo.
+
+### Migrations incrementais aplicadas
+
+- `sprint_m2r_confirmed_reference_20261209`: ajusta a regra de propriedade
+  comprovada e preserva o historico da funcao base.
+- `sprint_m2r_legacy_path_normalization_20261209`: canonicaliza referencias
+  legadas com separadores e prefixos de bucket.
+
+### Comparativo antes e depois
+
+| Medida | Baseline M.2 | M.2.R | Variacao |
+|---|---:|---:|---:|
+| Objetos fisicos | 58 | 58 | 0 |
+| Bytes fisicos | 163.437.084 | 163.437.084 | 0 |
+| Objetos atribuidos | 38 | 39 | +1 |
+| Bytes atribuidos | 97.299.735 | 103.496.986 | +6.197.251 |
+| Objetos nao atribuidos | 20 | 19 | -1 |
+| Bytes nao atribuidos | 66.137.349 | 59.940.098 | -6.197.251 |
+| Objetos sem tamanho | 0 | 0 | 0 |
+| Espacos acima de 50 MB | 1 | 1 | 0 |
+
+O objeto recuperado foi contado uma unica vez, apesar da referencia duplicada.
+Nao foram identificados arquivos tecnicos da plataforma com evidencia
+suficiente para exclusao da quota: `technical_objects_confirmed = 0`.
+
+### Inconsistencias remanescentes
+
+Na execucao M.2.R mais recente (`run_id=8`):
+
+| Codigo | Quantidade | Tratamento |
+|---|---:|---|
+| `orphan_object` | 12 | mantidos sem atribuicao |
+| `missing_object` | 7 | referencias mantidas; objeto nao existe |
+| `duplicate_reference` | 1 | referencia legitima para o mesmo objeto; nao duplica bytes |
+| `unresolved_owner` | 7 | mantidos sem atribuicao |
+
+Os 19 objetos pendentes representam 59.940.098 bytes fora da contabilizacao
+individual. Isso pode afetar o enforcement futuro de qualquer conta que seja
+proprietaria real de um desses objetos, portanto nao se deve usar essa medida
+como base final de bloqueio ou cobrança individual.
+
+### Validacao M.2.R
+
+- Inventario fisico preservado: 58 objetos e 163.437.084 bytes.
+- Inventario comercial preservado sem duplicacao: 58 linhas e 58 UUIDs
+  distintos em `billing_storage_objects`.
+- Consumo consolidado: 103.496.986 bytes em sete espacos.
+- Idempotencia: runs 7 e 8 produziram os mesmos totais e as mesmas 27
+  ocorrencias registradas.
+- Nenhum objeto, referencia operacional ou dado de conteudo foi removido ou
+  alterado.
+- Nenhum privilégio operacional novo foi concedido a `anon` ou
+  `authenticated`; as funcoes administrativas continuam restritas a
+  `service_role`.
+
 ## Parecer para M.2.1
 
-M.2 esta tecnicamente implantada como medicao administrativa, mas a
-reconciliacao de propriedade nao esta completa devido aos 20 objetos sem
-atribuicao segura e as 27 ocorrencias de inconsistencias registradas. M.2.1
-deve priorizar: normalizacao dos fluxos do site, resolução explícita de
-propriedade de avatares e objetos legados, classificação dos 12 órfãos, e
-integração controlada aos uploads após definir o contrato de inventário. Não
-iniciar enforcement comercial nem M.3 com base nos bytes não atribuídos.
+M.2.R reduziu o volume nao atribuido em 6.197.251 bytes, mas a reconciliacao
+nao esta completa. M.2.1 deve priorizar a confirmacao de propriedade dos 12
+orfaos, a decisao sobre os sete registros operacionais sem objeto e a auditoria
+dos fluxos do site. Nao iniciar enforcement comercial nem M.3 com base nos
+bytes ainda nao atribuidos.
