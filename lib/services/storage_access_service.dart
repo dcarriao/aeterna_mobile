@@ -5,8 +5,12 @@ class StorageAccessService {
 
   final SupabaseClient client;
   static final Map<String, _CachedSignedUrl> _signedUrls = {};
+  static int _cacheGeneration = 0;
 
-  static void clearCache() => _signedUrls.clear();
+  static void clearCache() {
+    _signedUrls.clear();
+    _cacheGeneration++;
+  }
 
   static String normalizePath(String path) {
     var value = path.trim();
@@ -29,11 +33,13 @@ class StorageAccessService {
 
   Future<String> signedUrl(String bucket, String path, {int expiresIn = 3600}) async {
     final normalized = normalizePath(path);
-    final key = '$bucket/$normalized';
+    final identity = client.auth.currentUser?.id ?? 'anonymous';
+    final key = '$identity/$bucket/$normalized';
     final cached = _signedUrls[key];
     if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
       return cached.url;
     }
+    final generation = _cacheGeneration;
     final url = await client.storage
         .from(bucket)
         .createSignedUrl(normalized, expiresIn);
@@ -47,10 +53,13 @@ class StorageAccessService {
     } catch (_) {
       // Access remains governed by Storage; audit failure must not expose data.
     }
-    _signedUrls[key] = _CachedSignedUrl(
-      url,
-      DateTime.now().add(const Duration(minutes: 50)),
-    );
+    if (generation == _cacheGeneration &&
+        client.auth.currentUser?.id == identity) {
+      _signedUrls[key] = _CachedSignedUrl(
+        url,
+        DateTime.now().add(Duration(seconds: expiresIn - 10)),
+      );
+    }
     return url;
   }
 
