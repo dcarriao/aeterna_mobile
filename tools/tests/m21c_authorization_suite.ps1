@@ -36,18 +36,22 @@ try {
   $ha=@{apikey=$anon;Authorization="Bearer $($a.access_token)";'Content-Type'='application/json';Prefer='return=representation'}
   $hb=@{apikey=$anon;Authorization="Bearer $($b.access_token)";'Content-Type'='application/json';Prefer='return=representation'}
   $objectPath="usuario_$($a.pessoa_id)/app_mobile/suite-$stamp.txt"
+  $deletePath="usuario_$($a.pessoa_id)/app_mobile/delete-$stamp.txt"
   $bytes=[Text.Encoding]::UTF8.GetBytes('synthetic authorization suite')
   $results.Add((Invoke-Test 'owner_upload' { Invoke-RestMethod -Method Post -Uri "$base/storage/v1/object/fotos/$objectPath" -Headers @{apikey=$anon;Authorization="Bearer $($a.access_token)";'Content-Type'='text/plain'} -Body $bytes | Out-Null }))
   $results.Add((Invoke-Test 'cross_update_blocked' { try { Invoke-WebRequest -Method Post -Uri "$base/storage/v1/object/fotos/$objectPath" -Headers @{apikey=$anon;Authorization="Bearer $($b.access_token)";'Content-Type'='text/plain';'x-upsert'='true'} -Body $bytes -UseBasicParsing | Out-Null; throw 'cross update accepted' } catch { if ($_.Exception.Message -eq 'cross update accepted') { throw } } }))
-  $results.Add((Invoke-Test 'owner_delete' { Invoke-RestMethod -Method Delete -Uri "$base/storage/v1/object/fotos/$objectPath" -Headers @{apikey=$anon;Authorization="Bearer $($a.access_token)"} | Out-Null }))
+  Invoke-RestMethod -Method Post -Uri "$base/storage/v1/object/fotos/$deletePath" -Headers @{apikey=$anon;Authorization="Bearer $($a.access_token)";'Content-Type'='text/plain'} -Body $bytes | Out-Null
+  $results.Add((Invoke-Test 'owner_delete' { Invoke-RestMethod -Method Delete -Uri "$base/storage/v1/object/fotos/$deletePath" -Headers @{apikey=$anon;Authorization="Bearer $($a.access_token)"} | Out-Null }))
   $results.Add((Invoke-Test 'cross_delete_blocked' { try { Invoke-RestMethod -Method Delete -Uri "$base/storage/v1/object/fotos/$objectPath" -Headers @{apikey=$anon;Authorization="Bearer $($b.access_token)"} | Out-Null; throw 'cross delete accepted' } catch { if ($_.Exception.Message -eq 'cross delete accepted') { throw } } }))
   $m=Invoke-RestMethod -Method Post -Uri "$base/rest/v1/memorias" -Headers $ha -Body (@{titulo="Suite $stamp";conteudo='synthetic';origem='app_mobile';usuario_id=[int]$a.pessoa_id;visibilidade='contatos'}|ConvertTo-Json)
   $memoryId=[int]$m[0].id
+  $photo=Invoke-RestMethod -Method Post -Uri "$base/rest/v1/fotos" -Headers $ha -Body (@{usuario_id=[int]$a.pessoa_id;titulo='suite';caminho_arquivo=$objectPath}|ConvertTo-Json)
+  Invoke-RestMethod -Method Post -Uri "$base/rest/v1/memoria_fotos" -Headers $ha -Body (@{memoria_id=$memoryId;foto_id=[int]$photo[0].id}|ConvertTo-Json) | Out-Null
   $results.Add((Invoke-Test 'share_insert_owner' { Invoke-RestMethod -Method Post -Uri "$base/rest/v1/conteudo_permissoes" -Headers $ha -Body (@{tipo_conteudo='memoria';conteudo_id=$memoryId;pessoa_id=[int]$b.pessoa_id;papel='compartilhado'}|ConvertTo-Json)|Out-Null }))
   $results.Add((Invoke-Test 'shared_memory_read' { $r=Invoke-RestMethod -Method Get -Uri "$base/rest/v1/memorias?id=eq.$memoryId&select=id" -Headers $hb; if (@($r).Count -ne 1){throw 'shared memory not readable'} }))
   $results.Add((Invoke-Test 'signed_url_recipient' { Invoke-RestMethod -Method Post -Uri "$base/storage/v1/object/sign/fotos/$objectPath" -Headers @{apikey=$anon;Authorization="Bearer $($b.access)";'Content-Type'='application/json'} -Body '{"expiresIn":30}'|Out-Null }))
   $results.Add((Invoke-Test 'audit_spoof_blocked' { $r=Invoke-RestMethod -Method Post -Uri "$base/rest/v1/rpc/record_storage_event" -Headers $hb -Body (@{p_action='url_issued';p_bucket='fotos';p_path='fake';p_metadata=@{actor_pessoa_id=$a.pessoa_id}}|ConvertTo-Json); if ($r -ne $null){} }))
-  Invoke-RestMethod -Method Delete -Uri "$base/rest/v1/conteudo_permissoes?tipo_conteudo=eq.memoria&conteudo_id=eq.$memoryId&pessoa_id=eq.$($b.pessoa_id)" -Headers $ha|Out-Null
+  $revoked=Invoke-RestMethod -Method Delete -Uri "$base/rest/v1/conteudo_permissoes?tipo_conteudo=eq.memoria&conteudo_id=eq.$($memoryId)&pessoa_id=eq.$($b.pessoa_id)" -Headers $ha
   $results.Add((Invoke-Test 'shared_read_after_revoke_blocked' { $r=Invoke-RestMethod -Method Get -Uri "$base/rest/v1/memorias?id=eq.$memoryId&select=id" -Headers $hb; if (@($r).Count -ne 0){throw 'revoked access remained'} }))
 } finally {
   $env:PGPASSWORD=[WinCred]::Read('SupabaseDatabase-aeterna')
