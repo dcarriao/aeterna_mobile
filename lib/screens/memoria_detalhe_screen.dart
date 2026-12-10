@@ -18,6 +18,7 @@ import '../widgets/remote_foto.dart';
 import 'curador_screen.dart';
 import 'memoria_contribuicao_screen.dart';
 import 'nova_memoria_screen.dart';
+import 'memoria_comunidades_screen.dart';
 
 class MemoriaDetalheScreen extends StatefulWidget {
   MemoriaDetalheScreen({
@@ -1125,6 +1126,12 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
           onPressed: () => Navigator.of(context).pop(_memoria),
         ),
         actions: [
+          if (!widget.somenteLeitura)
+            IconButton(
+              icon: const Icon(Icons.groups_outlined, color: AppColors.roxo),
+              tooltip: 'Comunidades da memória',
+              onPressed: _memoria.id == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MemoriaComunidadesScreen(memoriaId: _memoria.id!))),
+            ),
           if (!widget.somenteLeitura)
             IconButton(
               icon: const Icon(Icons.delete_outline, color: AppColors.roxo),
