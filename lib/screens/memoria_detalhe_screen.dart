@@ -1127,6 +1127,18 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
           onPressed: () => Navigator.of(context).pop(_memoria),
         ),
         actions: [
+          if (!widget.somenteLeitura && (_memoria.foto != null || _memoria.fotoUrl != null))
+            IconButton(
+              icon: const Icon(Icons.flag_outlined, color: AppColors.roxo),
+              tooltip: 'Denunciar fotografia',
+              onPressed: _memoria.id == null ? null : () => showContentReportDialog(context, targetType: 'photo', targetId: _memoria.id!),
+            ),
+          if (!widget.somenteLeitura && _videoUrl != null)
+            IconButton(
+              icon: const Icon(Icons.flag_outlined, color: AppColors.roxo),
+              tooltip: 'Denunciar vídeo',
+              onPressed: _memoria.id == null ? null : () => showContentReportDialog(context, targetType: 'video', targetId: _memoria.id!),
+            ),
           if (!widget.somenteLeitura)
             IconButton(
               icon: const Icon(Icons.flag_outlined, color: AppColors.roxo),

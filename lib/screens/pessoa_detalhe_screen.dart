@@ -20,6 +20,8 @@ import 'nova_memoria_screen.dart';
 import 'nova_pessoa_screen.dart';
 import 'nova_pet_screen.dart';
 import 'novo_memorial_screen.dart';
+import '../widgets/content_report_dialog.dart';
+import '../services/community_service.dart';
 
 /// Sprint H — Pessoa VIVA.
 /// Cada pessoa cadastrada ganha uma "Linha do Tempo" construída
@@ -275,6 +277,26 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
             onPressed: _editar,
             icon: const Icon(Icons.edit_outlined),
           ),
+          if (pessoa.id != PessoaRepository.usuarioId)
+            PopupMenuButton<String>(
+              onSelected: (value) async {
+                if (value == 'report') {
+                  await showContentReportDialog(context, targetType: 'user', targetId: pessoa.id);
+                } else {
+                  final blocked = value == 'block';
+                  final confirmed = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: Text(blocked ? 'Bloquear pessoa?' : 'Desbloquear pessoa?'), content: Text(blocked ? 'Esta pessoa não poderá interagir com você nas comunidades.' : 'Esta pessoa poderá voltar a interagir com você.'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(blocked ? 'Bloquear' : 'Desbloquear'))])) ?? false;
+                  if (!confirmed) return;
+                  try { await CommunityService.instance.setPersonBlock(pessoa.id, blocked); } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível atualizar o bloqueio.'))); return; }
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(blocked ? 'Pessoa bloqueada.' : 'Pessoa desbloqueada.')));
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'report', child: Text('Denunciar pessoa')),
+                PopupMenuItem(value: 'block', child: Text('Bloquear pessoa')),
+                PopupMenuItem(value: 'unblock', child: Text('Desbloquear pessoa')),
+              ],
+            ),
           if (_podeExcluir(pessoa))
             IconButton(
               tooltip: 'Excluir',
