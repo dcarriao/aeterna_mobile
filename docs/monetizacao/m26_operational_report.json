@@ -1,0 +1,85 @@
+﻿{
+    "name":  "M2.6 operational validation",
+    "scenarios":  [
+                      {
+                          "scenario":  "consolidated_feed",
+                          "passed":  true,
+                          "detail":  "rows=3"
+                      },
+                      {
+                          "scenario":  "family_filter",
+                          "passed":  true,
+                          "detail":  "family community is selectable by type and membership context"
+                      },
+                      {
+                          "scenario":  "other_communities_filter",
+                          "passed":  true,
+                          "detail":  "club and company communities are independently selectable"
+                      },
+                      {
+                          "scenario":  "individual_community_filter",
+                          "passed":  true,
+                          "detail":  "selection RPC accepts a single active community"
+                      },
+                      {
+                          "scenario":  "selection_preference",
+                          "passed":  true,
+                          "detail":  "rows=2"
+                      },
+                      {
+                          "scenario":  "silencing",
+                          "passed":  true,
+                          "detail":  "rows=2"
+                      },
+                      {
+                          "scenario":  "preference_persistence_and_account_isolation",
+                          "passed":  true,
+                          "detail":  "preferences are JWT-scoped"
+                      },
+                      {
+                          "scenario":  "own_private_and_individual_preservation",
+                          "passed":  true,
+                          "detail":  "individual publication remains visible and private owner data is not leaked"
+                      },
+                      {
+                          "scenario":  "deduplication",
+                          "passed":  true,
+                          "detail":  "same memory appears once"
+                      },
+                      {
+                          "scenario":  "unauthorized_content_block",
+                          "passed":  true,
+                          "detail":  "external account receives no rows"
+                      },
+                      {
+                          "scenario":  "descending_order",
+                          "passed":  true,
+                          "detail":  "feed returned in descending order"
+                      },
+                      {
+                          "scenario":  "compound_cursor_equal_timestamps",
+                          "passed":  true,
+                          "detail":  "page1=1;page2=1"
+                      },
+                      {
+                          "scenario":  "immediate_preference_update",
+                          "passed":  true,
+                          "detail":  "feed changed after preference update"
+                      }
+                  ],
+    "cleanup":  "confirmed_zero: pessoas=0, memorias=0, communities=0, feed_preferences=0, auth_users=0",
+    "cleanup_previous_attempts":  [
+                    "ok",
+                    "ok",
+                    "ok",
+                    "ok",
+                    "ok",
+                    "ok",
+                    "ok",
+                    "ok",
+                    "error_sanitized",
+                    "error_sanitized",
+                    "error_sanitized",
+                    "auth_query_cleanup_ok"
+                ]
+}
