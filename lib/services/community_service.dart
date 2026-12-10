@@ -77,4 +77,6 @@ class CommunityService {
   Future<List<Map<String,dynamic>>> blockedPeople() async => (await _db.from('pessoa_blocks').select('blocked_pessoa_id,pessoas(nome,sobrenome)').order('created_at',ascending:false)).map((r)=>Map<String,dynamic>.from(r)).toList();
   Future<List<Map<String,dynamic>>> moderationReports() async => (await _db.rpc('list_moderation_reports') as List).map((r)=>Map<String,dynamic>.from(r)).toList();
   Future<void> setPlatformSuspension({required String targetType, required int targetId, required bool active, required String reason}) => _db.rpc('set_platform_suspension', params: {'p_target_type':targetType,'p_target_id':targetId,'p_active':active,'p_reason':reason});
+  Future<List<Map<String,dynamic>>> communityReports(int communityId) async => (await _db.rpc('list_community_moderation_reports',params:{'p_community_id':communityId}) as List).map((r)=>Map<String,dynamic>.from(r)).toList();
+  Future<void> setCommunityContentSuspension({required int communityId,required String targetType,required int targetId,required bool active,required String reason}) => _db.rpc('set_community_content_suspension',params:{'p_community_id':communityId,'p_target_type':targetType,'p_target_id':targetId,'p_active':active,'p_reason':reason});
 }
