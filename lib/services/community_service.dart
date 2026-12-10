@@ -22,6 +22,26 @@ class CommunityService {
     return rows.map<Community>((r) { final m = Map<String, dynamic>.from(r); final member = (m.remove('community_members') as List).first as Map; return Community.fromMap({...m, 'role': member['role'], 'membership_state': member['membership_state']}); }).toList();
   }
 
+  Future<void> atualizar(int id, {required String nome, String? descricao}) async {
+    await _db.from('communities').update({'name': nome, 'description': descricao}).eq('id', id);
+  }
+
+  Future<List<Map<String, dynamic>>> participantes(int id) async {
+    final rows = await _db.from('community_members').select('id,pessoa_id,role,membership_state,joined_at,pessoas(nome,sobrenome,email)').eq('community_id', id).order('created_at');
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> atualizarParticipante(int memberId, {String? role, String? state}) async {
+    final values = <String, dynamic>{};
+    if (role != null) values['role'] = role;
+    if (state != null) values['membership_state'] = state;
+    if (values.isNotEmpty) await _db.from('community_members').update(values).eq('id', memberId);
+  }
+
+  Future<void> atualizarEstado(int id, String state) async {
+    await _db.from('communities').update({'lifecycle_state': state}).eq('id', id);
+  }
+
   Future<Map<String, dynamic>> criarConvite(int communityId, {int? targetPessoaId}) async => Map<String, dynamic>.from(await _db.rpc('create_community_invitation', params: {'p_community_id': communityId, 'p_target_pessoa_id': targetPessoaId, 'p_expires_in_seconds': 604800}));
   Future<void> aceitarConvite(String token) => _db.rpc('accept_community_invitation', params: {'p_raw_token': token});
   Future<void> sair(int communityId) => _db.rpc('leave_community', params: {'p_community_id': communityId});

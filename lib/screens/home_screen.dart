@@ -50,6 +50,7 @@ class HomeScreen extends StatefulWidget {
     required this.onCompartilhadas,
     required this.onPerfil,
     required this.onMemoriais,
+    required this.onComunidades,
     this.onMemoriaCriada,
     this.fotoUrl,
     this.memorias = const [],
@@ -65,6 +66,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onCompartilhadas;
   final VoidCallback onPerfil;
   final VoidCallback onMemoriais;
+  final VoidCallback onComunidades;
   final void Function(Memoria memoria)? onMemoriaCriada;
   final String? fotoUrl;
   final List<Memoria> memorias;
@@ -523,6 +525,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     Image.asset('assets/logo.png', height: 72),
                     Row(
                       children: [
+                        IconButton(
+                          tooltip: 'Comunidades',
+                          onPressed: widget.onComunidades,
+                          icon: const Icon(Icons.groups_outlined,
+                              color: AppColors.dourado, size: 22),
+                        ),
                         IconButton(
                           tooltip: 'Mapa da Vida',
                           onPressed: _abrirMapaVida,

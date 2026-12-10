@@ -8,6 +8,7 @@ import 'package:app_links/app_links.dart';
 import 'models/memoria.dart';
 import 'models/pessoa.dart';
 import 'screens/home_screen.dart';
+import 'screens/minhas_comunidades_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/memoria_detalhe_screen.dart';
 import 'screens/minha_historia_screen.dart';
@@ -651,6 +652,12 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
     _carregarMemorias();
   }
 
+  void _abrirComunidades(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const MinhasComunidadesScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -683,7 +690,8 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
                     onTimeline: () => _abrirTimeline(context),
                     onCompartilhadas: () => _abrirCompartilhadas(context),
                     onPerfil: () => _abrirPerfil(context),
-                    onMemoriais: () => _abrirMemoriais(context),
+                     onMemoriais: () => _abrirMemoriais(context),
+                     onComunidades: () => _abrirComunidades(context),
                     onMemoriaCriada: (memoria) {
                       setState(() => _memorias.insert(0, memoria));
                     },
