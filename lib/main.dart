@@ -9,6 +9,7 @@ import 'models/memoria.dart';
 import 'models/pessoa.dart';
 import 'screens/home_screen.dart';
 import 'screens/minhas_comunidades_screen.dart';
+import 'screens/community_feed_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/memoria_detalhe_screen.dart';
 import 'screens/minha_historia_screen.dart';
@@ -658,6 +659,10 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
     );
   }
 
+  void _abrirFeedComunidades(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityFeedScreen()));
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -692,6 +697,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
                     onPerfil: () => _abrirPerfil(context),
                      onMemoriais: () => _abrirMemoriais(context),
                      onComunidades: () => _abrirComunidades(context),
+                     onFeedComunidades: () => _abrirFeedComunidades(context),
                     onMemoriaCriada: (memoria) {
                       setState(() => _memorias.insert(0, memoria));
                     },

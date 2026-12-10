@@ -51,6 +51,7 @@ class HomeScreen extends StatefulWidget {
     required this.onPerfil,
     required this.onMemoriais,
     required this.onComunidades,
+    required this.onFeedComunidades,
     this.onMemoriaCriada,
     this.fotoUrl,
     this.memorias = const [],
@@ -67,6 +68,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onPerfil;
   final VoidCallback onMemoriais;
   final VoidCallback onComunidades;
+  final VoidCallback onFeedComunidades;
   final void Function(Memoria memoria)? onMemoriaCriada;
   final String? fotoUrl;
   final List<Memoria> memorias;
@@ -529,6 +531,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           tooltip: 'Comunidades',
                           onPressed: widget.onComunidades,
                           icon: const Icon(Icons.groups_outlined,
+                              color: AppColors.dourado, size: 22),
+                        ),
+                        IconButton(
+                          tooltip: 'Feed das comunidades',
+                          onPressed: widget.onFeedComunidades,
+                          icon: const Icon(Icons.dynamic_feed_outlined,
                               color: AppColors.dourado, size: 22),
                         ),
                         IconButton(
