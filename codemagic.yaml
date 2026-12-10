@@ -59,7 +59,6 @@ workflows:
           set -euo pipefail
           flutter build ios --release --no-codesign \
             --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY \
-            --dart-define=OPENAI_API_KEY=$OPENAI_API_KEY
 
           # flutter build pode regenerar o pbxproj e derrubar Embed App Extensions.
           # SEMPRE revalida/repara ANTES do use-profiles (Xcodeproj gem depois corrompe o profile).

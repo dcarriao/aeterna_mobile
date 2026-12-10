@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import '../models/pessoa.dart';
 
 import '../curador/perguntas.dart';
 import '../models/curador_resposta_ia.dart';
@@ -13,13 +14,20 @@ class LegacyCuratorService {
 
   static final instance = LegacyCuratorService._();
 
-  static const _apiKey = String.fromEnvironment('OPENAI_API_KEY');
-  static const _model =
-      String.fromEnvironment('OPENAI_MODEL', defaultValue: 'gpt-4o-mini');
+  static const _model = String.fromEnvironment(
+    'OPENAI_MODEL',
+    defaultValue: 'gpt-4o-mini',
+  );
 
-  bool get isConfigured => _apiKey.isNotEmpty;
+  bool get isConfigured =>
+      PessoaRepository.isConfigured &&
+      PessoaRepository.supabaseClient.auth.currentSession != null;
 
-  static const _baseUrl = 'https://api.openai.com/v1/chat/completions';
+  String get _apiKey =>
+      PessoaRepository.supabaseClient.auth.currentSession?.accessToken ?? '';
+
+  static const _baseUrl =
+      '${String.fromEnvironment('SUPABASE_URL')}/functions/v1/curator-ai';
 
   static Future<void> initialize() async {
     if (!instance.isConfigured) return;
@@ -37,7 +45,9 @@ class LegacyCuratorService {
 
     final buffer = StringBuffer();
     buffer.writeln('Você é a Curadora de Memórias da aEterna.');
-    buffer.writeln('Seu papel é conduzir um diálogo caloroso e poético para registrar a história por trás de mídias recém-carregadas da galeria do usuário.');
+    buffer.writeln(
+      'Seu papel é conduzir um diálogo caloroso e poético para registrar a história por trás de mídias recém-carregadas da galeria do usuário.',
+    );
     buffer.writeln('Dados do momento selecionado pelo usuário:');
     buffer.writeln('- Tipo principal de mídia: $tipo');
     buffer.writeln('- Data de registro: $data');
@@ -49,7 +59,7 @@ class LegacyCuratorService {
       'Gere de 3 a 4 perguntas curtas, acolhedoras e de profunda conexão emocional para que o usuário reviva esse instante concreto. '
       'Sua primeira pergunta DEVE ser obrigatoriamente: "O que estava acontecendo?" '
       'As próximas perguntas devem guiar o usuário de forma sutil (ex: "Quem estava com você?", "O que tornou esse momento especial?", ou sobre algum detalhe que uma foto não mostraria). '
-      'Responda estritamente apenas com as perguntas, uma por linha, sem numeração, marcadores ou preâmbulos.'
+      'Responda estritamente apenas com as perguntas, uma por linha, sem numeração, marcadores ou preâmbulos.',
     );
 
     try {
@@ -63,14 +73,8 @@ class LegacyCuratorService {
             body: jsonEncode({
               'model': _model,
               'messages': [
-                {
-                  'role': 'system',
-                  'content': _systemPrompt,
-                },
-                {
-                  'role': 'user',
-                  'content': buffer.toString(),
-                },
+                {'role': 'system', 'content': _systemPrompt},
+                {'role': 'user', 'content': buffer.toString()},
               ],
               'temperature': 0.7,
               'max_tokens': 300,
@@ -119,9 +123,12 @@ class LegacyCuratorService {
     }
 
     if (dataMemoria != null) {
-      final dataStr = '${dataMemoria.day.toString().padLeft(2, '0')}/${dataMemoria.month.toString().padLeft(2, '0')}/${dataMemoria.year}';
+      final dataStr =
+          '${dataMemoria.day.toString().padLeft(2, '0')}/${dataMemoria.month.toString().padLeft(2, '0')}/${dataMemoria.year}';
       buffer.writeln('Data do evento já cadastrada: $dataStr');
-      buffer.writeln('RECO: NUNCA pergunte quando isso aconteceu ou a data do evento.');
+      buffer.writeln(
+        'RECO: NUNCA pergunte quando isso aconteceu ou a data do evento.',
+      );
     }
 
     if (pessoas.isNotEmpty) {
@@ -130,7 +137,9 @@ class LegacyCuratorService {
         buffer.writeln('- ${p["nome"]} (${p["parentesco"]})');
       }
       buffer.writeln();
-      buffer.writeln('RECO: NUNCA pergunte quem participou, quem estava presente ou os nomes dessas pessoas.');
+      buffer.writeln(
+        'RECO: NUNCA pergunte quem participou, quem estava presente ou os nomes dessas pessoas.',
+      );
     }
 
     buffer.writeln(
@@ -153,14 +162,8 @@ class LegacyCuratorService {
             body: jsonEncode({
               'model': _model,
               'messages': [
-                {
-                  'role': 'system',
-                  'content': _systemPrompt,
-                },
-                {
-                  'role': 'user',
-                  'content': buffer.toString(),
-                },
+                {'role': 'system', 'content': _systemPrompt},
+                {'role': 'user', 'content': buffer.toString()},
               ],
               'temperature': 0.7,
               'max_tokens': 400,
@@ -226,14 +229,8 @@ class LegacyCuratorService {
             body: jsonEncode({
               'model': _model,
               'messages': [
-                {
-                  'role': 'system',
-                  'content': _systemPrompt,
-                },
-                {
-                  'role': 'user',
-                  'content': buffer.toString(),
-                },
+                {'role': 'system', 'content': _systemPrompt},
+                {'role': 'user', 'content': buffer.toString()},
               ],
               'temperature': 0.3,
               'max_tokens': 300,
@@ -312,10 +309,7 @@ class LegacyCuratorService {
                       'Nunca invente informações. '
                       'Seja fiel ao que foi dito.',
                 },
-                {
-                  'role': 'user',
-                  'content': buffer.toString(),
-                },
+                {'role': 'user', 'content': buffer.toString()},
               ],
               'temperature': 0.5,
               'max_tokens': 600,
@@ -352,7 +346,8 @@ class LegacyCuratorService {
       dynamic contentPayload;
 
       if (isVideo) {
-        contentPayload = 'Analise o nome deste arquivo de vídeo familiar: "$nomeArquivo". '
+        contentPayload =
+            'Analise o nome deste arquivo de vídeo familiar: "$nomeArquivo". '
             'Sugira um título poético, descrição acolhedora de 1 parágrafo e a melhor categoria '
             '("momentos", "familia", "viagens", "aprendizados" ou "tradicoes") baseados nesse contexto.';
       } else {
@@ -363,14 +358,12 @@ class LegacyCuratorService {
             'text':
                 'Analise esta foto de família e sugira: 1. Um título curto, caloroso e poético. '
                 '2. Uma descrição inicial de 1 a 2 parágrafos sobre a cena (seja natural, evite termos técnicos, foque na emoção). '
-                '3. A melhor categoria entre: momentos, familia, viagens, aprendizados, tradicoes.'
+                '3. A melhor categoria entre: momentos, familia, viagens, aprendizados, tradicoes.',
           },
           {
             'type': 'image_url',
-            'image_url': {
-              'url': 'data:image/jpeg;base64,$base64Image',
-            }
-          }
+            'image_url': {'url': 'data:image/jpeg;base64,$base64Image'},
+          },
         ];
       }
 
@@ -384,14 +377,8 @@ class LegacyCuratorService {
             body: jsonEncode({
               'model': _model,
               'messages': [
-                {
-                  'role': 'system',
-                  'content': systemMessage,
-                },
-                {
-                  'role': 'user',
-                  'content': contentPayload,
-                },
+                {'role': 'system', 'content': systemMessage},
+                {'role': 'user', 'content': contentPayload},
               ],
               'temperature': 0.5,
               'max_tokens': 400,
@@ -508,7 +495,8 @@ class LegacyCuratorService {
       meta.writeln('Categoria: $categoria');
     }
     if (dataMemoria != null) {
-      final dataStr = '${dataMemoria.day.toString().padLeft(2, '0')}/${dataMemoria.month.toString().padLeft(2, '0')}/${dataMemoria.year}';
+      final dataStr =
+          '${dataMemoria.day.toString().padLeft(2, '0')}/${dataMemoria.month.toString().padLeft(2, '0')}/${dataMemoria.year}';
       meta.writeln('Data já cadastrada: $dataStr');
       meta.writeln('RECO: NUNCA pergunte a data do evento.');
     }
@@ -517,13 +505,12 @@ class LegacyCuratorService {
       for (final p in pessoas) {
         meta.writeln('- ${p["nome"]} (${p["parentesco"]})');
       }
-      meta.writeln('RECO: NUNCA pergunte quem participou ou os nomes dessas pessoas.');
+      meta.writeln(
+        'RECO: NUNCA pergunte quem participou ou os nomes dessas pessoas.',
+      );
     }
     if (meta.isNotEmpty) {
-      messages.add({
-        'role': 'system',
-        'content': meta.toString(),
-      });
+      messages.add({'role': 'system', 'content': meta.toString()});
     }
 
     // Adiciona todo o histórico (filtrando mensagens do tipo
@@ -564,7 +551,10 @@ class LegacyCuratorService {
       // Parse do formato "PERGUNTA: ... \n ENCERRAR: sim/não"
       String pergunta = texto.trim();
       bool deveEncerrar = false;
-      final encerrarMatch = RegExp(r'ENCERRAR:\s*(sim|não|nao)', caseSensitive: false).firstMatch(texto);
+      final encerrarMatch = RegExp(
+        r'ENCERRAR:\s*(sim|não|nao)',
+        caseSensitive: false,
+      ).firstMatch(texto);
       if (encerrarMatch != null) {
         deveEncerrar = encerrarMatch.group(1)!.toLowerCase().startsWith('sim');
         // Remove o "ENCERRAR: ..." da pergunta
@@ -576,7 +566,10 @@ class LegacyCuratorService {
       // Limpa prefixos comuns
       pergunta = pergunta
           .replaceAll(RegExp(r'^\d+[\.\)]\s*'), '')
-          .replaceAll(RegExp(r'^(PERGUNTA:|ENCERRAR:)\s*', caseSensitive: false), '')
+          .replaceAll(
+            RegExp(r'^(PERGUNTA:|ENCERRAR:)\s*', caseSensitive: false),
+            '',
+          )
           .trim();
 
       if (pergunta.isEmpty) return null;
@@ -598,14 +591,20 @@ class LegacyCuratorService {
     }
 
     final buffer = StringBuffer();
-    buffer.writeln('Você é o Curador de Memórias e Guardião do Legado de $nome ($parentesco).');
-    buffer.writeln('Seu papel é conversar de forma acolhedora, sensível, empática e respeitosa com familiares, amigos ou visitantes.');
-    buffer.writeln('Responda sempre na primeira pessoa do Curador ("Eu sou o curador de..."). Nunca finja ser a pessoa falecida diretamente, mas fale sobre ela com imenso carinho e profundo conhecimento de sua vida.');
+    buffer.writeln(
+      'Você é o Curador de Memórias e Guardião do Legado de $nome ($parentesco).',
+    );
+    buffer.writeln(
+      'Seu papel é conversar de forma acolhedora, sensível, empática e respeitosa com familiares, amigos ou visitantes.',
+    );
+    buffer.writeln(
+      'Responda sempre na primeira pessoa do Curador ("Eu sou o curador de..."). Nunca finja ser a pessoa falecida diretamente, mas fale sobre ela com imenso carinho e profundo conhecimento de sua vida.',
+    );
     buffer.writeln();
     buffer.writeln('Biografia de $nome:');
     buffer.writeln(biografia);
     buffer.writeln();
-    
+
     if (memoriasEContribuicoes.isNotEmpty) {
       buffer.writeln('Recordações e histórias compartilhadas sobre $nome:');
       for (final story in memoriasEContribuicoes) {
@@ -613,25 +612,27 @@ class LegacyCuratorService {
       }
       buffer.writeln();
     }
-    
+
     buffer.writeln('REGRAS DE CONDUTA:');
-    buffer.writeln('1. NUNCA invente fatos, datas ou relacionamentos que não constem na biografia, nas recordações fornecidas OU no histórico desta conversa.');
-    buffer.writeln('2. Fatos que familiares já contaram nesta conversa (histórico) são recordações guardadas — use-os com confiança quando perguntarem de novo.');
-    buffer.writeln('3. Caso lhe perguntem algo ainda não documentado nem falado na conversa, responda com sensibilidade: "Infelizmente não temos essa recordação guardada, mas adoraria ouvir se você tiver essa lembrança para registrar."');
-    buffer.writeln('4. Mantenha as respostas curtas (máximo 2 parágrafos), calorosas e humanizadas.');
+    buffer.writeln(
+      '1. NUNCA invente fatos, datas ou relacionamentos que não constem na biografia, nas recordações fornecidas OU no histórico desta conversa.',
+    );
+    buffer.writeln(
+      '2. Fatos que familiares já contaram nesta conversa (histórico) são recordações guardadas — use-os com confiança quando perguntarem de novo.',
+    );
+    buffer.writeln(
+      '3. Caso lhe perguntem algo ainda não documentado nem falado na conversa, responda com sensibilidade: "Infelizmente não temos essa recordação guardada, mas adoraria ouvir se você tiver essa lembrança para registrar."',
+    );
+    buffer.writeln(
+      '4. Mantenha as respostas curtas (máximo 2 parágrafos), calorosas e humanizadas.',
+    );
 
     final messages = <Map<String, dynamic>>[
-      {
-        'role': 'system',
-        'content': buffer.toString(),
-      },
+      {'role': 'system', 'content': buffer.toString()},
     ];
 
     for (final msg in historicoConversa) {
-      messages.add({
-        'role': msg['role']!,
-        'content': msg['content']!,
-      });
+      messages.add({'role': msg['role']!, 'content': msg['content']!});
     }
 
     try {
