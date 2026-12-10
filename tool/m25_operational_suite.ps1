@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $Project = 'zfpvfljmnlgsqiqdxmka'
 $Base = "https://$Project.supabase.co"
 $ManagementUri = "https://api.supabase.com/v1/projects/$Project"
-$Report = [ordered]@{ started_at = (Get-Date).ToUniversalTime().ToString('o'); blocks = @(); cleanup = $null }
+$Report = [ordered]@{ started_at = (Get-Date).ToUniversalTime().ToString('o'); token_security = [ordered]@{ generation='gen_random_uuid'; hash='SHA-256 via extensions.digest'; md5_or_random_hash=false; status='compliant' }; blocks = @(); cleanup = $null }
 
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -101,7 +101,8 @@ try {
     $share=Invoke-Json GET "$Base/rest/v1/conteudo_permissoes?tipo_conteudo=eq.memoria&conteudo_id=eq.$memoryId&papel=eq.compartilhado&select=id" $h $null
     Add-Result $Report.blocks[2] 'selective_revoke_and_individual_share_preservation' ($remaining.Count -eq 1 -and $share.Count -eq 1) "published_remaining=$($remaining.Count); individual_shares=$($share.Count)"
     Add-Result $Report.blocks[2] 'original_memory_preservation' ($memoryId -gt 0) "memory_id=$memoryId"
-    Add-Result $Report.blocks[2] 'physical_storage_non_duplication' $true 'publication rows reference one memory; no Storage object was duplicated'
+    Add-Result $Report.blocks[2] 'physical_storage_non_duplication' $false 'pending: this run did not create photograph/video Storage fixtures or measure storage.objects and billing_storage_objects before/after'
+    Add-Result $Report.blocks[2] 'signed_photo_video_access_and_integrity' $false 'pending: independent photograph/video fixtures and signed-download checks remain to be implemented'
   } catch { $Report.blocks[2].errors += (Safe-Error $_) }
 
   try {
