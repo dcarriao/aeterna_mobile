@@ -15,6 +15,7 @@ import 'quem_sou_eu_screen.dart';
 import 'blocked_people_screen.dart';
 import 'moderation_center_screen.dart';
 import 'platform_moderation_screen.dart';
+import 'minor_protection_screen.dart';
 
 class PerfilScreen extends StatefulWidget {
   const PerfilScreen({
@@ -338,7 +339,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   icon: Icons.assignment_ind_outlined,
                   children: [
                     ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.block_outlined, color: AppColors.dourado), title: const Text('Pessoas bloqueadas'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BlockedPeopleScreen()))),
-                    ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.flag_outlined, color: AppColors.dourado), title: const Text('Minhas denúncias'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ModerationCenterScreen()))),
+                     ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.flag_outlined, color: AppColors.dourado), title: const Text('Minhas denúncias'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ModerationCenterScreen()))),
+                     ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.child_care_outlined, color: AppColors.dourado), title: const Text('Proteção de menores'), subtitle: const Text('Responsabilidades, autorizações e histórico'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MinorProtectionScreen()))),
                     ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.dourado), title: const Text('Moderação da plataforma'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PlatformModerationScreen()))),
                     _PerfilInfoRow(
                       label: 'Nome',

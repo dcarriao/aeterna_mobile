@@ -264,6 +264,15 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     return DateFormat('MM/yyyy').format(data);
   }
 
+  bool _ehMenor(Pessoa pessoa) {
+    final nascimento = pessoa.dataNascimento;
+    if (nascimento == null) return false;
+    final hoje = DateTime.now();
+    var idade = hoje.year - nascimento.year;
+    if (DateTime(hoje.year, nascimento.month, nascimento.day).isAfter(hoje)) idade--;
+    return idade < 18;
+  }
+
   @override
   Widget build(BuildContext context) {
     final pessoa = _pessoa ?? widget.pessoa;
@@ -282,6 +291,13 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
               onSelected: (value) async {
                 if (value == 'report') {
                   await showContentReportDialog(context, targetType: 'user', targetId: pessoa.id);
+                } else if (value == 'responsibility') {
+                  try {
+                    await CommunityService.instance.requestMinorResponsibility(minorPessoaId: pessoa.id, responsiblePessoaId: PessoaRepository.usuarioId, verificationMethod: 'user_requested');
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Solicitação enviada para verificação.')));
+                  } catch (_) {
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível solicitar responsabilidade legal.')));
+                  }
                 } else {
                   final blocked = value == 'block';
                   final confirmed = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: Text(blocked ? 'Bloquear pessoa?' : 'Desbloquear pessoa?'), content: Text(blocked ? 'Esta pessoa não poderá interagir com você nas comunidades.' : 'Esta pessoa poderá voltar a interagir com você.'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(blocked ? 'Bloquear' : 'Desbloquear'))])) ?? false;
@@ -291,10 +307,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(blocked ? 'Pessoa bloqueada.' : 'Pessoa desbloqueada.')));
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'report', child: Text('Denunciar pessoa')),
-                PopupMenuItem(value: 'block', child: Text('Bloquear pessoa')),
-                PopupMenuItem(value: 'unblock', child: Text('Desbloquear pessoa')),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'report', child: Text('Denunciar pessoa')),
+                if (_ehMenor(pessoa)) const PopupMenuItem(value: 'responsibility', child: Text('Solicitar responsabilidade legal')),
+                const PopupMenuItem(value: 'block', child: Text('Bloquear pessoa')),
+                const PopupMenuItem(value: 'unblock', child: Text('Desbloquear pessoa')),
               ],
             ),
           if (_podeExcluir(pessoa))

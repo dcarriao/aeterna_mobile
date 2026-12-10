@@ -81,6 +81,16 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
   List<int> _familiaresSelecionados = [];
   List<Community> _comunidades = [];
   final Set<int> _comunidadesSelecionadas = {};
+  final Set<int> _menoresRelacionados = {};
+
+  bool _ehMenor(Pessoa pessoa) {
+    final nascimento = pessoa.dataNascimento;
+    if (nascimento == null) return false;
+    final hoje = DateTime.now();
+    var idade = hoje.year - nascimento.year;
+    if (DateTime(hoje.year, nascimento.month, nascimento.day).isAfter(hoje)) idade--;
+    return idade < 18;
+  }
 
   @override
   void initState() {
@@ -711,6 +721,11 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
           nomeArquivo: _nomeVideo ?? 'video.mp4',
         );
       }
+      if (memoria.id != null) {
+        for (final pessoaId in _menoresRelacionados) {
+          await CommunityService.instance.classifyMinorContent(minorPessoaId: pessoaId, targetType: 'memory', targetId: memoria.id!);
+        }
+      }
 
       if (widget.sugestaoGrupo != null) {
         for (final m in widget.sugestaoGrupo!.midias) {
@@ -1286,6 +1301,19 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
+
+                  if (_pessoasSelecionadas.any((id) => _todasPessoas.any((p) => p.id == id && _ehMenor(p))))
+                    Card(
+                      color: const Color(0xFFF8F3E8),
+                      child: Column(children: [
+                        const ListTile(leading: Icon(Icons.child_care_outlined, color: AppColors.roxo), title: Text('Proteção de menores'), subtitle: Text('Classifique explicitamente os menores relacionados a esta memória. O compartilhamento ficará protegido.')),
+                        ..._pessoasSelecionadas.where((id) => _todasPessoas.any((p) => p.id == id && _ehMenor(p))).map((id) {
+                          final p = _todasPessoas.firstWhere((p) => p.id == id);
+                          return CheckboxListTile(value: _menoresRelacionados.contains(id), onChanged: (v) => setState(() => v == true ? _menoresRelacionados.add(id) : _menoresRelacionados.remove(id)), title: Text(p.nome), subtitle: const Text('Menor identificado pela data de nascimento'), activeColor: AppColors.roxo);
+                        }),
+                      ]),
+                    ),
+                  const SizedBox(height: 8),
 
                   // ── CAMPO CONTEXTO ──
                   _buildFieldLabel('O que aconteceu?'),
