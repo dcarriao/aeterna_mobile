@@ -43,9 +43,19 @@ class CommunityService {
   }
 
   Future<Map<String, dynamic>> criarConvite(int communityId, {int? targetPessoaId}) async => Map<String, dynamic>.from(await _db.rpc('create_community_invitation', params: {'p_community_id': communityId, 'p_target_pessoa_id': targetPessoaId, 'p_expires_in_seconds': 604800}));
+  Future<List<Map<String, dynamic>>> meusConvites() async {
+    final rows = await _db.from('community_invitations').select('id,community_id,target_pessoa_id,status,expires_at,created_at,communities(name)').eq('target_pessoa_id', PessoaRepository.usuarioId).eq('status', 'pending').order('created_at', ascending: false);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+  Future<List<Map<String, dynamic>>> convitesDaComunidade(int communityId) async => (await _db.from('community_invitations').select('id,target_pessoa_id,status,expires_at,created_at').eq('community_id', communityId).order('created_at', ascending: false)).map((row) => Map<String, dynamic>.from(row)).toList();
   Future<void> aceitarConvite(String token) => _db.rpc('accept_community_invitation', params: {'p_raw_token': token});
+  Future<void> recusarConvite(int invitationId) => _db.rpc('decline_community_invitation', params: {'p_invitation_id': invitationId});
+  Future<void> cancelarConvite(int invitationId) => _db.rpc('cancel_community_invitation', params: {'p_invitation_id': invitationId});
   Future<void> sair(int communityId) => _db.rpc('leave_community', params: {'p_community_id': communityId});
   Future<void> transferirPropriedade(int communityId, int pessoaId) => _db.rpc('transfer_community_ownership', params: {'p_community_id': communityId, 'p_target_pessoa_id': pessoaId});
+  Future<void> alterarEstadoParticipante(int memberId, String state) => _db.rpc('set_community_member_state', params: {'p_member_id': memberId, 'p_state': state});
+  Future<void> alterarPapelParticipante(int memberId, String role) => _db.rpc('set_community_member_role', params: {'p_member_id': memberId, 'p_role': role});
+  Future<void> alterarCicloVida(int communityId, String state) => _db.rpc('set_community_lifecycle', params: {'p_community_id': communityId, 'p_state': state});
   Future<void> publicarMemoria(int memoriaId, int communityId) => _db.rpc('publish_memory_to_community', params: {'p_memory_id': memoriaId, 'p_community_id': communityId});
   Future<void> revogarPublicacao(int publicationId) => _db.rpc('revoke_memory_publication', params: {'p_publication_id': publicationId});
 }
