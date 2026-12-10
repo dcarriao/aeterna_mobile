@@ -60,8 +60,8 @@ class CommunityService {
   Future<void> publicarMemoria(int memoriaId, int communityId) => _db.rpc('publish_memory_to_community', params: {'p_memory_id': memoriaId, 'p_community_id': communityId});
   Future<void> revogarPublicacao(int publicationId) => _db.rpc('revoke_memory_publication', params: {'p_publication_id': publicationId});
   Future<List<Map<String, dynamic>>> publicacoesDaMemoria(int memoriaId) async => (await _db.from('community_memory_publications').select('id,community_id,publication_state,published_at,communities(name)').eq('memoria_id', memoriaId)).map((row) => Map<String, dynamic>.from(row)).toList();
-  Future<List<CommunityFeedItem>> feed({int limit = 20, DateTime? before}) async {
-    final rows = await _db.rpc('get_personalized_community_feed', params: {'p_limit': limit, 'p_before': before?.toUtc().toIso8601String()});
+  Future<List<CommunityFeedItem>> feed({int limit = 20, DateTime? before, int? beforeId}) async {
+    final rows = await _db.rpc('get_personalized_community_feed', params: {'p_limit': limit, 'p_before': before?.toUtc().toIso8601String(), 'p_before_id': beforeId});
     return (rows as List).map((row) => CommunityFeedItem.fromMap(Map<String, dynamic>.from(row))).toList();
   }
   Future<Map<String, dynamic>> feedPreferences() async {

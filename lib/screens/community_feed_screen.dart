@@ -15,6 +15,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
   Set<int> _silenced = {};
   List<int>? _selected;
   DateTime? _before;
+  int? _beforeId;
   bool _loading = true;
   bool _more = true;
 
@@ -24,7 +25,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     try {
       final prefs = await _service.feedPreferences();
       final communities = await _service.minhasComunidades();
-      final feed = await _service.feed(before: reset ? null : _before);
+      final feed = await _service.feed(before: reset ? null : _before, beforeId: reset ? null : _beforeId);
       if (!mounted) return;
       setState(() {
         _communities = communities;
@@ -32,6 +33,7 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
         _selected = prefs['selected'] as List<int>?;
         if (reset) _items = feed; else _items.addAll(feed);
         _before = _items.isEmpty ? null : _items.last.createdAt;
+        _beforeId = _items.isEmpty ? null : _items.last.memoryId;
         _more = feed.length == 20;
         _loading = false;
       });
