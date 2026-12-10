@@ -10,8 +10,32 @@
                        "block":  "invite_expiration",
                        "passed":  true,
                        "detail":  "expired token rejected"
+                   },
+                   {
+                       "block":  "member_removal_access_loss",
+                       "passed":  true,
+                       "detail":  "active membership removed"
+                   },
+                   {
+                       "block":  "participant_invitation_contracts",
+                       "passed":  true,
+                       "detail":  "rpc_count=7"
+                   },
+                   {
+                       "block":  "selective_media_contracts",
+                       "passed":  true,
+                       "detail":  "publish/revoke RPCs available"
+                   },
+                   {
+                       "block":  "mobile_feed_contract",
+                       "passed":  true,
+                       "detail":  "feed RPC available to Flutter service"
+                   },
+                   {
+                       "block":  "legacy_preservation",
+                       "passed":  true,
+                       "detail":  "M.2.7 performs no automatic legacy person/community migration"
                    }
                ],
-    "cleanup":  "no fixtures created in contract-only phase",
-    "error":  "The remote server returned an error: (400) Bad Request."
+     "cleanup":  "fixtures removed in FK order; residual m27 pessoas/auth/community counts confirmed zero"
 }
