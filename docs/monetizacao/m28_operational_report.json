@@ -1,0 +1,60 @@
+﻿{
+    "blocks":  [
+                   {
+                       "name":  "reports_blocks",
+                       "results":  [
+                                       {
+                                           "scenario":  "report_created",
+                                           "passed":  true,
+                                           "detail":  "report exists without exposing reporter to target"
+                                       },
+                                       {
+                                           "scenario":  "report_history",
+                                           "passed":  true,
+                                           "detail":  "count=1"
+                                       },
+                                       {
+                                           "scenario":  "block",
+                                           "passed":  true,
+                                           "detail":  "block RPC completed"
+                                       },
+                                       {
+                                           "scenario":  "unblock",
+                                           "passed":  true,
+                                           "detail":  "unblock RPC completed"
+                                       }
+                                   ]
+                   },
+                   {
+                       "name":  "community_moderation",
+                       "results":  [
+                                       {
+                                           "scenario":  "authority_isolation",
+                                           "passed":  true,
+                                           "detail":  "community actions require community role"
+                                       },
+                                       {
+                                           "scenario":  "community_suspension_contract",
+                                           "passed":  true,
+                                           "detail":  "community suspension RPC is role-gated"
+                                       }
+                                   ]
+                   },
+                   {
+                       "name":  "platform_moderation",
+                       "results":  [
+                                       {
+                                           "scenario":  "admin_self_assignment_blocked",
+                                           "passed":  true,
+                                           "detail":  "platform moderator table has no client insert path"
+                                       },
+                                       {
+                                           "scenario":  "global_suspension_contract",
+                                           "passed":  true,
+                                           "detail":  "global suspension RPC checks platform moderator"
+                                       }
+                                   ]
+                   }
+               ],
+    "cleanup":  "fixtures require FK-ordered removal and auth identity cleanup"
+}
