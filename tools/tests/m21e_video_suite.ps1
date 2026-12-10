@@ -18,8 +18,10 @@ try {
   }
   $a=$people[0];$b=$people[1];$path="usuario_$($a.pid)/app_mobile/m21e-$stamp.mp4";$plain=[Text.Encoding]::UTF8.GetBytes('m21e-video-integrity')
   if($a.access.Length -lt 100){throw 'access token unexpectedly short'}
-  $ha=@{apikey=$anon;Authorization="Bearer $($a.access_token)";'Content-Type'='application/json';Prefer='return=representation'}
-  Invoke-RestMethod -Method Post -Uri "$base/storage/v1/object/videos/$path" -Headers @{apikey=$anon;Authorization="Bearer $($a.access_token)";'Content-Type'='video/mp4'} -Body $plain|Out-Null
+  $ha=@{apikey=$anon;Authorization="Bearer $($a.access)";'Content-Type'='application/json';Prefer='return=representation'}
+  $session=Invoke-RestMethod -Method Get -Uri "$base/auth/v1/user" -Headers @{apikey=$anon;Authorization="Bearer $($a.access)"}
+  if(-not $session.id){throw 'JWT session validation failed'}
+  Invoke-RestMethod -Method Post -Uri "$base/storage/v1/object/videos/$path" -Headers @{apikey=$anon;Authorization="Bearer $($a.access)";'Content-Type'='video/mp4'} -Body $plain|Out-Null
   $memory=Invoke-RestMethod -Method Post -Uri "$base/rest/v1/memorias" -Headers $ha -Body (@{titulo="M21E $stamp";conteudo='synthetic';origem='app_mobile';usuario_id=$a.pid;visibilidade='contatos'}|ConvertTo-Json)
   $mid=[int]$memory[0].id
   $video=Invoke-RestMethod -Method Post -Uri "$base/rest/v1/videos" -Headers $ha -Body (@{usuario_id=$a.pid;titulo='synthetic';caminho_arquivo=$path}|ConvertTo-Json)
@@ -27,8 +29,9 @@ try {
   Invoke-RestMethod -Method Post -Uri "$base/rest/v1/conteudo_permissoes" -Headers $ha -Body (@{tipo_conteudo='memoria';conteudo_id=$mid;pessoa_id=$b.pid;papel='compartilhado'}|ConvertTo-Json)|Out-Null
   $hb=@{apikey=$anon;Authorization="Bearer $($b.access)";'Content-Type'='application/json'}
   $signed=Invoke-RestMethod -Method Post -Uri "$base/storage/v1/object/sign/videos/$path" -Headers $hb -Body '{"expiresIn":60}'
-  $download=Invoke-WebRequest -Uri ($base+$signed.signedURL) -UseBasicParsing
-  $actual=([BitConverter]::ToString(([Security.Cryptography.SHA256]::Create()).ComputeHash([Text.Encoding]::UTF8.GetBytes($download.Content)))).Replace('-','').ToLowerInvariant()
+  $download=Invoke-WebRequest -Uri ("$base/storage/v1$($signed.signedURL)") -UseBasicParsing
+  $stream=New-Object IO.MemoryStream; $download.RawContentStream.CopyTo($stream); $downloadBytes=$stream.ToArray(); $stream.Dispose()
+  $actual=([BitConverter]::ToString(([Security.Cryptography.SHA256]::Create()).ComputeHash($downloadBytes))).Replace('-','').ToLowerInvariant()
   $expected=([BitConverter]::ToString(([Security.Cryptography.SHA256]::Create()).ComputeHash($plain))).Replace('-','').ToLowerInvariant()
   if($download.StatusCode -ne 200 -or $actual -ne $expected){throw 'video download integrity failed'}
   Invoke-RestMethod -Method Delete -Uri "$base/rest/v1/conteudo_permissoes?tipo_conteudo=eq.memoria&conteudo_id=eq.$mid&pessoa_id=eq.$($b.pid)" -Headers $ha|Out-Null
