@@ -4,5 +4,5 @@
 
                   ],
     "cleanup":  "cleanup_error_sanitized",
-    "error":  "The remote server returned an error: (400) Bad Request."
+    "error":  "stage=auth_identity_bridge method=POST endpoint=https://zfpvfljmnlgsqiqdxmka.supabase.co/storage/v1/object/sign/fotos/m24/\u003cfixture\u003e/photo.jpg status=400 response="
 }
