@@ -1,0 +1,8 @@
+﻿{
+    "name":  "M2.4 community storage",
+    "scenarios":  [
+
+                  ],
+    "cleanup":  "cleanup_error_sanitized",
+    "error":  "The remote server returned an error: (400) Bad Request."
+}
