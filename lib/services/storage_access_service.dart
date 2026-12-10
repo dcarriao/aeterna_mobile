@@ -1,9 +1,16 @@
 import 'package:supabase/supabase.dart';
 
 class StorageAccessService {
-  StorageAccessService(this.client);
+  StorageAccessService(
+    this.client, {
+    Future<String> Function(String bucket, String path, int expiresIn)? signer,
+    String Function()? identityProvider,
+  })  : _signer = signer,
+        _identityProvider = identityProvider;
 
   final SupabaseClient client;
+  final Future<String> Function(String bucket, String path, int expiresIn)? _signer;
+  final String Function()? _identityProvider;
   static final Map<String, _CachedSignedUrl> _signedUrls = {};
   static int _cacheGeneration = 0;
 
@@ -33,16 +40,18 @@ class StorageAccessService {
 
   Future<String> signedUrl(String bucket, String path, {int expiresIn = 3600}) async {
     final normalized = normalizePath(path);
-    final identity = client.auth.currentUser?.id ?? 'anonymous';
+    final identity = _identityProvider?.call() ??
+        client.auth.currentUser?.id ??
+        'anonymous';
     final key = '$identity/$bucket/$normalized';
     final cached = _signedUrls[key];
     if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
       return cached.url;
     }
     final generation = _cacheGeneration;
-    final url = await client.storage
-        .from(bucket)
-        .createSignedUrl(normalized, expiresIn);
+    final url = _signer != null
+        ? await _signer(bucket, normalized, expiresIn)
+        : await client.storage.from(bucket).createSignedUrl(normalized, expiresIn);
     try {
       await client.rpc('record_storage_event', params: {
         'p_action': 'url_issued',
@@ -54,7 +63,8 @@ class StorageAccessService {
       // Access remains governed by Storage; audit failure must not expose data.
     }
     if (generation == _cacheGeneration &&
-        client.auth.currentUser?.id == identity) {
+        (_identityProvider?.call() ?? client.auth.currentUser?.id ?? 'anonymous') ==
+            identity) {
       _signedUrls[key] = _CachedSignedUrl(
         url,
         DateTime.now().add(Duration(seconds: expiresIn - 10)),
