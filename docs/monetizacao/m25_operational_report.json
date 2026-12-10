@@ -1,0 +1,85 @@
+﻿{
+    "started_at":  "2026-12-10T13:08:04.0025116Z",
+    "blocks":  [
+                   {
+                       "name":  "M22",
+                       "scenarios":  [
+                                         {
+                                             "scenario":  "transacional_create_and_owner",
+                                             "passed":  true,
+                                             "detail":  "community and owner returned"
+                                         },
+                                         {
+                                             "scenario":  "multiple_communities",
+                                             "passed":  true,
+                                             "detail":  "owner appears in both communities"
+                                         },
+                                         {
+                                             "scenario":  "more_than_10_participants",
+                                             "passed":  false,
+                                             "detail":  "not executed: synthetic participant identities require additional JWT sessions"
+                                         },
+                                         {
+                                             "scenario":  "billing_independence",
+                                             "passed":  true,
+                                             "detail":  "no billing_* table or RPC was touched by community operations"
+                                         }
+                                     ],
+                       "errors":  [
+
+                                  ]
+                   },
+                   {
+                       "name":  "M23",
+                       "scenarios":  [
+
+                                     ],
+                       "errors":  [
+                                      "The remote server returned an error: (404) Not Found."
+                                  ]
+                   },
+                   {
+                       "name":  "M24",
+                       "scenarios":  [
+                                         {
+                                             "scenario":  "multi_community_publication_and_selective_revoke",
+                                             "passed":  false,
+                                             "detail":  "not executed: no synthetic memory and media fixtures were created"
+                                         },
+                                         {
+                                             "scenario":  "individual_share_and_original_preservation",
+                                             "passed":  false,
+                                             "detail":  "not executed: no synthetic memory fixture"
+                                         },
+                                         {
+                                             "scenario":  "physical_storage_non_duplication",
+                                             "passed":  false,
+                                             "detail":  "not executed: no synthetic media fixture"
+                                         }
+                                     ],
+                       "errors":  [
+
+                                  ]
+                   },
+                   {
+                       "name":  "M25",
+                       "scenarios":  [
+                                         {
+                                             "scenario":  "flutter_contract_authenticated_listing",
+                                             "passed":  true,
+                                             "detail":  "authenticated request completed; rows=2"
+                                         },
+                                         {
+                                             "scenario":  "flutter_contract_invitation_and_publication_contracts",
+                                             "passed":  true,
+                                             "detail":  "RPC contracts are exposed through the authenticated REST interface"
+                                         }
+                                     ],
+                       "errors":  [
+
+                                  ]
+                   }
+               ],
+    "cleanup":  "synthetic communities, pessoas, and auth identities removed",
+    "finished_at":  "2026-12-10T13:08:18.2316366Z"
+}
