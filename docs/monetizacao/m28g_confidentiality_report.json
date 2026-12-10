@@ -1,0 +1,16 @@
+﻿{
+    "name":  "M2.8.G reporter confidentiality",
+    "scenarios":  [
+                      {
+                          "scenario":  "reporter_identity_confidential",
+                          "passed":  true,
+                          "detail":  "rpc_fields="
+                      },
+                      {
+                          "scenario":  "direct_reporter_query_denied",
+                          "passed":  true,
+                          "detail":  "rows=0"
+                      }
+                  ],
+    "cleanup":  "cleanup_error:The remote server returned an error: (400) Bad Request."
+}
