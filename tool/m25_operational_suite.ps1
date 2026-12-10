@@ -17,7 +17,13 @@ public static class WinVault {
 function Invoke-Json($Method, $Uri, $Headers, $Body) {
   $params = @{ Method=$Method; Uri=$Uri; Headers=$Headers; ContentType='application/json' }
   if ($null -ne $Body) { $params.Body = ($Body | ConvertTo-Json -Depth 20 -Compress) }
-  Invoke-RestMethod @params
+  try { Invoke-RestMethod @params }
+  catch {
+    $body = $null
+    if ($_.Exception.Response) { try { $reader = New-Object IO.StreamReader($_.Exception.Response.GetResponseStream()); $body = $reader.ReadToEnd() } catch {} }
+    if ($body) { throw "HTTP $([int]$_.Exception.Response.StatusCode): $body" }
+    throw
+  }
 }
 function Add-Result($Block, $Scenario, $Passed, $Detail) { $Block.scenarios += [ordered]@{ scenario=$Scenario; passed=$Passed; detail=$Detail } }
 function Assert-True($Block, $Scenario, $Condition, $Detail) { Add-Result $Block $Scenario ([bool]$Condition) $Detail }

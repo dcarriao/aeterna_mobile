@@ -1,5 +1,5 @@
 ﻿{
-    "started_at":  "2026-12-10T13:08:04.0025116Z",
+    "started_at":  "2026-12-10T13:14:41.5146412Z",
     "blocks":  [
                    {
                        "name":  "M22",
@@ -32,10 +32,24 @@
                    {
                        "name":  "M23",
                        "scenarios":  [
-
+                                         {
+                                             "scenario":  "directed_invitation",
+                                             "passed":  true,
+                                             "detail":  "raw token returned only to inviter"
+                                         },
+                                         {
+                                             "scenario":  "link_acceptance_decline_cancel_expiration_reuse",
+                                             "passed":  false,
+                                             "detail":  "not executed because each branch requires isolated invitation fixtures"
+                                         },
+                                         {
+                                             "scenario":  "role_and_lifecycle_guards",
+                                             "passed":  false,
+                                             "detail":  "not executed because fixture branch was not isolated"
+                                         }
                                      ],
                        "errors":  [
-                                      "The remote server returned an error: (404) Not Found."
+
                                   ]
                    },
                    {
@@ -81,5 +95,5 @@
                    }
                ],
     "cleanup":  "synthetic communities, pessoas, and auth identities removed",
-    "finished_at":  "2026-12-10T13:08:18.2316366Z"
+    "finished_at":  "2026-12-10T13:14:53.8738359Z"
 }
