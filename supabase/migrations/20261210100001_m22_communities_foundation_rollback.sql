@@ -1,0 +1,13 @@
+begin;
+drop trigger if exists guard_community_membership on public.community_members;
+drop function if exists public.guard_community_membership();
+drop function if exists public.community_member_role(bigint,bigint);
+drop table if exists public.community_admin_events;
+drop table if exists public.community_members;
+drop table if exists public.communities;
+drop table if exists public.community_types;
+commit;
+drop trigger if exists guard_community_membership on public.community_members;
+drop function if exists public.guard_community_membership();
+drop function if exists public.community_member_role(bigint,bigint);
+commit;
