@@ -2,6 +2,7 @@ import 'package:supabase/supabase.dart';
 import '../models/pessoa.dart';
 import '../models/community.dart';
 import '../models/community_feed_item.dart';
+import '../models/content_report.dart';
 
 class CommunityService {
   CommunityService._();
@@ -70,4 +71,7 @@ class CommunityService {
     return {'selected': (row['selected_community_ids'] as List?)?.map((x) => (x as num).toInt()).toList(), 'silenced': (row['silenced_community_ids'] as List? ?? const []).map((x) => (x as num).toInt()).toList()};
   }
   Future<void> saveFeedPreferences({List<int>? selected, required List<int> silenced}) => _db.rpc('set_community_feed_preferences', params: {'p_selected_community_ids': selected, 'p_silenced_community_ids': silenced});
+  Future<ContentReport> reportContent({required String targetType, required int targetId, required String reason, String? details, int? targetPessoaId}) async => ContentReport.fromMap(Map<String,dynamic>.from(await _db.rpc('create_content_report', params: {'p_target_type':targetType,'p_target_id':targetId,'p_reason':reason,'p_details':details,'p_target_pessoa_id':targetPessoaId})));
+  Future<List<ContentReport>> myReports() async => (await _db.rpc('list_my_content_reports') as List).map((r)=>ContentReport.fromMap(Map<String,dynamic>.from(r))).toList();
+  Future<void> setPersonBlock(int pessoaId, bool blocked) => _db.rpc('set_pessoa_block', params: {'p_blocked_pessoa_id': pessoaId, 'p_blocked': blocked});
 }

@@ -19,6 +19,7 @@ import 'curador_screen.dart';
 import 'memoria_contribuicao_screen.dart';
 import 'nova_memoria_screen.dart';
 import 'memoria_comunidades_screen.dart';
+import '../widgets/content_report_dialog.dart';
 
 class MemoriaDetalheScreen extends StatefulWidget {
   MemoriaDetalheScreen({
@@ -1126,6 +1127,12 @@ class _MemoriaDetalheScreenState extends State<MemoriaDetalheScreen> {
           onPressed: () => Navigator.of(context).pop(_memoria),
         ),
         actions: [
+          if (!widget.somenteLeitura)
+            IconButton(
+              icon: const Icon(Icons.flag_outlined, color: AppColors.roxo),
+              tooltip: 'Denunciar memória',
+              onPressed: _memoria.id == null ? null : () => showContentReportDialog(context, targetType: 'memory', targetId: _memoria.id!),
+            ),
           if (!widget.somenteLeitura)
             IconButton(
               icon: const Icon(Icons.groups_outlined, color: AppColors.roxo),
