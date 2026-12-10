@@ -1,8 +1,26 @@
 ﻿{
     "name":  "M2.4 community storage",
     "scenarios":  [
-
+                      {
+                          "scenario":  "authorized_fotos_download",
+                          "passed":  true,
+                          "detail":  "status=200;sha256_match=True"
+                      },
+                      {
+                          "scenario":  "authorized_videos_download",
+                          "passed":  true,
+                          "detail":  "status=200;sha256_match=True"
+                      },
+                      {
+                          "scenario":  "external_storage_block",
+                          "passed":  true,
+                          "detail":  "external signer rejected"
+                      },
+                      {
+                          "scenario":  "no_physical_storage_duplication",
+                          "passed":  true,
+                          "detail":  "before=2/38;after=2/38"
+                      }
                   ],
-    "cleanup":  "cleanup_error_sanitized",
-    "error":  "stage=auth_identity_bridge method=POST endpoint=https://zfpvfljmnlgsqiqdxmka.supabase.co/storage/v1/object/sign/fotos/m24/\u003cfixture\u003e/photo.jpg status=400 response="
+     "cleanup":  "synthetic Storage objects removed through DELETE API; PostgreSQL dependencies removed in FK order; auth identities removed; residual counts confirmed zero"
 }
