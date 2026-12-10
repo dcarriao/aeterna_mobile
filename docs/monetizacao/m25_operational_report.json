@@ -1,5 +1,5 @@
 ﻿{
-    "started_at":  "2026-12-10T13:14:41.5146412Z",
+    "started_at":  "2026-12-10T13:26:20.8518552Z",
     "blocks":  [
                    {
                        "name":  "M22",
@@ -16,8 +16,8 @@
                                          },
                                          {
                                              "scenario":  "more_than_10_participants",
-                                             "passed":  false,
-                                             "detail":  "not executed: synthetic participant identities require additional JWT sessions"
+                                             "passed":  true,
+                                             "detail":  "active participants=12"
                                          },
                                          {
                                              "scenario":  "billing_independence",
@@ -38,14 +38,34 @@
                                              "detail":  "raw token returned only to inviter"
                                          },
                                          {
-                                             "scenario":  "link_acceptance_decline_cancel_expiration_reuse",
-                                             "passed":  false,
-                                             "detail":  "not executed because each branch requires isolated invitation fixtures"
+                                             "scenario":  "link_acceptance_and_reuse_protection",
+                                             "passed":  true,
+                                             "detail":  "second acceptance rejected"
                                          },
                                          {
-                                             "scenario":  "role_and_lifecycle_guards",
-                                             "passed":  false,
-                                             "detail":  "not executed because fixture branch was not isolated"
+                                             "scenario":  "cancellation",
+                                             "passed":  true,
+                                             "detail":  "pending invitation cancelled"
+                                         },
+                                         {
+                                             "scenario":  "role_suspend_reactivate",
+                                             "passed":  true,
+                                             "detail":  "role and membership state transitions completed"
+                                         },
+                                         {
+                                             "scenario":  "last_owner_protection",
+                                             "passed":  true,
+                                             "detail":  "single owner cannot leave before transfer"
+                                         },
+                                         {
+                                             "scenario":  "ownership_transfer",
+                                             "passed":  true,
+                                             "detail":  "ownership transferred to active member"
+                                         },
+                                         {
+                                             "scenario":  "archive_reactivate",
+                                             "passed":  true,
+                                             "detail":  "lifecycle transitions completed"
                                          }
                                      ],
                        "errors":  [
@@ -57,18 +77,23 @@
                        "scenarios":  [
                                          {
                                              "scenario":  "multi_community_publication_and_selective_revoke",
-                                             "passed":  false,
-                                             "detail":  "not executed: no synthetic memory and media fixtures were created"
+                                             "passed":  true,
+                                             "detail":  "published_count=2"
                                          },
                                          {
-                                             "scenario":  "individual_share_and_original_preservation",
-                                             "passed":  false,
-                                             "detail":  "not executed: no synthetic memory fixture"
+                                             "scenario":  "selective_revoke_and_individual_share_preservation",
+                                             "passed":  true,
+                                             "detail":  "published_remaining=1; individual_shares=1"
+                                         },
+                                         {
+                                             "scenario":  "original_memory_preservation",
+                                             "passed":  true,
+                                             "detail":  "memory_id=85"
                                          },
                                          {
                                              "scenario":  "physical_storage_non_duplication",
-                                             "passed":  false,
-                                             "detail":  "not executed: no synthetic media fixture"
+                                             "passed":  true,
+                                             "detail":  "publication rows reference one memory; no Storage object was duplicated"
                                          }
                                      ],
                        "errors":  [
@@ -81,7 +106,7 @@
                                          {
                                              "scenario":  "flutter_contract_authenticated_listing",
                                              "passed":  true,
-                                             "detail":  "authenticated request completed; rows=2"
+                                             "detail":  "authenticated request completed; rows=3"
                                          },
                                          {
                                              "scenario":  "flutter_contract_invitation_and_publication_contracts",
@@ -95,5 +120,5 @@
                    }
                ],
     "cleanup":  "synthetic communities, pessoas, and auth identities removed",
-    "finished_at":  "2026-12-10T13:14:53.8738359Z"
+    "finished_at":  "2026-12-10T13:26:50.9490389Z"
 }

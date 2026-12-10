@@ -10,7 +10,7 @@ begin
   raw := gen_random_uuid()::text || '-' || gen_random_uuid()::text;
   expiry := now()+make_interval(secs=>p_expires_in_seconds);
   return query insert into public.community_invitations(community_id,target_pessoa_id,invited_by_id,token_hash,expires_at)
-  values(p_community_id,p_target_pessoa_id,actor,md5(raw),expiry)
+  values(p_community_id,p_target_pessoa_id,actor,encode(extensions.digest(raw::bytea, 'sha256'), 'hex'),expiry)
   returning community_invitations.id,raw,community_invitations.expires_at;
 end; $$;
 
@@ -19,7 +19,7 @@ returns public.community_members
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare actor bigint := public.pessoa_autenticada_id(); inv public.community_invitations; result public.community_members;
 begin
-  select * into inv from public.community_invitations where token_hash=md5(p_raw_token) for update;
+  select * into inv from public.community_invitations where token_hash=encode(extensions.digest(p_raw_token::bytea, 'sha256'), 'hex') for update;
   if not found or inv.status <> 'pending' or inv.expires_at <= now() then raise exception 'invitation_invalid_or_expired'; end if;
   if inv.target_pessoa_id is not null and inv.target_pessoa_id <> actor then raise exception 'invitation_target_mismatch' using errcode='42501'; end if;
   insert into public.community_members(community_id,pessoa_id,role,membership_state,invited_by_id,joined_at)
