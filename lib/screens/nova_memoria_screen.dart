@@ -7,6 +7,7 @@ import 'package:supabase/supabase.dart';
 
 import '../models/memoria.dart';
 import '../models/pessoa.dart';
+import '../models/community.dart';
 import '../theme/app_theme.dart';
 import '../widgets/remote_foto.dart';
 import 'curador_screen.dart';
@@ -18,6 +19,7 @@ import '../services/curador_sessao_service.dart';
 import '../services/pessoa_relacionamento_service.dart';
 import '../services/media_suggestion_service.dart';
 import '../services/memory_relationship_service.dart';
+import '../services/community_service.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 class NovaMemoriaScreen extends StatefulWidget {
@@ -77,11 +79,14 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
   bool _dataMemoriaFoiAlterada = false;
   bool _isCompartilhada = false;
   List<int> _familiaresSelecionados = [];
+  List<Community> _comunidades = [];
+  final Set<int> _comunidadesSelecionadas = {};
 
   @override
   void initState() {
     super.initState();
     _carregarPessoas();
+    _carregarComunidades();
     final m = widget.memoria;
     if (m != null) {
       _tituloController.text = m.titulo;
@@ -128,6 +133,13 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
         _carregarMidiasDoMomento(momento);
       }
     }
+  }
+
+  Future<void> _carregarComunidades() async {
+    try {
+      final comunidades = await CommunityService.instance.minhasComunidades();
+      if (mounted) setState(() => _comunidades = comunidades);
+    } catch (_) {}
   }
 
   Future<void> _carregarMidiasDoMomento(DetectedMoment momento) async {
@@ -592,6 +604,7 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
           m.id!,
           _compartilhadosEfetivos(),
         );
+        await _sincronizarPublicacoesComunitarias(m.id!);
 
         String? novaFotoUrl = m.fotoUrl;
         if (_fotoRemovida) {
@@ -678,6 +691,7 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
           memoria.id!,
           _compartilhadosEfetivos(),
         );
+        await _sincronizarPublicacoesComunitarias(memoria.id!);
       }
       if (memoria.id != null) {
         await PessoaRepository.atualizarVisibilidadeMemoria(
@@ -759,6 +773,12 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
       // construção de finalMemoria não chegou a rodar, devolve só o
       // rascunho para que a navegação continue funcionando.
       Navigator.of(context).pop(memoria);
+  }
+
+  Future<void> _sincronizarPublicacoesComunitarias(int memoriaId) async {
+    for (final communityId in _comunidadesSelecionadas) {
+      await CommunityService.instance.publicarMemoria(memoriaId, communityId);
+    }
   }
 
   String _mensagemDeErro(Object erro) {
@@ -1186,6 +1206,20 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
+
+                  if (_comunidades.isNotEmpty) ...[
+                    _buildFieldLabel('Publicar também em comunidades'),
+                    Container(
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFEDE8DC))),
+                      child: Column(children: _comunidades.map((community) => CheckboxListTile(
+                        value: _comunidadesSelecionadas.contains(community.id),
+                        title: Text(community.name),
+                        subtitle: Text(community.role ?? 'membro'),
+                        onChanged: _salvando ? null : (selected) => setState(() { if (selected == true) { _comunidadesSelecionadas.add(community.id); } else { _comunidadesSelecionadas.remove(community.id); } }),
+                      )).toList()),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
 
                   // ── SEÇÃO PARTICIPANTES ──
                   _buildFieldLabel('Quem participou deste momento?'),
