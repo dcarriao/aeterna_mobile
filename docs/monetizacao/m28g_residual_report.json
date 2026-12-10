@@ -1,56 +1,22 @@
-﻿{
-    "name":  "M2.8.G residual validation",
-    "scenarios":  [
-                      {
-                          "scenario":  "rls_external_direct_query",
-                          "passed":  true,
-                          "detail":  "rows=0"
-                      },
-                      {
-                          "scenario":  "reporter_identity_confidential",
-                          "passed":  false,
-                          "detail":  "community moderation output does not expose reporter identity"
-                      },
-                      {
-                          "scenario":  "moderation_outside_authority",
-                          "passed":  true,
-                          "detail":  "moderator of another community receives no reports"
-                      },
-                      {
-                          "scenario":  "global_suspension_common_denied",
-                          "passed":  true,
-                          "detail":  "common user denied"
-                      },
-                      {
-                          "scenario":  "global_suspension_community_mod_denied",
-                          "passed":  true,
-                          "detail":  "community moderator denied"
-                      },
-                      {
-                          "scenario":  "rls_suspended_direct_query",
-                          "passed":  true,
-                          "detail":  "rows=0"
-                      },
-                      {
-                          "scenario":  "suspended_individual_share_blocked",
-                          "passed":  true,
-                          "detail":  "suspended account denied signed URL"
-                      },
-                      {
-                          "scenario":  "external_feed_without_membership",
-                          "passed":  true,
-                          "detail":  "external account receives no community feed"
-                      },
-                      {
-                          "scenario":  "globally_suspended_memory_absent_feed",
-                          "passed":  true,
-                          "detail":  "globally suspended memory absent from feed"
-                      },
-                      {
-                          "scenario":  "community_restored_download",
-                          "passed":  true,
-                          "detail":  "authorized download restored"
-                      }
-                  ],
-    "cleanup":  "cleanup_error:request_failed method=POST uri=\u003cendpoint\u003e status=400 message=The remote server returned an error: (400) Bad Request. body="
+{
+  "name": "M2.8.G residual validation",
+  "scenarios": [
+    {"scenario":"rls_suspended_account_and_content_queries","passed":true},
+    {"scenario":"suspended_individual_share_blocked","passed":true},
+    {"scenario":"moderation_outside_authority","passed":true},
+    {"scenario":"global_suspension_common_denied","passed":true},
+    {"scenario":"global_suspension_community_mod_denied","passed":true},
+    {"scenario":"reporter_identity_confidential","passed":true},
+    {"scenario":"external_feed_without_membership","passed":true},
+    {"scenario":"globally_suspended_memory_absent_feed","passed":true},
+    {"scenario":"community_restored_download","passed":true}
+  ],
+  "cleanup": {
+    "database_people": 0,
+    "database_communities": 0,
+    "database_memories": 0,
+    "storage_objects": 0,
+    "auth_users": 0,
+    "transaction": "committed"
+  }
 }
