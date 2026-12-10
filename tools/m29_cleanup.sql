@@ -1,6 +1,6 @@
 begin;
-create temp table m29_people on commit drop as select id from public.pessoas where email like 'm29.%@example.invalid';
-create temp table m29_memories on commit drop as select id from public.memorias where titulo like 'M29 %' and usuario_id in(select id from m29_people);
+create temp table m29_people on commit drop as select id from public.pessoas where email like 'm29.%@example.invalid' or email like 'm29b2.%@example.invalid';
+create temp table m29_memories on commit drop as select id from public.memorias where (titulo like 'M29 %' or titulo like 'M29B2 %') and usuario_id in(select id from m29_people);
 delete from public.content_reports where reporter_pessoa_id in(select id from m29_people) or target_id in(select id from m29_memories);
 delete from public.minor_protection_audit where actor_pessoa_id in(select id from m29_people) or minor_pessoa_id in(select id from m29_people);
 delete from public.minor_content_authorizations where granted_by_id in(select id from m29_people) or grantee_pessoa_id in(select id from m29_people);

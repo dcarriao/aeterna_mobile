@@ -1,0 +1,51 @@
+﻿{
+    "block":  "content",
+    "results":  [
+                    {
+                        "scenario":  "physical_objects_exist",
+                        "passed":  true,
+                        "detail":  "photo=1;video=1"
+                    },
+                    {
+                        "scenario":  "explicit_authorization_created",
+                        "passed":  true,
+                        "detail":  "participant authorization approved"
+                    },
+                    {
+                        "scenario":  "server_authorization_helpers",
+                        "passed":  true,
+                        "detail":  "memory=True;media=True"
+                    },
+                    {
+                        "scenario":  "authorized_signed_download_sha256",
+                        "passed":  true,
+                        "detail":  "participant JWT downloaded both synthetic objects"
+                    },
+                    {
+                        "scenario":  "unauthorized_new_urls_blocked",
+                        "passed":  true,
+                        "detail":  "outsider cannot issue signed URLs"
+                    },
+                    {
+                        "scenario":  "revocation_recorded",
+                        "passed":  true,
+                        "detail":  "authorization revoked"
+                    },
+                    {
+                        "scenario":  "revocation_blocks_new_urls",
+                        "passed":  true,
+                        "detail":  "participant denied after revocation"
+                    },
+                    {
+                        "scenario":  "physical_objects_preserved",
+                        "passed":  true,
+                        "detail":  "objects remain physical after authorization revocation"
+                    }
+                ],
+    "cleanup":  {
+        "relational": "committed via psql",
+        "storage_objects": 0,
+        "auth_users": 0,
+        "error": null
+    }
+}
