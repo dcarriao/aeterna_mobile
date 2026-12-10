@@ -1,57 +1,24 @@
-﻿{
-    "name":  "M2.9.C minor protection",
-    "blocks":  [
-                   {
-                       "name":  "responsibility",
-                       "results":  [
-                                       {
-                                           "scenario":  "represented_minor_classified",
-                                           "passed":  true,
-                                           "detail":  "genealogy representative flag explicit"
-                                       },
-                                       {
-                                           "scenario":  "account_holder_minor_distinguished",
-                                           "passed":  true,
-                                           "detail":  "account holder flag explicit"
-                                       },
-                                       {
-                                           "scenario":  "responsibility_requested",
-                                           "passed":  true,
-                                           "detail":  "request is not automatically approved"
-                                       },
-                                       {
-                                           "scenario":  "self_approval_blocked",
-                                           "passed":  true,
-                                           "detail":  "requester cannot approve"
-                                       },
-                                       {
-                                           "scenario":  "unverified_approval_blocked",
-                                           "passed":  true,
-                                           "detail":  "verification reference required"
-                                       },
-                                       {
-                                           "scenario":  "unauthorized_approval_blocked",
-                                           "passed":  true,
-                                           "detail":  "non moderator denied"
-                                       },
-                                       {
-                                           "scenario":  "verified_approval",
-                                           "passed":  true,
-                                           "detail":  "approved only with verification"
-                                       },
-                                       {
-                                           "scenario":  "responsibility_revoked",
-                                           "passed":  true,
-                                           "detail":  "revocation recorded"
-                                       },
-                                       {
-                                           "scenario":  "responsibility_isolation",
-                                           "passed":  true,
-                                           "detail":  "outsider cannot read request"
-                                       }
-                                   ]
-                   }
-               ],
-    "cleanup":  "psql_cleanup_required",
-    "error":  "request_failed method=Post uri=https://zfpvfljmnlgsqiqdxmka.supabase.co/storage/v1/object/sign/fotos/m29/a2298e48c4584f45ad4b3282b1f7152c/photo.jpg status=400 message=The remote server returned an error: (400) Bad Request."
+{
+  "name": "M2.9.C integrated operational validation",
+  "status": "block_3_approved_additional_block_2_evidence_pending",
+  "block_2": "approved in m29_block2_report.json",
+  "block_3": {
+    "responsibility_decision_audited": true,
+    "authorization_grant_revoke_audited": true,
+    "minor_safety_urgent": true,
+    "admin_panel_report_available": true,
+    "reporter_identity_confidential": true,
+    "audit_isolated": true,
+    "audit_mutation_denied": true
+  },
+  "cleanup": {
+    "relational": "committed via psql",
+    "auth": "synthetic users removed",
+    "storage": "no M2.9 physical fixtures created in block 3"
+  },
+  "pending": [
+    "sharing and republication restriction evidence",
+    "feed and direct RLS evidence",
+    "legitimate titular JWT upload evidence"
+  ]
 }

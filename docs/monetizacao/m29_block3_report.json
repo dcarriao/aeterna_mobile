@@ -1,8 +1,42 @@
 ﻿{
     "block":  "moderation_audit",
     "results":  [
-
+                    {
+                        "scenario":  "responsibility_decision_audited",
+                        "passed":  true,
+                        "detail":  "request and approval created"
+                    },
+                    {
+                        "scenario":  "authorization_grant_revoke_audited",
+                        "passed":  true,
+                        "detail":  "grant and revoke created"
+                    },
+                    {
+                        "scenario":  "minor_safety_urgent",
+                        "passed":  true,
+                        "detail":  "protected report prioritized"
+                    },
+                    {
+                        "scenario":  "admin_panel_report_available",
+                        "passed":  true,
+                        "detail":  "platform moderator sees report"
+                    },
+                    {
+                        "scenario":  "reporter_identity_confidential",
+                        "passed":  true,
+                        "detail":  "panel excludes reporter identity"
+                    },
+                    {
+                        "scenario":  "audit_isolated",
+                        "passed":  true,
+                        "detail":  "outsider cannot read audit"
+                    },
+                    {
+                        "scenario":  "audit_mutation_denied",
+                        "passed":  true,
+                        "detail":  "RLS denies direct mutation"
+                    }
                 ],
     "cleanup":  null,
-    "error":  "A positional parameter cannot be found that accepts argument \u0027classify_minor_subject\u0027."
+    "error":  null
 }
