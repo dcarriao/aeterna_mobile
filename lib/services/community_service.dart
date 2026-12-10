@@ -74,4 +74,6 @@ class CommunityService {
   Future<ContentReport> reportContent({required String targetType, required int targetId, required String reason, String? details, int? targetPessoaId}) async => ContentReport.fromMap(Map<String,dynamic>.from(await _db.rpc('create_content_report', params: {'p_target_type':targetType,'p_target_id':targetId,'p_reason':reason,'p_details':details,'p_target_pessoa_id':targetPessoaId})));
   Future<List<ContentReport>> myReports() async => (await _db.rpc('list_my_content_reports') as List).map((r)=>ContentReport.fromMap(Map<String,dynamic>.from(r))).toList();
   Future<void> setPersonBlock(int pessoaId, bool blocked) => _db.rpc('set_pessoa_block', params: {'p_blocked_pessoa_id': pessoaId, 'p_blocked': blocked});
+  Future<List<Map<String,dynamic>>> blockedPeople() async => (await _db.from('pessoa_blocks').select('blocked_pessoa_id,pessoas(nome,sobrenome)').order('created_at',ascending:false)).map((r)=>Map<String,dynamic>.from(r)).toList();
+  Future<List<Map<String,dynamic>>> moderationReports() async => (await _db.rpc('list_moderation_reports') as List).map((r)=>Map<String,dynamic>.from(r)).toList();
 }

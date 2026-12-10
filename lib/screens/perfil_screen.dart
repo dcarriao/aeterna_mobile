@@ -12,6 +12,8 @@ import 'cofre_screen.dart';
 import 'explorador_screen.dart';
 import 'mensagens_futuro_screen.dart';
 import 'quem_sou_eu_screen.dart';
+import 'blocked_people_screen.dart';
+import 'moderation_center_screen.dart';
 
 class PerfilScreen extends StatefulWidget {
   const PerfilScreen({
@@ -334,6 +336,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   titulo: 'Informações pessoais',
                   icon: Icons.assignment_ind_outlined,
                   children: [
+                    ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.block_outlined, color: AppColors.dourado), title: const Text('Pessoas bloqueadas'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BlockedPeopleScreen()))),
+                    ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.flag_outlined, color: AppColors.dourado), title: const Text('Minhas denúncias'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ModerationCenterScreen()))),
                     _PerfilInfoRow(
                       label: 'Nome',
                       value: _usuario['nome'] ?? 'Darlan',
