@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $Project = 'zfpvfljmnlgsqiqdxmka'
 $Base = "https://$Project.supabase.co"
 $ManagementUri = "https://api.supabase.com/v1/projects/$Project"
-$Report = [ordered]@{ started_at = (Get-Date).ToUniversalTime().ToString('o'); token_security = [ordered]@{ generation='gen_random_uuid'; hash='SHA-256 via extensions.digest'; md5_or_random_hash=false; status='compliant' }; blocks = @(); cleanup = $null }
+$Report = [ordered]@{ started_at = (Get-Date).ToUniversalTime().ToString('o'); token_security = [ordered]@{ generation='gen_random_uuid'; hash='SHA-256 via extensions.digest'; md5_or_random_hash=$false; status='compliant' }; blocks = @(); cleanup = $null }
 
 Add-Type @'
 using System; using System.Runtime.InteropServices;

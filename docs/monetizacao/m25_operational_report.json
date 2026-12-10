@@ -1,5 +1,11 @@
 ﻿{
-    "started_at":  "2026-12-10T13:26:20.8518552Z",
+    "started_at":  "2026-12-10T13:30:14.8267152Z",
+    "token_security":  {
+                           "generation":  "gen_random_uuid",
+                           "hash":  "SHA-256 via extensions.digest",
+                           "md5_or_random_hash":  false,
+                           "status":  "compliant"
+                       },
     "blocks":  [
                    {
                        "name":  "M22",
@@ -88,12 +94,17 @@
                                          {
                                              "scenario":  "original_memory_preservation",
                                              "passed":  true,
-                                             "detail":  "memory_id=85"
+                                             "detail":  "memory_id=86"
                                          },
                                          {
                                              "scenario":  "physical_storage_non_duplication",
-                                             "passed":  true,
-                                             "detail":  "publication rows reference one memory; no Storage object was duplicated"
+                                             "passed":  false,
+                                             "detail":  "pending: this run did not create photograph/video Storage fixtures or measure storage.objects and billing_storage_objects before/after"
+                                         },
+                                         {
+                                             "scenario":  "signed_photo_video_access_and_integrity",
+                                             "passed":  false,
+                                             "detail":  "pending: independent photograph/video fixtures and signed-download checks remain to be implemented"
                                          }
                                      ],
                        "errors":  [
@@ -120,5 +131,5 @@
                    }
                ],
     "cleanup":  "synthetic communities, pessoas, and auth identities removed",
-    "finished_at":  "2026-12-10T13:26:50.9490389Z"
+    "finished_at":  "2026-12-10T13:30:54.3513830Z"
 }
