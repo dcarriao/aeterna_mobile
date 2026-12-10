@@ -1,6 +1,6 @@
 {
   "name": "M2.9.C integrated operational validation",
-  "status": "block_3_approved_additional_block_2_evidence_pending",
+  "status": "residual_feed_rls_authorization_approved_additional_content_upload_evidence_pending",
   "block_2": "approved in m29_block2_report.json",
   "block_3": {
     "responsibility_decision_audited": true,
@@ -18,7 +18,6 @@
   },
   "pending": [
     "sharing and republication restriction evidence",
-    "feed and direct RLS evidence",
     "legitimate titular JWT upload evidence"
   ]
 }

@@ -1,0 +1,26 @@
+﻿{
+    "scenarios":  [
+                      {
+                          "scenario":  "protected_absent_unauthorized_feed",
+                          "passed":  true,
+                          "detail":  "outsider feed excludes protected memory"
+                      },
+                      {
+                          "scenario":  "protected_direct_rls_blocked",
+                          "passed":  true,
+                          "detail":  "outsider direct query denied"
+                      },
+                      {
+                          "scenario":  "explicit_access_allowed",
+                          "passed":  true,
+                          "detail":  "authorized participant access"
+                      },
+                      {
+                          "scenario":  "revoked_access_lost",
+                          "passed":  true,
+                          "detail":  "access lost after revocation"
+                      }
+                  ],
+    "cleanup":  null,
+    "error":  null
+}
