@@ -2,25 +2,16 @@
     "name":  "M2.7 integrated validation",
     "blocks":  [
                    {
-                       "block":  "participant_invitation_contracts",
+                       "block":  "invite_decline",
                        "passed":  true,
-                       "detail":  "rpc_count=7"
+                       "detail":  "target declined directed invitation"
                    },
                    {
-                       "block":  "selective_media_contracts",
+                       "block":  "invite_expiration",
                        "passed":  true,
-                       "detail":  "publish/revoke RPCs available"
-                   },
-                   {
-                       "block":  "mobile_feed_contract",
-                       "passed":  true,
-                       "detail":  "feed RPC available to Flutter service"
-                   },
-                   {
-                       "block":  "legacy_preservation",
-                       "passed":  true,
-                       "detail":  "M.2.7 performs no automatic legacy person/community migration"
+                       "detail":  "expired token rejected"
                    }
                ],
-    "cleanup":  "no fixtures created in contract-only phase"
+    "cleanup":  "no fixtures created in contract-only phase",
+    "error":  "The remote server returned an error: (400) Bad Request."
 }
