@@ -52,6 +52,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** Ambos.
 
 ### M.6 — Modo de Preservação
+- **Status:** concluída no backend e mobile; seleção de conteúdo permanece reservada à M.7.
 - **Objetivo:** Estados e regras quando pago → free com >50 MB.  
 - **Deps:** M.1–M.3.  
 - **Riscos:** user pensa que perdeu dados.  

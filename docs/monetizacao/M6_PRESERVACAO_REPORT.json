@@ -1,0 +1,49 @@
+{
+  "sprint": "M.6",
+  "status": "approved",
+  "scope": "server_enforced_preservation_and_mobile_notice",
+  "backend_contracts": {
+    "effective_capacity": "billing_effective_capacity",
+    "evaluate_idempotent_case": "billing_evaluate_preservation",
+    "process_deadlines": "billing_process_preservation_cases",
+    "current_notice": "billing_current_preservation",
+    "content_gate": "billing_memory_access_allowed",
+    "future_selection_table": "billing_preservation_selections",
+    "audit_table": "billing_preservation_events",
+    "site_consumption_ready": true
+  },
+  "rules": {
+    "server_calculated_ninety_days": true,
+    "cancelation_respects_effective_state": true,
+    "no_case_within_resulting_capacity": true,
+    "case_opening_idempotent": true,
+    "deadline_does_not_restart": true,
+    "no_automatic_content_selection": true,
+    "no_physical_deletion": true,
+    "memory_media_feed_shared_access_gated": true,
+    "minor_protection_preserved": true,
+    "communities_unchanged": true,
+    "m7_selection_prepared": true
+  },
+  "mobile": {
+    "plan_space_preservation_notice": true,
+    "days_remaining": true,
+    "capacity_and_consumption": true,
+    "non_commercial_tone": true,
+    "build_published": false
+  },
+  "validation": {
+    "within_capacity_no_case": "pass",
+    "cancelation_opening": "pass",
+    "idempotency": "pass",
+    "ninety_day_deadline": "pass",
+    "selection_required_after_deadline": "pass",
+    "unselected_content_blocked": "pass",
+    "explicit_selection_allowed": "pass",
+    "capacity_restoration": "pass",
+    "capacity_reduction": "pass",
+    "physical_content_retained": "pass",
+    "audit_transitions": "pass",
+    "synthetic_cleanup": "pass: zero active cases and zero M6 fixtures"
+  }
+}

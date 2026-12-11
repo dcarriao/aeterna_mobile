@@ -86,4 +86,22 @@ void main() {
 
     expect(invitation.pending, isTrue);
   });
+
+  test('preservação transforma prazo e capacidade do RPC em aviso mobile', () {
+    final notice = BillingPreservationNotice.fromMap({
+      'case_id': 7,
+      'status': 'open',
+      'reason': 'cancelation',
+      'started_at': '2026-12-01T00:00:00Z',
+      'selection_deadline_at': '2027-03-01T00:00:00Z',
+      'days_remaining': 80,
+      'capacity_bytes': 50000000,
+      'consumption_bytes': 60000000,
+      'available_bytes': 0,
+    });
+
+    expect(notice.status, 'open');
+    expect(notice.daysRemaining, 80);
+    expect(notice.consumptionBytes, greaterThan(notice.capacityBytes!));
+  });
 }

@@ -28,6 +28,7 @@ class BillingMobileService {
     final results = await Future.wait<dynamic>([
       _client.rpc('billing_current_space'),
       _client.rpc('billing_list_space_members'),
+      _client.rpc('billing_current_preservation'),
       _client
           .from('billing_space_invitations')
           .select('id,space_id,invited_pessoa_id,invited_email,status,expires_at,created_at,created_by_pessoa_id,token_hash')
@@ -37,15 +38,21 @@ class BillingMobileService {
     final members = (results[1] as List)
         .map((row) => BillingSpaceMember.fromMap(Map<String, dynamic>.from(row)))
         .toList();
-    final invitations = (results[2] as List)
+    final invitations = (results[3] as List)
         .map((row) => BillingSpaceInvitation.fromMap(Map<String, dynamic>.from(row)))
         .toList();
+    final preservations = (results[2] as List).cast<Map>();
     return BillingMobileSnapshot(
       space: spaces.isEmpty
           ? null
           : BillingSpaceSummary.fromMap(Map<String, dynamic>.from(spaces.first)),
       members: members,
       invitations: invitations,
+      preservation: preservations.isEmpty
+          ? null
+          : BillingPreservationNotice.fromMap(
+              Map<String, dynamic>.from(preservations.first),
+            ),
     );
   }
 

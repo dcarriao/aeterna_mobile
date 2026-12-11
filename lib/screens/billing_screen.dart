@@ -192,6 +192,10 @@ class _BillingScreenState extends State<BillingScreen> {
               ],
             ),
           ),
+          if (_snapshot?.preservation != null) ...[
+            const SizedBox(height: 16),
+            _PreservationBanner(notice: _snapshot!.preservation!),
+          ],
           const SizedBox(height: 16),
           _SectionCard(child: Column(children: [
             _MetricRow(label: 'Consumo confirmado', value: _formatBytes(space.consumptionBytes)),
@@ -274,7 +278,30 @@ class _SectionCard extends StatelessWidget {
   final Widget? trailing;
   final Widget child;
   @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.borda)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (title != null) Row(children: [Expanded(child: Text(title!, style: const TextStyle(color: AppColors.roxo, fontSize: 16, fontWeight: FontWeight.w800))), if (trailing != null) trailing!]), if (title != null) const SizedBox(height: 12), child]));
+  Widget build(BuildContext context) {
+    final heading = title;
+    final action = trailing;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borda),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (heading case final value?)
+            Row(children: [
+              Expanded(child: Text(value, style: const TextStyle(color: AppColors.roxo, fontSize: 16, fontWeight: FontWeight.w800))),
+              if (action case final widget?) widget,
+            ]),
+          if (heading != null) const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
 }
 
 class _MetricRow extends StatelessWidget {
@@ -344,6 +371,46 @@ class _WarningBanner extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFFFF7E5), borderRadius: BorderRadius.circular(12)), child: Text(text, style: const TextStyle(color: AppColors.roxo, fontSize: 12)));
+}
+
+class _PreservationBanner extends StatelessWidget {
+  const _PreservationBanner({required this.notice});
+  final BillingPreservationNotice notice;
+
+  @override
+  Widget build(BuildContext context) {
+    final capacity = notice.capacityBytes == null
+        ? 'ilimitada'
+        : _MemberUsageRow._bytes(notice.capacityBytes!);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7E5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFEBD49B)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(children: [
+            Icon(Icons.info_outline, color: AppColors.dourado),
+            SizedBox(width: 8),
+            Expanded(child: Text('Período de preservação', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800))),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+            'Seu conteúdo continua preservado. Você tem ${notice.daysRemaining} dias para organizar o acesso dentro da capacidade de $capacity.',
+            style: const TextStyle(color: AppColors.roxo),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Consumo atual: ${_MemberUsageRow._bytes(notice.consumptionBytes)}. Nenhum conteúdo será apagado automaticamente.',
+            style: const TextStyle(color: AppColors.textoSuave, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EmptyState extends StatelessWidget {

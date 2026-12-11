@@ -178,9 +178,49 @@ class BillingMobileSnapshot {
     required this.space,
     required this.members,
     required this.invitations,
+    required this.preservation,
   });
 
   final BillingSpaceSummary? space;
   final List<BillingSpaceMember> members;
   final List<BillingSpaceInvitation> invitations;
+  final BillingPreservationNotice? preservation;
+}
+
+class BillingPreservationNotice {
+  const BillingPreservationNotice({
+    required this.caseId,
+    required this.status,
+    required this.reason,
+    required this.startedAt,
+    required this.selectionDeadline,
+    required this.daysRemaining,
+    required this.capacityBytes,
+    required this.consumptionBytes,
+    required this.availableBytes,
+  });
+
+  factory BillingPreservationNotice.fromMap(Map<String, dynamic> map) {
+    return BillingPreservationNotice(
+      caseId: (map['case_id'] as num).toInt(),
+      status: map['status'] as String,
+      reason: map['reason'] as String,
+      startedAt: DateTime.parse(map['started_at'] as String),
+      selectionDeadline: DateTime.parse(map['selection_deadline_at'] as String),
+      daysRemaining: (map['days_remaining'] as num).toInt(),
+      capacityBytes: (map['capacity_bytes'] as num?)?.toInt(),
+      consumptionBytes: (map['consumption_bytes'] as num).toInt(),
+      availableBytes: (map['available_bytes'] as num?)?.toInt(),
+    );
+  }
+
+  final int caseId;
+  final String status;
+  final String reason;
+  final DateTime startedAt;
+  final DateTime selectionDeadline;
+  final int daysRemaining;
+  final int? capacityBytes;
+  final int consumptionBytes;
+  final int? availableBytes;
 }
