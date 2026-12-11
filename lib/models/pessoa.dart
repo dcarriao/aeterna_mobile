@@ -620,18 +620,22 @@ class PessoaRepository {
     final caminho =
         'usuario_$usuarioId/app_mobile/${DateTime.now().millisecondsSinceEpoch}_$nomeSeguro';
 
-    await _supabase.storage
-        .from('fotos')
-        .uploadBinary(
-          caminho,
-          bytes,
-          fileOptions: FileOptions(
-            contentType: nomeArquivo.endsWith('.png')
-                ? 'image/png'
-                : 'image/jpeg',
-            upsert: false,
-          ),
-        );
+    final reservation = await _supabase.rpc('billing_reserve_storage', params: {
+      'p_idempotency_key': 'foto:$caminho', 'p_bucket_id': 'fotos',
+      'p_object_path': caminho, 'p_reserved_bytes': bytes.length,
+    });
+    final reservationId = (reservation['id'] as num).toInt();
+    try {
+      await _supabase.storage.from('fotos').uploadBinary(caminho, bytes,
+          fileOptions: FileOptions(contentType: nomeArquivo.endsWith('.png') ? 'image/png' : 'image/jpeg', upsert: false));
+      await _supabase.rpc('billing_confirm_storage', params: {
+        'p_reservation_id': reservationId, 'p_actual_bytes': bytes.length,
+        'p_content_type': nomeArquivo.endsWith('.png') ? 'image/png' : 'image/jpeg',
+      });
+    } catch (_) {
+      await _supabase.rpc('billing_release_storage', params: {'p_reservation_id': reservationId});
+      rethrow;
+    }
 
     final publicUrl = StorageAccessService.normalizePath(caminho);
 
@@ -682,14 +686,18 @@ class PessoaRepository {
     final caminho =
         'usuario_$usuarioId/app_mobile/${DateTime.now().millisecondsSinceEpoch}_$nomeSeguro';
 
+    final reservation = await _supabase.rpc('billing_reserve_storage', params: {
+      'p_idempotency_key': 'video:$caminho', 'p_bucket_id': 'fotos',
+      'p_object_path': caminho, 'p_reserved_bytes': bytes.length,
+    });
+    final reservationId = (reservation['id'] as num).toInt();
     try {
-      await _supabase.storage
-          .from('fotos')
-          .uploadBinary(
-            caminho,
-            bytes,
-            fileOptions: FileOptions(contentType: 'video/mp4', upsert: false),
-          );
+      await _supabase.storage.from('fotos').uploadBinary(caminho, bytes,
+          fileOptions: FileOptions(contentType: 'video/mp4', upsert: false));
+      await _supabase.rpc('billing_confirm_storage', params: {
+        'p_reservation_id': reservationId, 'p_actual_bytes': bytes.length,
+        'p_content_type': 'video/mp4',
+      });
 
       final publicUrl = StorageAccessService.normalizePath(caminho);
 
@@ -712,6 +720,7 @@ class PessoaRepository {
 
       return publicUrl;
     } catch (e) {
+      try { await _supabase.rpc('billing_release_storage', params: {'p_reservation_id': reservationId}); } catch (_) {}
       print('[PessoaRepo] uploadVideoMemoria ERRO: $e');
       rethrow;
     }
