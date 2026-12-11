@@ -678,9 +678,19 @@ class SupabaseService {
     try {
       await _client.from('memorial_pessoas').delete().eq('memorial_id', id);
     } catch (_) {}
-    try {
-      await _client.from('contribuicoes').delete().eq('memorial_id', id);
-    } catch (_) {}
+    final contribuicoes = await _client
+        .from('contribuicoes')
+        .select('arquivo_url, audio_url')
+        .eq('memorial_id', id);
+    for (final row in contribuicoes) {
+      for (final key in const ['arquivo_url', 'audio_url']) {
+        final path = row[key] as String?;
+        if (path != null && path.isNotEmpty) {
+          await _removerObjetoStorage(path);
+        }
+      }
+    }
+    await _client.from('contribuicoes').delete().eq('memorial_id', id);
     try {
       await _client
           .from('conteudo_colaboradores')
@@ -691,6 +701,16 @@ class SupabaseService {
     try {
       await _client.from('memoriais').delete().eq('id', id);
     } catch (_) {}
+  }
+
+  Future<void> _removerObjetoStorage(String caminho) async {
+    final path = StorageAccessService.normalizePath(caminho);
+    if (path.isEmpty) return;
+    await _client.storage.from(_bucketFotos).remove([path]);
+    await _client.rpc('billing_delete_storage', params: {
+      'p_bucket_id': _bucketFotos,
+      'p_object_path': path,
+    });
   }
 
   static const _colunasContribuicao =

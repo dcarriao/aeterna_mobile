@@ -1,6 +1,6 @@
 {
   "sprint": "M.3",
-  "status": "foundation_applied",
+  "status": "approved",
   "server_foundation": {
     "reservations": true,
     "idempotency": true,
@@ -9,7 +9,10 @@
     "failure_release": true,
     "expiration": true,
     "direct_storage_insert_requires_reservation": true,
-    "replacement_delta_accounting": true
+    "replacement_delta_accounting": true,
+    "actual_size_cannot_exceed_reservation": true,
+    "physical_delete_requires_storage_api": true,
+    "delete_accounting_rpc": true
   },
   "schema_validation": {
     "reservation_table": true,
@@ -21,7 +24,25 @@
     "memory_video_upload": true,
     "avatar_upload": true,
     "contribution_photo_video_audio_upload": true,
-    "analyze_errors": 0
+    "analyze_errors": 0,
+    "device_build": "not published by request"
   },
-  "operational_scenarios": "pending dedicated synthetic M.3 suite"
+  "operational_scenarios": {
+    "upload_exact_limit": "pass",
+    "upload_above_limit": "pass",
+    "concurrent_reservations": "pass: one 30MB reservation succeeded and one failed against 50MB",
+    "reservation_idempotency": "pass",
+    "confirmation_idempotency": "pass",
+    "replacement_larger": "pass",
+    "replacement_smaller": "pass",
+    "actual_above_reserved": "pass after fix: storage_reservation_exceeded",
+    "failure_release": "pass",
+    "expiration_without_object": "pass",
+    "expiration_with_object": "pass: reservation expires and object remains for explicit cleanup",
+    "deletion_capacity_recovery": "pass: physical guard plus accounting rollback tested",
+    "sharing_no_duplicate_consumption": "pass",
+    "unlimited_plan": "pass",
+    "over_capacity_user": "pass",
+    "cleanup": "pass: synthetic committed reservations 0; transactional fixtures rolled back"
+  }
 }

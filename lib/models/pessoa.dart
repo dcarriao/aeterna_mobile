@@ -663,10 +663,15 @@ class PessoaRepository {
     if (!isConfigured) return;
     final vinculos = await _supabase
         .from('memoria_fotos')
-        .select('foto_id')
+        .select('foto_id, fotos(caminho_arquivo)')
         .eq('memoria_id', memoriaId);
     for (final v in vinculos) {
       final fotoId = (v['foto_id'] as num).toInt();
+      final foto = v['fotos'];
+      final caminho = foto is Map ? foto['caminho_arquivo'] as String? : null;
+      if (caminho != null && caminho.isNotEmpty) {
+        await _removerObjetoStorage(caminho);
+      }
       await _supabase.from('memoria_fotos').delete().eq('foto_id', fotoId);
       await _supabase.from('fotos').delete().eq('id', fotoId);
     }
@@ -728,17 +733,30 @@ class PessoaRepository {
 
   static Future<void> removerVideosDaMemoria(int memoriaId) async {
     if (!isConfigured) return;
-    try {
-      final vinculos = await _supabase
-          .from('memoria_videos')
-          .select('video_id')
-          .eq('memoria_id', memoriaId);
-      for (final v in vinculos) {
-        final videoId = (v['video_id'] as num).toInt();
-        await _supabase.from('memoria_videos').delete().eq('video_id', videoId);
-        await _supabase.from('videos').delete().eq('id', videoId);
+    final vinculos = await _supabase
+        .from('memoria_videos')
+        .select('video_id, videos(caminho_arquivo)')
+        .eq('memoria_id', memoriaId);
+    for (final v in vinculos) {
+      final videoId = (v['video_id'] as num).toInt();
+      final video = v['videos'];
+      final caminho = video is Map ? video['caminho_arquivo'] as String? : null;
+      if (caminho != null && caminho.isNotEmpty) {
+        await _removerObjetoStorage(caminho);
       }
-    } catch (_) {}
+      await _supabase.from('memoria_videos').delete().eq('video_id', videoId);
+      await _supabase.from('videos').delete().eq('id', videoId);
+    }
+  }
+
+  static Future<void> _removerObjetoStorage(String caminho) async {
+    final path = StorageAccessService.normalizePath(caminho);
+    if (path.isEmpty) return;
+    await _supabase.storage.from('fotos').remove([path]);
+    await _supabase.rpc('billing_delete_storage', params: {
+      'p_bucket_id': 'fotos',
+      'p_object_path': path,
+    });
   }
 
   // ── USUÁRIO (Supabase pessoas) ──

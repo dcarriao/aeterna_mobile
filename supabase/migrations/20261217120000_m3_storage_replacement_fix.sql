@@ -10,6 +10,7 @@ begin
   if not found then raise exception 'storage_reservation_not_found' using errcode='42501'; end if;
   if r.status='confirmed' then return r; end if;
   if r.status<>'reserved' or r.expires_at<=now() then raise exception 'storage_reservation_inactive' using errcode='42501'; end if;
+  if p_actual_bytes>r.reserved_bytes then raise exception 'storage_reservation_exceeded' using errcode='53100'; end if;
   if not exists(select 1 from storage.objects where bucket_id=r.bucket_id and name=r.object_path) then raise exception 'storage_object_not_found'; end if;
   select coalesce(byte_size,0) into old_bytes from public.billing_storage_objects where bucket=r.bucket_id and object_path=r.object_path limit 1;
   select * into s from public.billing_spaces where id=r.space_id for update;
