@@ -1,7 +1,7 @@
 {
   "sprint": "M.10",
-  "base_commit": "28747b2ac12e92056009f086bddcf58fb1fe4008",
-  "status": "implemented_pending_physical_validation",
+  "base_commit": "e082d9d8e9c2bdcb5015041af8c45b8bfa4323cf",
+  "status": "backend_operational_validation_completed_physical_validation_pending",
   "scope": "authenticated_streaming_import_without_freeze_or_automatic_deletion",
   "backend": {
     "migrations": [
@@ -13,7 +13,11 @@
       "20261223123000_m10_etr_media_signature_fix",
       "20261223130000_m10_etr_finalize_links",
       "20261223130000_m10_etr_finalize_links_fix",
-      "20261223133000_m10_etr_reference_validation"
+      "20261223133000_m10_etr_reference_validation",
+      "20261223140000_m10_etr_media_checksum_fix",
+      "20261223143000_m10_etr_prepare_status_fix",
+      "20261223150000_m10_etr_compensation_transition",
+      "20261223160000_m10_etr_storage_recovery_api"
     ],
     "operations": [
       "etr_start_import",
@@ -26,7 +30,8 @@
       "etr_commit_import",
       "etr_finalize_import_links",
       "etr_cancel_import",
-      "etr_recover_import"
+      "etr_recover_import",
+      "etr_mark_import_needs_compensation"
     ],
     "staging_before_visibility": true,
     "idempotency": true,
@@ -35,6 +40,7 @@
     "owner_local_sha256_deduplication_only": true,
     "cross_account_deduplication": false,
     "compensation": "needs_compensation plus etr_recover_import",
+    "storage_recovery": "Storage API two-phase cleanup plus etr_confirm_import_recovery",
     "unsupported_permissions_restored": false
   },
   "security": {
@@ -67,16 +73,44 @@
     "physical_ios_android_validation": "pending mandatory M.18",
     "site_validation": "not run; site unchanged"
   },
+  "operational_validation": {
+    "jwt_harness": "executed with authenticated role and auth.uid request.jwt.claim.sub contexts; all fixture transactions rolled back",
+    "executed_pass": {
+      "export_then_import_original_account": true,
+      "same_archive_new_account": true,
+      "source_records_deleted_before_import": true,
+      "people_pets_memories_relationships_memorials_contributions": true,
+      "repeat_import_idempotency": true,
+      "preexisting_records_preserved": true,
+      "capacity_insufficient_rejected": true,
+      "selective_import_reservation_accounting": true,
+      "concurrent_reservations_total_90_bytes": true,
+      "cross_owner_stage_isolation": true,
+      "protected_minor_stage_rejected_without_authorization": true,
+      "sensitive_field_rejection": true,
+      "partial_failure_compensation": true,
+      "cancel_operation": true,
+      "zero_reservations_after_cleanup": true,
+      "zero_fixture_rows_after_outer_rollback": true
+    },
+    "executed_media_backend_contract": "pass: synthetic Storage object was confirmed and archive SHA-256 persisted in billing_storage_objects; byte-level upload/download was not exercised",
+    "contract_only": {
+      "physical_storage_api_delete": "implemented and not directly executable through SQL because storage.protect_delete blocks direct deletes",
+      "actual_signed_network_jwt_session": "not issued; database authenticated-role JWT claim context was used",
+      "iOS_android_native_import": "reserved for M.18",
+      "site_consumer": "not executed; site unchanged"
+    }
+  },
   "acceptance_gates": {
-    "original_account_import": "contract implemented; physical M.18 pending",
-    "new_account_import": "contract implemented; physical M.18 pending",
-    "missing_original_records": "portable reconstruction contract implemented",
-    "relationships_and_references": "portable mapping/materialization implemented",
-    "repeat_without_duplication": "idempotency contract implemented",
-    "existing_records_preserved": "no name/CPF/date matching or overwrite path",
-    "capacity_and_selective_import": "M.3 reservation contract implemented",
-    "concurrency_and_isolation": "owner-scoped operations and reservations implemented",
-    "partial_failure_recovery": "compensation contract implemented",
+    "original_account_import": "backend synthetic pass; physical M.18 pending",
+    "new_account_import": "backend synthetic pass; physical M.18 pending",
+    "missing_original_records": "backend synthetic pass",
+    "relationships_and_references": "backend synthetic pass",
+    "repeat_without_duplication": "backend synthetic pass for idempotency",
+    "existing_records_preserved": "backend synthetic pass",
+    "capacity_and_selective_import": "backend synthetic pass",
+    "concurrency_and_isolation": "backend synthetic pass",
+    "partial_failure_recovery": "backend synthetic pass; Storage API physical cleanup pending M.18",
     "automatic_deletion": false,
     "m11_started": false
   }

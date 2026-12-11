@@ -156,7 +156,7 @@ class EtrImportService {
       // Keep the response consumed so the contract remains visible to future site clients.
       if (preparation is List && preparation.isEmpty) throw const FormatException('Preparação sem resultado.');
     } on EtrImportCanceled {
-      await _cancelQuietly(client, operationId, 'canceled');
+      await _recoverOrCancelQuietly(client, operationId, 'canceled');
       rethrow;
     } catch (error) {
       await _recoverOrCancelQuietly(client, operationId, error is FormatException ? 'invalid_import' : 'import_failed');
@@ -176,10 +176,20 @@ class EtrImportService {
 
   Future<void> _recoverOrCancelQuietly(dynamic client, int operationId, String code) async {
     try {
+      await client.rpc('etr_mark_import_needs_compensation', params: {'p_operation_id': operationId, 'p_error_code': code});
       await client.rpc('etr_recover_import', params: {'p_operation_id': operationId, 'p_error_code': code});
     } catch (_) {
       await _cancelQuietly(client, operationId, code);
+      return;
     }
+    try {
+      final plan = await client.rpc('etr_import_recovery_plan', params: {'p_operation_id': operationId}) as List;
+      for (final raw in plan) {
+        final item = Map<String, dynamic>.from(raw as Map);
+        await client.storage.from(item['bucket_id'] as String).remove([item['object_path'] as String]);
+      }
+      await client.rpc('etr_confirm_import_recovery', params: {'p_operation_id': operationId});
+    } catch (_) {}
   }
 }
 

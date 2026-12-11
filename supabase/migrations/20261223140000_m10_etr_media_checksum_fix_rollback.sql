@@ -1,0 +1,1 @@
+-- The previous materialization function remains available in migration history.

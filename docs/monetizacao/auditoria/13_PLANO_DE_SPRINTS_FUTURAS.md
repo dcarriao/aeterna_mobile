@@ -84,7 +84,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** Ambos ou um gera e o outro consome.
 
 ### M.10 — Importação `.etr`
-- **Status:** contratos backend, staging, idempotência, reservas M.3, materialização transacional, recuperação de falhas e fluxo Flutter implementados; validação física permanece na M.18. M.11 não iniciada.
+- **Status:** contratos backend, staging, idempotência, reservas M.3, materialização transacional, recuperação de falhas e fluxo Flutter implementados; validação operacional sintética autenticada concluída. Validação física iOS/Android e Storage API permanece obrigatória na M.18. M.11 não iniciada.
 - **Objetivo:** Restaurar em conta nova/freeze.  
 - **Deps:** M.9.  
 - **Riscos:** ID collision; quota.  

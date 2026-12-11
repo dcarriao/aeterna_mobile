@@ -21,6 +21,7 @@ begin
   for m in select * from public.etr_import_media where operation_id=p_operation_id and selected and status='reserved' loop
     if not exists(select 1 from storage.objects where bucket_id=m.bucket_id and name=m.object_path) then raise exception 'etr_import_media_not_uploaded'; end if;
     perform public.billing_confirm_storage(m.reservation_id,m.byte_size,m.content_type,null);
+    update public.billing_storage_objects set checksum=m.sha256,ownership_confidence='confirmed' where owner_pessoa_id=actor and bucket=m.bucket_id and object_path=m.object_path;
     update public.etr_import_media set status='uploaded' where id=m.id;
   end loop;
   for i in select * from public.etr_import_items where operation_id=p_operation_id and selected and record_type='person' order by id loop
