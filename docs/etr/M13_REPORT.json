@@ -1,0 +1,56 @@
+{
+  "sprint": "M.13",
+  "base_commit": "77e5ee0bf31185fa227ce59fe0b5bfa32acab1cf",
+  "status": "finalized_implementation_destructive_execution_disabled_physical_validation_pending_m18",
+  "destructive_enabled": false,
+  "automatic_freeze_enabled": false,
+  "automatic_excess_deletion_enabled": false,
+  "m14_started": false,
+  "backend": {
+    "migration_file": "20261226100000_m13_account_deletion.sql",
+    "gate_migration_file": "20261226103000_m13_destructive_gate_code.sql",
+    "gate_migration_applied": true,
+    "supabase_applied_migration": "20261211143131_m13_destructive_gate_code",
+    "diagnose_rpc": "account_deletion_diagnose",
+    "confirm_rpc": "account_deletion_confirm",
+    "status_rpc": "account_deletion_status",
+    "cancel_rpc": "account_deletion_cancel",
+    "processing_guard": "account_deletion_control.destructive_enabled=false",
+    "worker": "supabase/functions/delete-account/index.ts",
+    "reauthentication_window_seconds": 900,
+    "explicit_confirmation": "DELETE_MY_ACCOUNT",
+    "history": "account_deletion_events"
+  },
+  "impact_diagnostic": {
+    "own_content": true,
+    "shared_content_preserved": true,
+    "communities": true,
+    "commercial_spaces": true,
+    "auth_identity": true,
+    "legal_retention_review": true
+  },
+  "flutter": {
+    "profile_entry": true,
+    "impact_screen": true,
+    "reauthentication_prompt": true,
+    "explicit_confirmation": true,
+    "optional_portable_export": true,
+    "coercive_commercial_obstacle": false,
+    "local_cleanup_after_completion": "worker completion integration pending physical M.18"
+  },
+  "validation": {
+    "jwt_fixture_harness": "validated: synthetic authenticated transaction covered diagnose, explicit confirmation, idempotency path, and destructive gate blocked with SQLSTATE 55000; all fixture rows rolled back",
+    "flutter_specific_test": "validated: test/account_deletion_test.dart passed; full flutter analyze completed with 0 errors and existing warnings/info diagnostics",
+    "destructive_flags": "validated disabled: account_deletion_control.destructive_enabled=false; automatic freeze, automatic excess deletion, and frozen-file expiration remain disabled",
+    "real_data_touched": false,
+    "physical_storage_auth_billing_community_deletion": "pending mandatory M.18 fixture execution",
+    "auth_user_deletion": "worker contract only; not executed",
+    "backup_retention_and_reintroduction": "pending mandatory M.18 fixture execution and provider-policy evidence",
+    "m18_fixture_matrix": "pending: PostgreSQL ownership/dependencies, Storage objects, Auth identity, billing spaces/entitlements, communities, genealogical references, frozen-account files, residue checks, idempotent retry, cancellation, and proof that real-account destructive execution remains disabled"
+  },
+  "retention_policy": {
+    "freeze_archive_deleted_after_account_deletion": "yes, unless legal retention applies",
+    "technical_backups": "provider retention remains outside application deletion transaction",
+    "future_restore_exclusion": "deleted account archive must not be selected by recovery workers"
+  }
+}

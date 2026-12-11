@@ -16,6 +16,7 @@ import 'moderation_center_screen.dart';
 import 'platform_moderation_screen.dart';
 import 'minor_protection_screen.dart';
 import 'billing_screen.dart';
+import 'account_deletion_screen.dart';
 
 class PerfilScreen extends StatefulWidget {
   const PerfilScreen({
@@ -341,6 +342,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.flag_outlined, color: AppColors.dourado), title: const Text('Minhas denúncias'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ModerationCenterScreen()))),
                      ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.child_care_outlined, color: AppColors.dourado), title: const Text('Proteção de menores'), subtitle: const Text('Responsabilidades, autorizações e histórico'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MinorProtectionScreen()))),
                     ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.dourado), title: const Text('Moderação da plataforma'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PlatformModerationScreen()))),
+                     ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.delete_outline, color: Colors.red), title: const Text('Excluir conta'), subtitle: const Text('Diagnóstico e confirmação voluntária'), onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountDeletionScreen()))),
                     _PerfilInfoRow(
                       label: 'Nome',
                       value: _usuario['nome'] ?? 'Darlan',

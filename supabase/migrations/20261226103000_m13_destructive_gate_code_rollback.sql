@@ -1,0 +1,1 @@
+-- The previous gate function remains available in migration history.

@@ -105,6 +105,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Testes:** login freeze → restore.  
 
 ### M.13 — Exclusão definitiva
+- **Status:** finalizada como implementação contratual: diagnóstico, reautenticação, confirmação explícita, idempotência, cancelamento, exportação opcional, auditoria e worker protegido implementados. Execução destrutiva real, exclusão automática do excedente, congelamento automático e expiração de arquivos congelados permanecem desabilitados. Validação física integral está pendente na M.18.
 - **Objetivo:** Pedido explícito + oferta `.etr` + purge seguro.  
 - **Deps:** M.9; mapa refs terceiros (09_).  
 - **Riscos:** apagar conteúdo alheio; Storage órfão.  
@@ -134,6 +135,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Obrigatório para validar fisicamente a M.10:** importação em conta original e nova, seleção, reservas, mídias, idempotência, falha parcial, recuperação, cancelamento e ausência de resíduos.
 - **Obrigatório para validar fisicamente a M.11:** acesso efetivo mobile/site, avisos 335/350/358, arquivamento privado `.etr` backend, chave gerenciada, verificação, retorno durante processamento, revalidação comercial, recuperação e ausência de remoção ou resíduos.
 - **Obrigatório para validar fisicamente a M.12:** descriptografia backend, recuperação integral/seletiva, upload de mídias com reservas, exportação protegida por senha, retomada, preservação do arquivo e ciclo iOS/Android.
+- **Obrigatório para validar fisicamente a M.13:** executar fixtures sintéticas isoladas e removíveis cobrindo diagnóstico, reautenticação, confirmação, cancelamento, idempotência e exportação opcional; exclusão efetiva em PostgreSQL; objetos no Storage; identidade Auth; billing, espaços e entitlements; comunidades; referências genealógicas; conteúdos compartilhados de terceiros; arquivos congelados; resíduos e referências órfãs; retry seguro; e evidência de que a exclusão destrutiva de contas reais permanece bloqueada antes do gate.
 
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.
