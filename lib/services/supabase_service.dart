@@ -7,6 +7,7 @@ import '../models/memoria.dart';
 import '../models/memorial.dart';
 import '../models/contribuicao.dart';
 import '../models/pessoa.dart';
+import '../models/memorial_biography_proposal.dart';
 import 'push_notification_service.dart';
 import 'storage_access_service.dart';
 
@@ -939,6 +940,62 @@ class SupabaseService {
     } catch (e) {
       print('Erro ao moderar contribuicao: $e');
     }
+  }
+
+  Future<List<MemorialBiographyProposal>> listarPropostasBiografia(
+    int memorialId,
+  ) async {
+    if (!isConfigured) return const [];
+    final rows = await _client
+        .from('memorial_biography_proposals')
+        .select('*')
+        .eq('memorial_id', memorialId)
+        .order('criado_em', ascending: false);
+    return rows
+        .map<MemorialBiographyProposal>(
+          (row) => MemorialBiographyProposal.fromMap(row),
+        )
+        .toList();
+  }
+
+  Future<MemorialBiographyProposal> criarPropostaBiografia({
+    required int memorialId,
+    required String biografia,
+  }) async {
+    final row = await _client
+        .from('memorial_biography_proposals')
+        .insert({
+          'memorial_id': memorialId,
+          'proposto_por': PessoaRepository.usuarioId,
+          'biografia_proposta': biografia.trim(),
+        })
+        .select('*')
+        .single();
+    return MemorialBiographyProposal.fromMap(row);
+  }
+
+  Future<void> aprovarPropostaBiografia(int propostaId) async {
+    await _client.rpc(
+      'aprovar_proposta_biografia',
+      params: {'p_proposta_id': propostaId},
+    );
+  }
+
+  Future<void> rejeitarPropostaBiografia(
+    int propostaId, {
+    String? motivo,
+  }) async {
+    await _client.rpc(
+      'rejeitar_proposta_biografia',
+      params: {'p_proposta_id': propostaId, 'p_motivo': motivo},
+    );
+  }
+
+  Future<void> reverterPropostaBiografia(int propostaId) async {
+    await _client.rpc(
+      'reverter_proposta_biografia',
+      params: {'p_proposta_id': propostaId},
+    );
   }
 }
 

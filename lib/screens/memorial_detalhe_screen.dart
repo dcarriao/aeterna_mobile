@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/memorial.dart';
 import '../models/contribuicao.dart';
+import '../models/memorial_biography_proposal.dart';
 import '../models/convite_familiar.dart';
 import '../models/memoria.dart';
 import '../models/pessoa.dart';
@@ -54,6 +55,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
 
   List<Memoria> _memoriasOficiais = [];
   List<Contribuicao> _contribuicoes = [];
+  List<MemorialBiographyProposal> _propostasBiografia = [];
   List<Pessoa> _todasPessoas = [];
   List<int> _pessoasVinculadas = [];
   Map<int, String> _relacaoPorPessoaId = {};
@@ -65,8 +67,11 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
   PapelColaborador? _meuPapel;
 
   bool get _souDono => widget.memorial.usuarioId == SupabaseService.usuarioId;
-  bool get _possoEditar =>
-      _souDono || _meuPapel == PapelColaborador.editor;
+  bool get _possoEditar => _souDono;
+  bool get _possoProporBiografia =>
+      _souDono ||
+      _meuPapel != null ||
+      _pessoasVinculadas.contains(PessoaRepository.usuarioId);
   bool get _possoContribuir =>
       _souDono ||
       _meuPapel == PapelColaborador.editor ||
@@ -167,6 +172,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
     try {
       // 1. Listar todas as contribuições
       final contribs = await _service.listarContribuicoes(widget.memorial.id!);
+      final propostas = await _service.listarPropostasBiografia(widget.memorial.id!);
 
       // 2. Listar memórias oficiais e cruzar os vínculos
       final todasMemorias = await _service.listarMemorias();
@@ -217,6 +223,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         }
         setState(() {
           _contribuicoes = contribs;
+          _propostasBiografia = propostas;
           _memoriasOficiais = oficiais;
           _todasPessoas = pessoas;
           _pessoasVinculadas = vinculados;
@@ -431,6 +438,73 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
             SnackBar(content: Text('Erro ao atualizar biografia: $e')),
           );
         }
+      }
+    }
+  }
+
+  Future<void> _proporBiografia() async {
+    if (!_possoProporBiografia || widget.memorial.id == null) return;
+    final controller = TextEditingController(text: _biografiaAtual);
+    final texto = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Propor enriquecimento'),
+        content: TextField(
+          controller: controller,
+          maxLines: 10,
+          decoration: const InputDecoration(
+            hintText: 'Escreva uma versão enriquecida da biografia',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Enviar proposta'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (texto == null || texto.isEmpty || !mounted) return;
+    try {
+      await _service.criarPropostaBiografia(
+        memorialId: widget.memorial.id!,
+        biografia: texto,
+      );
+      await _carregarDados();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Proposta enviada ao proprietário.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao enviar proposta: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _avaliarProposta(
+    MemorialBiographyProposal proposta,
+    bool aprovar,
+  ) async {
+    if (!_souDono) return;
+    try {
+      if (aprovar) {
+        await _service.aprovarPropostaBiografia(proposta.id);
+      } else {
+        await _service.rejeitarPropostaBiografia(proposta.id);
+      }
+      await _carregarDados();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao avaliar proposta: $e')),
+        );
       }
     }
   }
@@ -723,6 +797,59 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
   }
 
   // ── ABA 1: BIOGRAFIA ──
+  Widget _buildPropostasBiografiaPendentes() {
+    final pendentes = _propostasBiografia
+        .where((proposta) => proposta.status == 'pendente')
+        .toList();
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBF2),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.dourado),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.fact_check_outlined, color: AppColors.dourado),
+              SizedBox(width: 8),
+              Text(
+                'Propostas para revisar',
+                style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final proposta in pendentes) ...[
+            Text(
+              proposta.biografiaProposta,
+              style: const TextStyle(color: AppColors.roxo, height: 1.45),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => _avaliarProposta(proposta, false),
+                  child: const Text('Rejeitar'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () => _avaliarProposta(proposta, true),
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.roxo),
+                  child: const Text('Aprovar'),
+                ),
+              ],
+            ),
+            if (proposta != pendentes.last) const Divider(height: 24),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildAbaBiografia() {
     final sharedPessoas = _todasPessoas
         .where((p) =>
@@ -779,6 +906,18 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
             ],
           ),
         ),
+        if (_possoProporBiografia && !_souDono) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _proporBiografia,
+            icon: const Icon(Icons.auto_awesome_outlined),
+            label: const Text('Propor enriquecimento da biografia'),
+          ),
+        ],
+        if (_souDono && _propostasBiografia.any((p) => p.status == 'pendente')) ...[
+          const SizedBox(height: 20),
+          _buildPropostasBiografiaPendentes(),
+        ],
         if (colaboradoresVisiveis.isNotEmpty) ...[
           const SizedBox(height: 20),
           Container(
