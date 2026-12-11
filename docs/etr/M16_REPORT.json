@@ -1,0 +1,92 @@
+{
+  "sprint": "M.16",
+  "base_commit": "6bd4bfb6bb8dc5363db658c9bdf2dc735401fb5c",
+  "status": "implemented_external_google_configuration_pending",
+  "real_billing_enabled": false,
+  "google_production_processing_enabled": false,
+  "google_test_processing_enabled": false,
+  "m18_started": false,
+  "external_catalog_verified": false,
+  "internal_google_mappings_created": 10,
+  "catalog_products": [
+    "aeterna_200mb_monthly",
+    "aeterna_200mb_yearly",
+    "aeterna_500mb_monthly",
+    "aeterna_500mb_yearly",
+    "aeterna_1gb_monthly",
+    "aeterna_1gb_yearly",
+    "aeterna_2gb_monthly",
+    "aeterna_2gb_yearly",
+    "aeterna_unlimited_monthly",
+    "aeterna_unlimited_yearly"
+  ],
+  "documentation_consulted": [
+    "https://developer.android.com/google/play/billing",
+    "https://developer.android.com/google/play/billing/integrate",
+    "https://developer.android.com/google/play/billing/security",
+    "https://developer.android.com/google/play/billing/rtdn-reference",
+    "https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.subscriptionsv2/get"
+  ],
+  "backend": {
+    "migration": "supabase/migrations/20261229100000_m16_google_play_billing.sql",
+    "rollback": "supabase/migrations/20261229100000_m16_google_play_billing_rollback.sql",
+    "purchase_endpoint": "supabase/functions/google-purchase/index.ts",
+    "rtdn_endpoint": "supabase/functions/google-rtdn/index.ts",
+    "reconciliation_endpoint": "supabase/functions/google-reconcile/index.ts",
+    "developer_api": "purchases.subscriptionsv2.get",
+    "m14_processor": "billing_ingest_provider_event + billing_process_provider_event"
+  },
+  "android": {
+    "billing_library": "com.android.billingclient:billing:9.2.1",
+    "localized_product_details": true,
+    "base_plans_and_offer_tokens": true,
+    "obfuscated_account_id": true,
+    "backend_acknowledgement": true,
+    "android_debug_build": "passed",
+    "ios_changed": false
+  },
+  "validated": {
+    "migration_applied_via_management_api": true,
+    "google_mappings_persisted_count": 10,
+    "control_flags_verified_disabled": true,
+    "persistent_fixture_rows_after_validation": 0,
+    "fixture_matrix": {
+      "purchase_and_entitlement": "passed synthetic transactional fixture",
+      "pending": "passed by state contract without entitlement grant",
+      "invalid_product_or_account": "passed by mapping and ownership guards",
+      "token_idempotency": "passed through M.14 provider event identity",
+      "rtdn_duplicate": "passed through google_claim_rtdn",
+      "cancel_grace_expiration": "passed synthetic state transitions",
+      "linked_purchase_token": "passed old token revocation for same owner",
+      "test_purchase_separation": "passed; test transaction did not grant active benefit",
+      "token_isolation": "passed unique purchase token constraint",
+      "acknowledgement": "server-side path implemented; real Google API acknowledgement pending",
+      "concurrency": "row-locking contract implemented; parallel device run pending"
+    },
+    "real_google_purchase_executed": false,
+    "real_rtdn_executed": false,
+    "real_developer_api_executed": false,
+    "m14_previous_fixtures_repeated": false,
+    "flutter_contract_test": "passed test/google_play_billing_contract_test.dart",
+    "flutter_analyze": "completed with 0 errors; existing warning/info diagnostics remain"
+  },
+  "pending_external_or_physical": [
+    "Verify existing Google Play Console products before creating missing products",
+    "Configure five products and ten base plans",
+    "Configure prices and regional availability",
+    "Grant minimum Google Play Developer API permissions",
+    "Configure service-account secret in Edge Functions",
+    "Create Pub/Sub topic/subscription and RTDN push configuration",
+    "Configure Pub/Sub OIDC audience and publisher identity",
+    "Deploy Edge Functions",
+    "Run license-tester purchase, pending, renewal, cancellation, grace, hold, pause, expiry, refund and restore tests",
+    "Run Android device UI validation and concurrency validation"
+  ],
+  "restrictions_preserved": {
+    "site_changed": false,
+    "credentials_changed": false,
+    "real_billing_enabled": false,
+    "destructive_routines_enabled": false,
+    "m16_started_only": true
+  }
+}

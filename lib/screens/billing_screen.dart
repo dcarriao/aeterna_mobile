@@ -7,6 +7,7 @@ import '../models/billing_mobile_models.dart';
 import '../models/pessoa.dart';
 import '../services/billing_mobile_service.dart';
 import '../services/apple_storekit_service.dart';
+import '../services/google_play_billing_service.dart';
 import '../theme/app_theme.dart';
 import 'preserved_memories_screen.dart';
 import 'etr_export_screen.dart';
@@ -31,6 +32,9 @@ class _BillingScreenState extends State<BillingScreen> {
   final _apple = AppleStoreKitService.instance;
   ApplePurchaseReadiness? _appleReadiness;
   bool _appleLoading = false;
+  final _google = GooglePlayBillingService.instance;
+  GooglePurchaseReadiness? _googleReadiness;
+  bool _googleLoading = false;
 
   @override
   void initState() {
@@ -55,12 +59,53 @@ class _BillingScreenState extends State<BillingScreen> {
         _loading = false;
       });
       await _loadApple();
+      await _loadGoogle();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error = _friendlyError(e);
       });
+    }
+  }
+
+  Future<void> _loadGoogle() async {
+    if (!Platform.isAndroid) return;
+    setState(() => _googleLoading = true);
+    try {
+      await _google.initialize();
+      final readiness = await _google.readiness();
+      if (mounted) setState(() => _googleReadiness = readiness);
+    } catch (_) {
+      if (mounted) setState(() => _googleReadiness = const GooglePurchaseReadiness(enabled: false, reason: 'google_play_unavailable'));
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
+    }
+  }
+
+  Future<void> _buyGoogle(GooglePlayProduct product) async {
+    setState(() => _busy = true);
+    try {
+      await _google.purchase(product);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Compra enviada para validação do Google Play.')));
+      await _load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restoreGoogle() async {
+    setState(() => _busy = true);
+    try {
+      final count = await _google.restore();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$count assinatura(s) enviada(s) para restauração.')));
+      await _load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -338,6 +383,7 @@ class _BillingScreenState extends State<BillingScreen> {
     return Column(children: [
       const Padding(padding: EdgeInsets.fromLTRB(20, 18, 20, 8), child: _WarningBanner(text: 'A contratação ainda não está disponível no aplicativo. Todos os planos mantêm as mesmas funcionalidades.')),
       if (Platform.isIOS) _buildAppleStoreSection(),
+      if (Platform.isAndroid) _buildGooglePlaySection(),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: SegmentedButton<String>(segments: const [ButtonSegment(value: 'month', label: Text('Mensal')), ButtonSegment(value: 'year', label: Text('Anual'))], selected: {_interval}, onSelectionChanged: (value) => setState(() => _interval = value.first))),
       Expanded(child: _plans.isEmpty ? const _EmptyState(message: 'Catálogo indisponível.') : ListView.builder(padding: const EdgeInsets.all(20), itemCount: _plans.length, itemBuilder: (_, index) => _PlanCard(plan: _plans[index], interval: _interval, currency: _currency))),
     ]);
@@ -361,6 +407,29 @@ class _BillingScreenState extends State<BillingScreen> {
                 trailing: FilledButton(onPressed: readiness?.enabled == true && !_busy ? () => _buyApple(product.id) : null, child: const Text('Assinar')),
               )),
           TextButton.icon(onPressed: _busy ? null : _apple.openManageSubscriptions, icon: const Icon(Icons.open_in_new), label: const Text('Gerenciar assinatura na Apple')),
+        ]),
+      ),
+    );
+  }
+
+  Widget _buildGooglePlaySection() {
+    final readiness = _googleReadiness;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      child: _SectionCard(
+        title: 'Assinatura no Android',
+        trailing: TextButton(onPressed: _googleLoading || _busy ? null : _restoreGoogle, child: const Text('Restaurar')),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(readiness?.enabled == true ? 'Preços localizados pelo Google Play.' : 'A contratação Google permanece desabilitada até a configuração externa e ativação server-side.', style: const TextStyle(color: AppColors.textoSuave, fontSize: 12)),
+          const SizedBox(height: 8),
+          if (_google.products.isEmpty) const Text('Produtos Google Play ainda não disponíveis neste ambiente.', style: TextStyle(color: AppColors.textoSuave)),
+          ..._google.products.map((product) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(product.title.isEmpty ? product.productId : product.title, style: const TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w700)),
+                subtitle: Text('${product.formattedPrice} / ${product.billingPeriod}'),
+                trailing: FilledButton(onPressed: readiness?.enabled == true && !_busy && product.offerToken.isNotEmpty ? () => _buyGoogle(product) : null, child: const Text('Assinar')),
+              )),
+          TextButton.icon(onPressed: _busy ? null : _google.openManageSubscriptions, icon: const Icon(Icons.open_in_new), label: const Text('Gerenciar assinatura no Google Play')),
         ]),
       ),
     );

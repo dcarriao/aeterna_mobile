@@ -1,0 +1,12 @@
+begin;
+drop function if exists public.google_purchase_readiness();
+drop function if exists public.google_finish_rtdn(bigint,text,text);
+drop function if exists public.google_claim_rtdn(text,text,text,text,timestamptz,jsonb);
+drop function if exists public.google_get_obfuscated_account_id();
+drop policy if exists google_play_transactions_owner_select on public.google_play_transactions;
+drop policy if exists google_app_account_links_owner_select on public.google_app_account_links;
+drop table if exists public.google_rtdn_events;
+drop table if exists public.google_play_transactions;
+drop table if exists public.google_app_account_links;
+drop table if exists public.google_play_control;
+commit;

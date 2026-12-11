@@ -124,7 +124,8 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Impacto:** iOS only + server validate.
 
 ### M.16 — Google Play Billing
-- **Deps:** M.14.  
+- **Status:** implementação Android Billing Library 9.2.1, `obfuscatedAccountId`, validação server-side via `purchases.subscriptionsv2.get`, acknowledgement protegido, RTDN Pub/Sub idempotente, reconciliação, mapeamentos inativos e interface Android concluídos. Produtos, base plans, permissões Google, Pub/Sub, segredos, deploy das funções e validação física permanecem pendentes externamente; cobrança e benefícios continuam desabilitados.
+- **Deps:** M.14.
 - **Impacto:** Android + server.
 
 ### M.17 — Compatibilidade com o site
@@ -140,6 +141,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Obrigatório para validar fisicamente a M.13:** executar fixtures sintéticas isoladas e removíveis cobrindo diagnóstico, reautenticação, confirmação, cancelamento, idempotência e exportação opcional; exclusão efetiva em PostgreSQL; objetos no Storage; identidade Auth; billing, espaços e entitlements; comunidades; referências genealógicas; conteúdos compartilhados de terceiros; arquivos congelados; resíduos e referências órfãs; retry seguro; e evidência de que a exclusão destrutiva de contas reais permanece bloqueada antes do gate.
 - **Obrigatório para validar operacionalmente a M.14:** fixtures de compra confirmada, pendência, renovação, cancelamento sem perda antecipada, expiração, upgrade, downgrade, reembolso, tolerância, duplicidade, ordem invertida, restauração, concorrência, reconciliação, isolamento, sandbox/produção, espaços compartilhados, preservação M.6/M.7 e ausência de resíduos sintéticos; depois, validação provider-specific em sandbox sem ativar cobrança real.
 - **Obrigatório para validar operacionalmente a M.15:** produtos e grupo no App Store Connect, JWS válido/inválido, bundle/produto/ambiente incorretos, notificações V2 duplicadas e fora de ordem, vínculo `appAccountToken` entre contas, restauração, renovação, cancelamento sem perda antecipada, grace, billing retry, expiração, reembolso, reconciliação App Store Server API, preços localizados e ciclo StoreKit 2 no iOS; sandbox e produção devem permanecer isolados.
+- **Obrigatório para validar operacionalmente a M.16:** produtos/base plans no Play Console, `purchaseToken` válido/inválido, package/product/base plan incorretos, `obfuscatedAccountId` entre contas, tokens duplicados e `linkedPurchaseToken`, pending, renewal, cancellation, grace, account hold, pause, expiry, refund, revoke, acknowledgement idempotente, RTDN autenticado, reconciliação `subscriptionsv2.get`, test purchase sem benefício de produção, preços localizados e ciclo Android.
 
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.
