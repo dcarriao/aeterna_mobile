@@ -1,0 +1,76 @@
+{
+  "sprint": "M.14",
+  "base_commit": "a7ca34471ab82cf4aeffff59c2b8725b9ef1f93c",
+  "status": "implemented_simulated_validation_complete_provider_specific_validation_pending",
+  "real_billing_enabled": false,
+  "store_products_created": false,
+  "flutter_storekit_or_play_billing": false,
+  "site_changed": false,
+  "credentials_changed": false,
+  "m15_started": false,
+  "execution_control": {
+    "real_provider_processing_enabled": false,
+    "simulated_processing_enabled": true,
+    "sandbox_benefits_enabled": false,
+    "automatic_reconciliation_enabled": false
+  },
+  "backend": {
+    "migration_file": "supabase/migrations/20261227100000_m14_billing_backend.sql",
+    "rollback_file": "supabase/migrations/20261227100000_m14_billing_backend_rollback.sql",
+    "follow_up_migrations": [
+      "supabase/migrations/20261227103000_m14_billing_identity_and_mapping_fix.sql",
+      "supabase/migrations/20261227110000_m14_transaction_family_fix.sql"
+    ],
+    "provider_product_mapping": "billing_provider_products",
+    "transactions": "billing_payment_transactions",
+    "reconciliation": "billing_reconciliation_runs,billing_reconciliation_items",
+    "normalized_event_ingest": "billing_ingest_provider_event",
+    "event_processor": "billing_process_provider_event",
+    "provider_adapters": ["apple", "google", "web", "fixture"],
+    "catalog_source": ["billing_plans", "billing_plan_prices"],
+    "integrations": ["billing_spaces", "billing_storage_reservations", "billing_preservation_cases", "billing_preservation_selections"],
+    "applied_migrations": ["m14_billing_backend", "m14_billing_identity_and_mapping_fix", "m14_transaction_family_fix"]
+  },
+  "validated": {
+    "schema_audit": true,
+    "existing_subscription_count_before_m14": 0,
+    "existing_active_duplicate_spaces_before_m14": 0,
+    "destructive_or_real_billing_data_touched": false,
+    "persistent_fixture_rows_after_validation": 0,
+    "migration_applied": true,
+    "migration_registry_name": "m14_billing_backend",
+    "fixture_matrix": {
+      "purchase_confirmed": "passed synthetic transaction, processed and entitlement activated",
+      "payment_pending": "passed without benefit activation",
+      "renewal": "passed with separate transaction history",
+      "cancel_without_early_loss": "passed; cancel_at_period_end preserved active benefit",
+      "expiration": "passed; space returned to free state",
+      "upgrade_downgrade": "passed; catalog capacity recalculated",
+      "refund": "passed; entitlement revoked and space marked refunded",
+      "grace": "passed; benefit retained with grace state",
+      "duplicate_event": "passed; repeated provider event returned same event id",
+      "out_of_order": "passed; older sequence ignored",
+      "restore": "passed without duplicate provider transaction family",
+      "account_isolation": "passed; original transaction ownership rejected for another account",
+      "verification_gate": "passed; unverified event failed without benefits",
+      "sandbox_separation": "passed; sandbox event did not change production benefits",
+      "reconciliation_gate": "passed; automatic reconciliation remained blocked",
+      "m6_preservation_integration": "validated structurally through existing billing_spaces and billing_entitlements preservation triggers",
+      "synthetic_residue": "passed; all fixture transactions rolled back"
+    }
+  },
+  "pending_m18_or_provider_validation": {
+    "apple_signature_and_jws": "pending provider sandbox credentials",
+    "google_purchase_token_and_notification": "pending provider sandbox credentials",
+    "web_gateway_signature": "pending future gateway",
+    "physical_store_validation": "not allowed in M.14",
+    "parallel_concurrency_session": "pending dedicated multi-session provider fixture; processing uses row locks and transactional updates",
+    "deferred_physical_or_provider_matrix": [
+      "Apple signature/JWS sandbox",
+      "Google purchase token and notification sandbox",
+      "future web gateway signature",
+      "parallel multi-session concurrency",
+      "live reconciliation after automatic gate enablement"
+    ]
+  }
+}

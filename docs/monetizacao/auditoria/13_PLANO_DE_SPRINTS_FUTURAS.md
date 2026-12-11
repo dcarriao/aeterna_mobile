@@ -112,6 +112,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** Ambos + LGPD.
 
 ### M.14 — Backend de cobrança
+- **Status:** backend unificado independente de provedor implementado com mapeamento de produtos, eventos financeiros idempotentes, transações, reconciliação, estados de benefícios, isolamento sandbox/produção e contratos para Apple, Google, web e fixtures. Cobrança real, produtos de loja, contratação na UI e reconciliação automática permanecem desabilitados.
 - **Objetivo:** Entitlements, recibos, webhook → `billing_state`.  
 - **Deps:** M.1.  
 - **Riscos:** secrets; replay.  
@@ -136,6 +137,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Obrigatório para validar fisicamente a M.11:** acesso efetivo mobile/site, avisos 335/350/358, arquivamento privado `.etr` backend, chave gerenciada, verificação, retorno durante processamento, revalidação comercial, recuperação e ausência de remoção ou resíduos.
 - **Obrigatório para validar fisicamente a M.12:** descriptografia backend, recuperação integral/seletiva, upload de mídias com reservas, exportação protegida por senha, retomada, preservação do arquivo e ciclo iOS/Android.
 - **Obrigatório para validar fisicamente a M.13:** executar fixtures sintéticas isoladas e removíveis cobrindo diagnóstico, reautenticação, confirmação, cancelamento, idempotência e exportação opcional; exclusão efetiva em PostgreSQL; objetos no Storage; identidade Auth; billing, espaços e entitlements; comunidades; referências genealógicas; conteúdos compartilhados de terceiros; arquivos congelados; resíduos e referências órfãs; retry seguro; e evidência de que a exclusão destrutiva de contas reais permanece bloqueada antes do gate.
+- **Obrigatório para validar operacionalmente a M.14:** fixtures de compra confirmada, pendência, renovação, cancelamento sem perda antecipada, expiração, upgrade, downgrade, reembolso, tolerância, duplicidade, ordem invertida, restauração, concorrência, reconciliação, isolamento, sandbox/produção, espaços compartilhados, preservação M.6/M.7 e ausência de resíduos sintéticos; depois, validação provider-specific em sandbox sem ativar cobrança real.
 
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.

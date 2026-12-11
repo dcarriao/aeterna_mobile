@@ -1,0 +1,4 @@
+begin;
+alter table public.billing_payment_transactions drop constraint if exists billing_payment_transactions_provider_environment_original_transaction_id_key;
+create unique index if not exists billing_subscriptions_provider_original_uq on public.billing_subscriptions(provider,environment,original_transaction_id) where original_transaction_id is not null;
+commit;
