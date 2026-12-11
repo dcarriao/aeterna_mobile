@@ -104,4 +104,28 @@ void main() {
     expect(notice.daysRemaining, 80);
     expect(notice.consumptionBytes, greaterThan(notice.capacityBytes!));
   });
+
+  test('seleção preservada usa tamanho físico e estado do backend', () {
+    final memory = PreservedMemoryOption.fromMap({
+      'case_id': 4,
+      'memoria_id': 9,
+      'titulo': 'Memória compartilhada',
+      'data_evento': '2024-05-01',
+      'physical_bytes': 40000000,
+      'selected': true,
+    });
+    final summary = PreservationSelectionSummary.fromMap({
+      'case_id': 4,
+      'capacity_bytes': 50000000,
+      'consumption_selected_bytes': 40000000,
+      'available_bytes': 10000000,
+      'days_remaining': 73,
+      'selection_deadline_at': '2027-03-01T00:00:00Z',
+    });
+
+    expect(memory.selected, isTrue);
+    expect(memory.physicalBytes, 40000000);
+    expect(summary.availableBytes, 10000000);
+    expect(summary.daysRemaining, 73);
+  });
 }

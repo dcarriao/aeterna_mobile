@@ -224,3 +224,60 @@ class BillingPreservationNotice {
   final int consumptionBytes;
   final int? availableBytes;
 }
+
+class PreservedMemoryOption {
+  const PreservedMemoryOption({
+    required this.memoryId,
+    required this.title,
+    required this.eventDate,
+    required this.physicalBytes,
+    required this.selected,
+  });
+
+  factory PreservedMemoryOption.fromMap(Map<String, dynamic> map) {
+    return PreservedMemoryOption(
+      memoryId: (map['memoria_id'] as num).toInt(),
+      title: map['titulo'] as String? ?? 'Memória sem título',
+      eventDate: DateTime.tryParse(map['data_evento'] as String? ?? ''),
+      physicalBytes: (map['physical_bytes'] as num?)?.toInt() ?? 0,
+      selected: map['selected'] == true,
+    );
+  }
+
+  final int memoryId;
+  final String title;
+  final DateTime? eventDate;
+  final int physicalBytes;
+  final bool selected;
+}
+
+class PreservationSelectionSummary {
+  const PreservationSelectionSummary({
+    required this.caseId,
+    required this.capacityBytes,
+    required this.selectedBytes,
+    required this.availableBytes,
+    required this.daysRemaining,
+    required this.deadline,
+  });
+
+  factory PreservationSelectionSummary.fromMap(Map<String, dynamic> map) {
+    return PreservationSelectionSummary(
+      caseId: (map['case_id'] as num).toInt(),
+      capacityBytes: (map['capacity_bytes'] as num?)?.toInt(),
+      selectedBytes: (map['consumption_selected_bytes'] as num?)?.toInt() ?? 0,
+      availableBytes: (map['available_bytes'] as num?)?.toInt(),
+      daysRemaining: (map['days_remaining'] as num?)?.toInt() ?? 0,
+      deadline: DateTime.parse(map['selection_deadline_at'] as String),
+    );
+  }
+
+  final int caseId;
+  final int? capacityBytes;
+  final int selectedBytes;
+  final int? availableBytes;
+  final int daysRemaining;
+  final DateTime deadline;
+
+  bool get unlimited => capacityBytes == null;
+}

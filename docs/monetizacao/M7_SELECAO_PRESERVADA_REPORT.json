@@ -1,0 +1,48 @@
+{
+  "sprint": "M.7",
+  "status": "approved",
+  "scope": "preserved_content_selection_without_production_deletion",
+  "backend_contracts": {
+    "content_catalog": "billing_preservation_content_catalog",
+    "selection_summary": "billing_preservation_selection_summary",
+    "set_memory_selection": "billing_set_preserved_memory_selection",
+    "deletion_guard": "billing_delete_preservation_excess",
+    "deletion_runs": "billing_preservation_deletion_runs",
+    "site_consumption_ready": true
+  },
+  "rules": {
+    "physical_sizes_from_backend": true,
+    "shared_physical_objects_counted_once": true,
+    "selection_capacity_transactional": true,
+    "owner_only_selection": true,
+    "authorization_and_minor_gate_preserved": true,
+    "selection_changes_apply_immediately": true,
+    "legacy_unresolved_objects_preserved": true,
+    "no_automatic_selection": true,
+    "production_deletion_enabled": false,
+    "etr_required_before_deletion": true
+  },
+  "mobile": {
+    "preserved_memories_screen": true,
+    "capacity_selected_and_balance": true,
+    "memory_sizes": true,
+    "select_and_deselect": true,
+    "days_remaining": true,
+    "plan_and_preservation_entry": true,
+    "home_access_notice": true
+  },
+  "validation": {
+    "catalog_and_physical_sizes": "pass",
+    "shared_reference_deduplication": "pass",
+    "selection_change": "pass",
+    "over_capacity_block": "pass",
+    "access_isolation": "pass",
+    "deletion_disabled": "pass",
+    "concurrent_selection": "pass: one selection committed and the other exceeded capacity",
+    "synthetic_cleanup": "pass: zero M7 memories, objects and active cases",
+    "flutter_tests": "pass: 5 tests",
+    "flutter_analyze_errors": 0,
+    "build_published": false,
+    "m8_started": false
+  }
+}

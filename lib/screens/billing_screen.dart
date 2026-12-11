@@ -5,6 +5,7 @@ import '../models/billing_mobile_models.dart';
 import '../models/pessoa.dart';
 import '../services/billing_mobile_service.dart';
 import '../theme/app_theme.dart';
+import 'preserved_memories_screen.dart';
 
 class BillingScreen extends StatefulWidget {
   const BillingScreen({super.key});
@@ -113,6 +114,10 @@ class _BillingScreenState extends State<BillingScreen> {
     );
   }
 
+  void _openPreservedMemories() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PreservedMemoriesScreen()));
+  }
+
   Future<void> _confirmAction({required String title, required String message, required Future<void> Function() action, required String success}) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -194,7 +199,7 @@ class _BillingScreenState extends State<BillingScreen> {
           ),
           if (_snapshot?.preservation != null) ...[
             const SizedBox(height: 16),
-            _PreservationBanner(notice: _snapshot!.preservation!),
+            BillingPreservationBanner(notice: _snapshot!.preservation!, onOpen: _openPreservedMemories),
           ],
           const SizedBox(height: 16),
           _SectionCard(child: Column(children: [
@@ -373,9 +378,10 @@ class _WarningBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFFFF7E5), borderRadius: BorderRadius.circular(12)), child: Text(text, style: const TextStyle(color: AppColors.roxo, fontSize: 12)));
 }
 
-class _PreservationBanner extends StatelessWidget {
-  const _PreservationBanner({required this.notice});
+class BillingPreservationBanner extends StatelessWidget {
+  const BillingPreservationBanner({required this.notice, this.onOpen, super.key});
   final BillingPreservationNotice notice;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -407,6 +413,10 @@ class _PreservationBanner extends StatelessWidget {
             'Consumo atual: ${_MemberUsageRow._bytes(notice.consumptionBytes)}. Nenhum conteúdo será apagado automaticamente.',
             style: const TextStyle(color: AppColors.textoSuave, fontSize: 12),
           ),
+          if (onOpen != null) ...[
+            const SizedBox(height: 10),
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: onOpen, icon: const Icon(Icons.auto_stories_outlined), label: const Text('Gerenciar memórias preservadas'))),
+          ],
         ],
       ),
     );

@@ -56,6 +56,34 @@ class BillingMobileService {
     );
   }
 
+  Future<BillingPreservationNotice?> carregarPreservacao() async {
+    final rows = await _client.rpc('billing_current_preservation') as List;
+    if (rows.isEmpty) return null;
+    return BillingPreservationNotice.fromMap(Map<String, dynamic>.from(rows.first));
+  }
+
+  Future<(PreservationSelectionSummary?, List<PreservedMemoryOption>)> carregarMemoriasPreservadas() async {
+    final result = await Future.wait<dynamic>([
+      _client.rpc('billing_preservation_selection_summary'),
+      _client.rpc('billing_preservation_content_catalog'),
+    ]);
+    final summaries = result[0] as List;
+    final memories = (result[1] as List)
+        .map((row) => PreservedMemoryOption.fromMap(Map<String, dynamic>.from(row)))
+        .toList();
+    return (
+      summaries.isEmpty ? null : PreservationSelectionSummary.fromMap(Map<String, dynamic>.from(summaries.first)),
+      memories,
+    );
+  }
+
+  Future<void> definirSelecaoMemoria({required int memoriaId, required bool selecionada}) async {
+    await _client.rpc('billing_set_preserved_memory_selection', params: {
+      'p_memoria_id': memoriaId,
+      'p_selected': selecionada,
+    });
+  }
+
   Future<void> enviarConvite({required String email}) async {
     final normalized = email.trim().toLowerCase();
     if (normalized.isEmpty || !normalized.contains('@')) {

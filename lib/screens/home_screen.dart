@@ -11,6 +11,7 @@ import '../models/memoria_relacionamento.dart';
 import '../models/pessoa.dart';
 import '../models/pessoa_linha_tempo.dart';
 import '../models/pessoa_relacionamento.dart';
+import '../models/billing_mobile_models.dart';
 import '../models/proactive_opportunity.dart';
 import '../services/curator_decision_log_service.dart';
 import '../services/curator_invitation_scoring_service.dart';
@@ -24,6 +25,7 @@ import '../services/memorias_do_dia_service.dart';
 import '../services/moment_detection_service.dart';
 import '../services/pessoa_timeline_service.dart';
 import '../services/supabase_service.dart';
+import '../services/billing_mobile_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/pessoa_avatar.dart';
@@ -38,6 +40,7 @@ import 'curador_screen.dart';
 import 'mapa_vida_screen.dart';
 import 'nova_memoria_screen.dart';
 import 'pessoa_detalhe_screen.dart';
+import 'billing_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -104,6 +107,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // Sprint N — Curador Proativo Inteligente
   ProactiveOpportunity? _proactiveOpportunity;
   bool _carregandoProativo = true;
+  BillingPreservationNotice? _preservationNotice;
 
   @override
   void initState() {
@@ -119,8 +123,14 @@ class _HomeScreenState extends State<HomeScreen> {
       _carregarConexoesPendentes().catchError((e) => print('[PERF] Home conexoes ERRO: $e')),
       _carregarMemoriasDoDia().catchError((e) => print('[PERF] Home memDoDia ERRO: $e')),
       _carregarOportunidadeProativa().catchError((e) => print('[PERF] Home proativo ERRO: $e')),
+      _carregarAvisoPreservacao().catchError((e) => print('[PERF] Home preservacao ERRO: $e')),
     ]).whenComplete(() =>
         print('[PERF] tela=Home pronta_em_ms=${sw.elapsedMilliseconds}'));
+  }
+
+  Future<void> _carregarAvisoPreservacao() async {
+    final notice = await BillingMobileService.instance.carregarPreservacao();
+    if (mounted) setState(() => _preservationNotice = notice);
   }
 
   Future<void> _carregarSessaoCurador() async {
@@ -578,6 +588,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
+
+                if (_preservationNotice != null) ...[
+                  const SizedBox(height: 16),
+                  BillingPreservationBanner(
+                    notice: _preservationNotice!,
+                    onOpen: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BillingScreen())),
+                  ),
+                ],
 
                 // Sprint J â€” Sessão ativa do Curador Contextual
                 if (_sessaoCuradorAtiva != null) ...[

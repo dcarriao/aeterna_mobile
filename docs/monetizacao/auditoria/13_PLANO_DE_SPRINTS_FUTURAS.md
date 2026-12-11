@@ -61,7 +61,8 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** Ambos.
 
 ### M.7 — Seleção dos 50 MB visíveis
-- **Objetivo:** UI escolha + auto newest→largest→oldest.  
+- **Status:** concluída com seleção transacional e exclusão de produção desabilitada até a exportação `.etr` da M.9.
+- **Objetivo:** UI de escolha explícita; nenhuma seleção automática é aplicada nesta etapa.
 - **Deps:** M.6.  
 - **Testes:** determinismo da ordenação.  
 - **Migration:** flags seleção.  
