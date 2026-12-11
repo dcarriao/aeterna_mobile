@@ -133,6 +133,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Deps:** repo site disponível; M.1–M.7 mínimos.  
 
 ### M.18 — Testes integrados
+- **Status:** M.18.0 — Preparação operacional concluída em documentação. Foram consolidados os procedimentos específicos Apple/Google, implantação backend e matriz de homologação, sem criar produtos, alterar dados, configurar credenciais, publicar builds ou ativar cobrança. M.18.1–M.18.10 permanecem não iniciadas.
 - **Objetivo:** Matriz mobile+site+Storage+billing sandbox.
 - **Obrigatório para validar fisicamente a M.9:** geração do `.etr` em iOS e Android, compartilhamento nativo, recebimento do arquivo, limpeza de temporários, senha incorreta, integridade e comportamento sem conectividade.
 - **Obrigatório para validar fisicamente a M.10:** importação em conta original e nova, seleção, reservas, mídias, idempotência, falha parcial, recuperação, cancelamento e ausência de resíduos.
@@ -142,6 +143,28 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Obrigatório para validar operacionalmente a M.14:** fixtures de compra confirmada, pendência, renovação, cancelamento sem perda antecipada, expiração, upgrade, downgrade, reembolso, tolerância, duplicidade, ordem invertida, restauração, concorrência, reconciliação, isolamento, sandbox/produção, espaços compartilhados, preservação M.6/M.7 e ausência de resíduos sintéticos; depois, validação provider-specific em sandbox sem ativar cobrança real.
 - **Obrigatório para validar operacionalmente a M.15:** produtos e grupo no App Store Connect, JWS válido/inválido, bundle/produto/ambiente incorretos, notificações V2 duplicadas e fora de ordem, vínculo `appAccountToken` entre contas, restauração, renovação, cancelamento sem perda antecipada, grace, billing retry, expiração, reembolso, reconciliação App Store Server API, preços localizados e ciclo StoreKit 2 no iOS; sandbox e produção devem permanecer isolados.
 - **Obrigatório para validar operacionalmente a M.16:** produtos/base plans no Play Console, `purchaseToken` válido/inválido, package/product/base plan incorretos, `obfuscatedAccountId` entre contas, tokens duplicados e `linkedPurchaseToken`, pending, renewal, cancellation, grace, account hold, pause, expiry, refund, revoke, acknowledgement idempotente, RTDN autenticado, reconciliação `subscriptionsv2.get`, test purchase sem benefício de produção, preços localizados e ciclo Android.
+
+#### M.18.0 — Preparação operacional
+
+- Entregáveis: `docs/monetizacao/M18_APPLE_SETUP.md`, `M18_GOOGLE_SETUP.md`,
+  `M18_BACKEND_DEPLOYMENT.md`, `M18_VALIDATION_MATRIX.md` e
+  `M18_EXECUTION_PLAN.md`.
+- Apple: grupo `aeterna_subscriptions`, dez produtos, cinco níveis, preços
+  brasileiros, API key, certificados raiz JWS, Notifications V2, Sandbox e
+  mappings controlados.
+- Google: cinco produtos, dez base plans, preços brasileiros, Developer API,
+  conta de serviço, Pub/Sub/OIDC, license testers e processamento de teste
+  controlado.
+- Backend: seis funções de billing pendentes de deploy, secrets pendentes de
+  configuração e migrations M.15/M.16 já aplicadas. Nenhuma migration nova ou
+  flag foi executada nesta subetapa.
+- Dependência crítica: instalar um único build iOS e um único build Android
+  antes dos testes físicos `.etr`, StoreKit 2, Billing e validações funcionais,
+  evitando builds repetitivos.
+- Primeira ação externa: proprietário configura e verifica os catálogos Apple e
+  Google, API key/conta de serviço, Pub/Sub/OIDC e testadores; somente depois o
+  operador autorizado configura secrets e deploya as funções.
+- Referência operacional: `docs/monetizacao/M18_EXECUTION_PLAN.md`.
 
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.
@@ -247,4 +270,6 @@ acesso.
 
 `M.1 → M.2 → (segurança RLS paralela) → M.3 → M.4 → M.5 → M.6 → M.7`, depois trilho `.etr`/Freeze/exclusão (`M.8+`), depois lojas (`M.14–16`), site (`M.17`), testes/pub (`M.18–19`).
 
-**Próxima única a iniciar após aprovação do Darlan:** **M.1**.
+**Próxima única a iniciar após a preparação M.18.0:** **M.18.1**, somente após
+as configurações externas Apple e os pré-requisitos de backend definidos nos
+documentos M18 estarem concluídos. M.18.1 não foi iniciada nesta subetapa.
