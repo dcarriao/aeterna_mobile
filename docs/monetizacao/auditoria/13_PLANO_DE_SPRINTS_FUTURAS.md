@@ -69,6 +69,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** Ambos.
 
 ### M.8 — Arquitetura do formato `.etr`
+- **Status:** concluída; especificação, schemas, leitor/escritor ZIP64, integridade e criptografia autenticada publicados.
 - **Objetivo:** Spec entidades, remapeamento, o que não vai.  
 - **Deps:** inventários 01–05; **não** crypto final se ainda aberto.  
 - **Migration:** Não.  

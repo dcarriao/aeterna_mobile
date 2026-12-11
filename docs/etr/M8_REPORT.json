@@ -1,0 +1,55 @@
+{
+  "sprint": "M.8",
+  "status": "approved",
+  "format": "aEterna Transfer Record .etr v1.0",
+  "container": {
+    "zip64": true,
+    "deflate": true,
+    "streaming_writer": true,
+    "bounded_reader": true,
+    "path_traversal_rejection": true,
+    "symlink_rejection": true,
+    "zip_bomb_limits": true
+  },
+  "contracts": {
+    "manifest_schema": "docs/etr/schemas/etr-manifest.schema.json",
+    "entry_schema": "docs/etr/schemas/etr-entry.schema.json",
+    "encryption_schema": "docs/etr/schemas/etr-encryption.schema.json",
+    "record_schema": "docs/etr/schemas/etr-record.schema.json",
+    "portable_ids": true,
+    "ownership_scopes": true,
+    "privacy_and_minor_scopes": true,
+    "deduplicated_media_refs": true
+  },
+  "security": {
+    "sha256": true,
+    "crc32": true,
+    "aes_256_gcm_helper": true,
+    "authenticated_tamper_detection": true,
+    "credentials_exported": false,
+    "operational_permissions_transferred": false,
+    "chunked_encryption_for_large_media": "reserved for a future implementation"
+  },
+  "implementation": {
+    "dart_component": "lib/services/etr/etr.dart",
+    "real_account_export": false,
+    "operational_import": false,
+    "freeze_or_deletion": false,
+    "site_changed": false
+  },
+  "validation": {
+    "creation_and_reading": "pass",
+    "integrity": "pass",
+    "deduplication_contract": "pass",
+    "encryption_and_authentication": "pass",
+    "tamper_rejection": "pass",
+    "invalid_structure_rejection": "pass",
+    "version_rejection": "pass",
+    "unicode": "pass",
+    "zip_bomb_ratio": "pass",
+    "flutter_analyze_errors": 0,
+    "flutter_tests": "pass: 4 ETR tests",
+    "build_published": false,
+    "m9_started": false
+  }
+}

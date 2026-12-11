@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aeterna.app/etr/1.0/record.schema.json",
+  "type": "object",
+  "required": ["portable_id", "record_type", "ownership_scope"],
+  "properties": {
+    "portable_id": {"type": "string", "minLength": 8, "maxLength": 128},
+    "record_type": {"type": "string", "enum": ["memory", "media", "person", "relationship", "memorial", "contribution", "narrative", "timeline", "external_reference"]},
+    "ownership_scope": {"type": "string", "enum": ["owned", "shared_reference", "person_reference", "community_reference", "protected_minor"]},
+    "references": {"type": "array", "items": {"type": "string"}},
+    "data": {"type": "object"}
+  },
+  "additionalProperties": false
+}

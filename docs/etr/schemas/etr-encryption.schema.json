@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aeterna.app/etr/1.0/encryption.schema.json",
+  "oneOf": [
+    {"type": "object", "required": ["mode"], "properties": {"mode": {"const": "none"}}, "additionalProperties": false},
+    {"type": "object", "required": ["mode", "algorithm", "key_derivation"], "properties": {"mode": {"const": "aes-256-gcm"}, "algorithm": {"const": "AES-256-GCM"}, "key_derivation": {"type": "string", "enum": ["external", "argon2id", "scrypt", "pbkdf2-sha256"]}}, "additionalProperties": false}
+  ]
+}

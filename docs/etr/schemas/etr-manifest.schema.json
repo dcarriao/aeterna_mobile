@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aeterna.app/etr/1.0/manifest.schema.json",
+  "type": "object",
+  "required": ["magic", "format_version", "schema_version", "archive_id", "created_at", "producer", "encryption", "entries"],
+  "properties": {
+    "magic": {"const": "aeterna-etr"},
+    "format_version": {"const": "1.0"},
+    "schema_version": {"type": "string"},
+    "archive_id": {"type": "string", "minLength": 8, "maxLength": 128},
+    "created_at": {"type": "string", "format": "date-time"},
+    "producer": {"type": "string", "minLength": 1, "maxLength": 128},
+    "encryption": {"$ref": "etr-encryption.schema.json"},
+    "entries": {"type": "array", "maxItems": 10000, "items": {"$ref": "etr-entry.schema.json"}}
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aeterna.app/etr/1.0/entry.schema.json",
+  "type": "object",
+  "required": ["path", "kind", "sha256", "size", "owner_scope"],
+  "properties": {
+    "path": {"type": "string", "pattern": "^[^/].*$", "not": {"pattern": "(^|/)\\.\\.?(/|$)|\\\\|:|^/"}},
+    "kind": {"type": "string", "enum": ["records", "media", "manifest"]},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "size": {"type": "integer", "minimum": 0},
+    "content_type": {"type": "string"},
+    "owner_scope": {"type": "string", "enum": ["owned", "shared_reference", "person_reference", "community_reference", "protected_minor"]},
+    "deduplication_id": {"type": "string"}
+  },
+  "additionalProperties": false
+}
