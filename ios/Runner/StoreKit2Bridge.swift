@@ -18,7 +18,6 @@ final class StoreKit2Bridge {
 
     private init(messenger: FlutterBinaryMessenger) {
         channel = FlutterMethodChannel(name: "com.aeterna.app/storekit2", binaryMessenger: messenger)
-        super.init()
         channel.setMethodCallHandler { [weak self] call, result in
             guard let self else {
                 result(FlutterError(code: "STOREKIT_BRIDGE_UNAVAILABLE", message: nil, details: nil))
@@ -54,7 +53,7 @@ final class StoreKit2Bridge {
                 case .success(let verification):
                     switch verification {
                     case .verified(let transaction):
-                        result(["status": "purchased", "transactionId": String(transaction.id), "originalTransactionId": String(transaction.originalID), "signedTransaction": transaction.jwsRepresentation])
+                        result(["status": "purchased", "transactionId": String(transaction.id), "originalTransactionId": String(transaction.originalID), "signedTransaction": verification.jwsRepresentation])
                     case .unverified(_, let error):
                         result(FlutterError(code: "STOREKIT_UNVERIFIED_TRANSACTION", message: error.localizedDescription, details: nil))
                     }
@@ -73,8 +72,12 @@ final class StoreKit2Bridge {
                 result(FlutterError(code: "STOREKIT_TRANSACTION_ID", message: nil, details: nil))
                 return
             }
-            if let verification = await Transaction.latest(for: id), case .verified(let transaction) = verification {
-                await transaction.finish()
+            for await verification in Transaction.all {
+                guard case .verified(let transaction) = verification else { continue }
+                if transaction.id == id {
+                    await transaction.finish()
+                    break
+                }
             }
             result(true)
         case "restore":
@@ -83,7 +86,7 @@ final class StoreKit2Bridge {
                 var restored: [[String: String]] = []
                 for await verification in Transaction.currentEntitlements {
                     if case .verified(let transaction) = verification {
-                        restored.append(["transactionId": String(transaction.id), "signedTransaction": transaction.jwsRepresentation])
+                        restored.append(["transactionId": String(transaction.id), "signedTransaction": verification.jwsRepresentation])
                     }
                 }
                 result(restored)
@@ -111,7 +114,7 @@ final class StoreKit2Bridge {
             guard case .verified(let transaction) = verification else { continue }
             channel.invokeMethod("transactionUpdate", arguments: [
                 "transactionId": String(transaction.id),
-                "signedTransaction": transaction.jwsRepresentation,
+                "signedTransaction": verification.jwsRepresentation,
             ])
         }
     }
