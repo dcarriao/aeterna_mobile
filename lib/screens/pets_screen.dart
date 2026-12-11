@@ -43,20 +43,13 @@ class _PetsScreenState extends State<PetsScreen> {
     print('[PERF] tela=Pets inicio=${DateTime.now().toIso8601String()}');
     setState(() => _carregando = true);
     try {
-      final resultados = await Future.wait([
-        PessoaRepository.listar(),
-        PessoaRepository.listarPessoasComMemorial(),
-      ]);
-      final todas = resultados[0] as List<Pessoa>;
-      final comMemorial = resultados[1] as Set<int>;
+      final todas = await PessoaRepository.listar();
       if (mounted) {
         setState(() {
           // Regra: a lista Pets exibe SOMENTE pessoas.tipo = 'pet'.
-          // S.9.3.2 — pet com memorial vive no memorial, não na lista.
-          _pets = todas
-              .where((p) =>
-                  p.isPet && !(p.falecido && comMemorial.contains(p.id)))
-              .toList();
+          // Pets falecidos continuam visíveis aqui com a indicação
+          // "In memoriam"; o memorial também permanece na área Memoriais.
+          _pets = todas.where((p) => p.isPet).toList();
           _carregando = false;
         });
       }

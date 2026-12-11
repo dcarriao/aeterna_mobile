@@ -25,7 +25,9 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
     try {
       final prefs = await _service.feedPreferences();
       final communities = await _service.minhasComunidades();
-      final feed = await _service.feed(before: reset ? null : _before, beforeId: reset ? null : _beforeId);
+      final feed = communities.isEmpty
+          ? const <CommunityFeedItem>[]
+          : await _service.feed(before: reset ? null : _before, beforeId: reset ? null : _beforeId);
       if (!mounted) return;
       setState(() {
         _communities = communities;
@@ -62,10 +64,33 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen> {
 
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Feed das comunidades'), actions: [IconButton(onPressed: _preferences, icon: const Icon(Icons.tune), tooltip: 'Personalizar')]),
-    body: _loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(onRefresh: () => _load(reset: true), child: ListView.builder(itemCount: _items.length + (_more ? 1 : 0), itemBuilder: (_, i) {
-      if (i == _items.length) return TextButton(onPressed: () => _load(reset: false), child: const Text('Carregar mais'));
-      final item = _items[i];
-      return Card(margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: ListTile(title: Text(item.title), subtitle: Text('${item.communityName ?? 'Sua memória'}\n${item.content}', maxLines: 3, overflow: TextOverflow.ellipsis), isThreeLine: true, trailing: Text('${item.createdAt.day.toString().padLeft(2, '0')}/${item.createdAt.month.toString().padLeft(2, '0')}')));
-    })),
+     body: _loading
+         ? const Center(child: CircularProgressIndicator())
+         : RefreshIndicator(
+             onRefresh: () => _load(reset: true),
+             child: _items.isEmpty
+                 ? ListView(
+                     physics: const AlwaysScrollableScrollPhysics(),
+                     children: [
+                       Padding(
+                         padding: const EdgeInsets.fromLTRB(32, 120, 32, 32),
+                         child: Text(
+                           _communities.isEmpty
+                               ? 'Você ainda não participa de nenhuma comunidade.'
+                               : 'Nenhuma publicação disponível nas suas comunidades.',
+                           textAlign: TextAlign.center,
+                         ),
+                       ),
+                     ],
+                   )
+                 : ListView.builder(
+                     itemCount: _items.length + (_more ? 1 : 0),
+                     itemBuilder: (_, i) {
+                       if (i == _items.length) return TextButton(onPressed: () => _load(reset: false), child: const Text('Carregar mais'));
+                       final item = _items[i];
+                       return Card(margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: ListTile(title: Text(item.title), subtitle: Text('${item.communityName ?? 'Comunidade'}\n${item.content}', maxLines: 3, overflow: TextOverflow.ellipsis), isThreeLine: true, trailing: Text('${item.createdAt.day.toString().padLeft(2, '0')}/${item.createdAt.month.toString().padLeft(2, '0')}')));
+                     },
+                   ),
+           ),
   );
 }

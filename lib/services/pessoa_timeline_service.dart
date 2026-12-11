@@ -56,6 +56,7 @@ class PessoaTimelineService {
         totalFotos: 0,
         totalVideos: 0,
         totalContribuicoes: 0,
+        erroParcial: true,
       );
     }
     try {
@@ -80,6 +81,7 @@ class PessoaTimelineService {
         totalFotos: 0,
         totalVideos: 0,
         totalContribuicoes: 0,
+        erroParcial: true,
       );
     }
   }
@@ -136,7 +138,7 @@ class PessoaTimelineService {
   Future<PessoaEstatisticas> obterEstatisticasPublicadas(int pessoaId) async {
     if (!PessoaRepository.isConfigured) {
       return const PessoaEstatisticas(totalMemorias: 0, totalFotos: 0,
-          totalVideos: 0, totalContribuicoes: 0);
+          totalVideos: 0, totalContribuicoes: 0, erroParcial: true);
     }
     // S.9.4c — cada contagem isolada em seu próprio try/catch: se UMA
     // consulta falhar (coluna ausente numa tabela, RLS, etc.) as demais
@@ -144,6 +146,7 @@ class PessoaTimelineService {
     final db = PessoaRepository.supabaseClient;
 
     int totalMemorias = 0;
+    var erroParcial = false;
     DateTime? primeira, ultima;
     try {
       final mems = await db
@@ -160,6 +163,7 @@ class PessoaTimelineService {
       }
     } catch (e) {
       print('[PessoaTimeline] estatisticasPublicadas memorias ERRO: $e');
+      erroParcial = true;
     }
 
     int totalFotos = 0;
@@ -169,6 +173,7 @@ class PessoaTimelineService {
       totalFotos = fotos.length;
     } catch (e) {
       print('[PessoaTimeline] estatisticasPublicadas fotos ERRO: $e');
+      erroParcial = true;
     }
 
     int totalVideos = 0;
@@ -178,6 +183,7 @@ class PessoaTimelineService {
       totalVideos = videos.length;
     } catch (e) {
       print('[PessoaTimeline] estatisticasPublicadas videos ERRO: $e');
+      erroParcial = true;
     }
 
     int totalContribuicoes = 0;
@@ -185,11 +191,12 @@ class PessoaTimelineService {
       final contribs = await db
           .from('contribuicoes')
           .select('id')
-          .eq('usuario_id', pessoaId)
+          .eq('usuario_dono_id', pessoaId)
           .eq('status', 'aprovado');
       totalContribuicoes = contribs.length;
     } catch (e) {
       print('[PessoaTimeline] estatisticasPublicadas contribuicoes ERRO: $e');
+      erroParcial = true;
     }
 
     return PessoaEstatisticas(
@@ -199,6 +206,7 @@ class PessoaTimelineService {
       totalContribuicoes: totalContribuicoes,
       primeiraData: primeira,
       ultimaData: ultima,
+      erroParcial: erroParcial,
     );
   }
 

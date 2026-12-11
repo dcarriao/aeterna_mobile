@@ -233,9 +233,9 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
   }
 
   Future<void> _abrirMemorial(int memorialId) async {
-    final memoriais = await SupabaseService.instance.listarMemoriais();
+    // O memorial pode ser do usuário logado ou compartilhado com ele.
+    final m = await SupabaseService.instance.obterMemorialPorId(memorialId);
     if (!mounted) return;
-    final m = memoriais.where((mm) => mm.id == memorialId).firstOrNull;
     if (m == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Memorial não encontrado.')),
@@ -576,6 +576,14 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
               ],
             ),
           ],
+          if (stats.erroParcial)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Alguns dados não puderam ser carregados agora.',
+                style: TextStyle(color: Color(0xFF7A7280), fontSize: 11),
+              ),
+            ),
         ],
       ),
     );

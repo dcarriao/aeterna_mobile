@@ -63,7 +63,12 @@ class CommunityService {
   Future<List<Map<String, dynamic>>> publicacoesDaMemoria(int memoriaId) async => (await _db.from('community_memory_publications').select('id,community_id,publication_state,published_at,communities(name)').eq('memoria_id', memoriaId)).map((row) => Map<String, dynamic>.from(row)).toList();
   Future<List<CommunityFeedItem>> feed({int limit = 20, DateTime? before, int? beforeId}) async {
     final rows = await _db.rpc('get_personalized_community_feed', params: {'p_limit': limit, 'p_before': before?.toUtc().toIso8601String(), 'p_before_id': beforeId});
-    return (rows as List).map((row) => CommunityFeedItem.fromMap(Map<String, dynamic>.from(row))).toList();
+    // A RPC também serve o feed consolidado e pode retornar memórias próprias
+    // com community_id nulo. Esta tela é exclusivamente de comunidades.
+    return (rows as List)
+        .map((row) => CommunityFeedItem.fromMap(Map<String, dynamic>.from(row)))
+        .where((item) => item.communityId != null)
+        .toList();
   }
   Future<Map<String, dynamic>> feedPreferences() async {
     final rows = await _db.rpc('get_community_feed_preferences');

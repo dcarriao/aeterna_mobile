@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-
 import '../models/memoria.dart';
-import '../models/memoria_relacionamento.dart';
 import '../services/memory_relationship_service.dart';
-import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 
 /// Sprint K — Esqueleto do "Mapa da Vida" da pessoa.
@@ -33,6 +29,7 @@ class MapaVidaScreen extends StatefulWidget {
 class _MapaVidaScreenState extends State<MapaVidaScreen> {
   Set<int> _idsComRelacionamento = const {};
   bool _carregando = true;
+  String? _erro;
 
   @override
   void initState() {
@@ -41,22 +38,42 @@ class _MapaVidaScreenState extends State<MapaVidaScreen> {
   }
 
   Future<void> _carregar() async {
-    final todas = <int>{};
-    for (final m in widget.memorias) {
-      if (m.id == null) continue;
-      final rels = await MemoryRelationshipService.instance
-          .listarRelacionamentosConfirmados(m.id!);
-      for (final r in rels) {
-        todas.add(r.memoriaOrigemId);
-        todas.add(r.memoriaDestinoId);
+    try {
+      final todas = await MemoryRelationshipService.instance
+          .listarIdsComRelacionamentosConfirmados(
+              widget.memorias.map((m) => m.id).whereType<int>());
+      if (mounted) {
+        setState(() {
+          _idsComRelacionamento = todas;
+          _erro = null;
+          _carregando = false;
+        });
+      }
+    } catch (e) {
+      print('[MapaVida] erro ao carregar relacionamentos: $e');
+      if (mounted) {
+        setState(() {
+          _erro = 'Não foi possível carregar as conexões do mapa.';
+          _carregando = false;
+        });
       }
     }
-    if (mounted) {
-      setState(() {
-        _idsComRelacionamento = todas;
-        _carregando = false;
-      });
-    }
+  }
+
+  Widget _erroView() {
+    return Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.error_outline, size: 48, color: AppColors.dourado),
+          const SizedBox(height: 12),
+          Text(_erro!, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: _carregar, child: const Text('Tentar novamente')),
+        ],
+      ),
+    );
   }
 
   String _formatarMes(DateTime data) {
@@ -95,9 +112,11 @@ class _MapaVidaScreenState extends State<MapaVidaScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
-            child: _carregando
-                ? const Center(child: CircularProgressIndicator(color: AppColors.roxo))
-                : memorias.isEmpty
+             child: _carregando
+                 ? const Center(child: CircularProgressIndicator(color: AppColors.roxo))
+                 : _erro != null
+                     ? _erroView()
+                 : memorias.isEmpty
                     ? _vazio()
                     : RefreshIndicator(
                         onRefresh: _carregar,

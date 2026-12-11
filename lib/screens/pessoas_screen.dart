@@ -76,18 +76,16 @@ class _PessoasScreenState extends State<PessoasScreen> {
     final sw = Stopwatch()..start();
     print('[PERF] tela=Pessoas inicio=${DateTime.now().toIso8601String()}');
     try {
-      // S.9.3.1 (Item 9) — as três queries são independentes entre si;
+      // S.9.3.1 (Item 9) — as duas queries são independentes entre si;
       // antes rodavam em sequência (soma das latências). Future.wait
       // paraleliza sem alterar nenhuma regra funcional.
       final resultados = await Future.wait([
         PessoaRepository.listar(),
         PessoaRelacionamentoService.instance
             .listarRelacionamentos(PessoaRepository.usuarioId),
-        PessoaRepository.listarPessoasComMemorial(),
       ]);
       final pessoas = resultados[0] as List<Pessoa>;
       final rels = resultados[1] as List<OutraPessoaNaFamilia>;
-      final comMemorial = resultados[2] as Set<int>;
       final parentescoMap = <int, String>{};
       for (final r in rels) {
         parentescoMap[r.outraPessoaId] = r.rotuloDaOutraParaMim;
@@ -96,9 +94,9 @@ class _PessoasScreenState extends State<PessoasScreen> {
       // S.9.3.2 — FALECIDO com memorial vive no memorial, não na lista.
       final filtradas = pessoas
           .where((p) =>
-              p.id != PessoaRepository.usuarioId &&
-              !p.isPet &&
-              !(p.falecido && comMemorial.contains(p.id)))
+               p.id != PessoaRepository.usuarioId &&
+               !p.isPet &&
+               !p.falecido)
           .toList();
       // Ownership: só memórias que a pessoa PUBLICOU (não participações).
       final counts = await PessoaRepository.contarMemoriasPublicadas(

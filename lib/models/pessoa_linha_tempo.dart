@@ -78,6 +78,7 @@ class PessoaEstatisticas {
     required this.totalContribuicoes,
     this.primeiraData,
     this.ultimaData,
+    this.erroParcial = false,
   });
 
   final int totalMemorias;
@@ -86,6 +87,7 @@ class PessoaEstatisticas {
   final int totalContribuicoes;
   final DateTime? primeiraData;
   final DateTime? ultimaData;
+  final bool erroParcial;
 
   int get totalEventos => totalMemorias + totalFotos + totalVideos + totalContribuicoes;
 

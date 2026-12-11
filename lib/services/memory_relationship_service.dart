@@ -95,6 +95,40 @@ class MemoryRelationshipService {
     }
   }
 
+  /// Busca em lote os IDs que possuem relacionamento confirmado.
+  /// Evita uma consulta por memória no Mapa da Vida.
+  Future<Set<int>> listarIdsComRelacionamentosConfirmados(
+    Iterable<int> memoriaIds,
+  ) async {
+    final ids = memoriaIds.where((id) => id > 0).toSet().toList();
+    if (!PessoaRepository.isConfigured || ids.isEmpty) return {};
+    try {
+      final resultados = await Future.wait([
+        PessoaRepository.supabaseClient
+            .from('memoria_relacionamentos')
+            .select('memoria_origem_id, memoria_destino_id')
+            .inFilter('memoria_origem_id', ids)
+            .eq('status', 'confirmado'),
+        PessoaRepository.supabaseClient
+            .from('memoria_relacionamentos')
+            .select('memoria_origem_id, memoria_destino_id')
+            .inFilter('memoria_destino_id', ids)
+            .eq('status', 'confirmado'),
+      ]);
+      final relacionados = <int>{};
+      for (final rows in resultados) {
+        for (final row in rows) {
+          relacionados.add((row['memoria_origem_id'] as num).toInt());
+          relacionados.add((row['memoria_destino_id'] as num).toInt());
+        }
+      }
+      return relacionados;
+    } catch (e) {
+      print('[MemoryRelationship] listarIdsComRelacionamentosConfirmados ERRO: $e');
+      rethrow;
+    }
+  }
+
   /// Lista TODAS as relações PENDENTES do usuário (Home: "Conexões
   /// descobertas"). Cada entrada vem com o título da memória de origem
   /// e destino para exibição direta.
