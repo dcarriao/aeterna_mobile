@@ -29,7 +29,7 @@
     "provider_adapters": ["apple", "google", "web", "fixture"],
     "catalog_source": ["billing_plans", "billing_plan_prices"],
     "integrations": ["billing_spaces", "billing_storage_reservations", "billing_preservation_cases", "billing_preservation_selections"],
-    "applied_migrations": ["m14_billing_backend", "m14_billing_identity_and_mapping_fix", "m14_transaction_family_fix"]
+    "applied_migrations": ["m14_billing_backend", "m14_billing_identity_and_mapping_fix", "m14_billing_transaction_identity_fix", "m14_transaction_family_fix"]
   },
   "validated": {
     "schema_audit": true,
