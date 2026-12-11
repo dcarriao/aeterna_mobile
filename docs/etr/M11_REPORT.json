@@ -1,0 +1,79 @@
+{
+  "sprint": "M.11",
+  "base_commit": "71199f6963f3e092794a1dc3d70f13cf2348626b",
+  "status": "implemented_backend_operational_validation_physical_validation_pending",
+  "automatic_freeze_enabled": false,
+  "automatic_deletion_enabled": false,
+  "archive_expiration_enabled": false,
+  "m12_started": false,
+  "backend": {
+    "migration": "20261224100000_m11_account_freeze",
+    "follow_up_migrations": ["20261224103000_m11_archive_source_optional", "20261224110000_m11_return_during_freezing"],
+    "private_bucket": "aeterna-freezes",
+    "activity_rpc": "account_register_effective_access",
+    "status_rpc": "account_inactivity_status",
+    "eligibility_rpc": "account_evaluate_inactivity",
+    "notice_rpc": "account_process_inactivity_notices",
+    "freeze_rpcs": [
+      "account_freeze_begin",
+      "account_freeze_record_archive",
+      "account_freeze_verify_archive",
+      "account_freeze_finalize",
+      "account_freeze_cancel",
+      "account_freeze_state"
+    ],
+    "effective_access_sources": ["mobile", "site"],
+    "notice_threshold_days": [335, 350, 358],
+    "eligibility_days": 365,
+    "legacy_history_inferred": false,
+    "commercial_storage_counted": false
+  },
+  "backend_worker": {
+    "function": "supabase/functions/freeze-account/index.ts",
+    "etr_format_reused": true,
+    "incremental_record_processing_contract": true,
+    "worker_catalog_checkpoints": true,
+    "private_storage": true,
+    "backend_key_version_required": true,
+    "user_password_required": false,
+    "manifest_and_integrity_metadata": true,
+    "deployment_or_physical_execution": "pending M.18 operational validation"
+  },
+  "flutter": {
+    "effective_access_registered_after_authenticated_login_or_restore": true,
+    "token_refresh_background_notifications_register_access": false,
+    "frozen_state_read": true,
+    "preservation_message": true,
+    "m12_recovery_placeholder": true
+  },
+  "validation": {
+    "jwt_harness": "authenticated synthetic JWT claim contexts in rollback transactions",
+    "executed_pass": {
+      "effective_access_first_and_repeat": true,
+      "access_status_active_and_counter": true,
+      "archive_state_archiving_verifying_ready_frozen": true,
+      "private_archive_object_check": true,
+      "return_before_conclusion_cancels_operation": true,
+      "return_during_freezing_cancels_operation": true,
+      "return_restores_active_account_state": true,
+      "paid_plan_exemption": true,
+      "all_fixture_transactions_rolled_back": true
+    },
+    "flutter_specific_test": "pass: account_inactivity_test.dart",
+    "flutter_analyze_errors": 0,
+    "contract_only": {
+      "global_notice_scheduler": "not executed against real accounts; contract only",
+      "backend_worker_deployment": "not deployed",
+      "physical_private_storage_upload_and_recovery": "pending M.18",
+      "iOS_android_cycle": "pending M.18",
+      "site_consumer": "not changed or executed"
+    }
+  },
+  "security": {
+    "identity_credentials_and_legal_records_preserved": true,
+    "third_party_canonical_people_not_deleted": true,
+    "minor_and_shared_content_policy_reused": true,
+    "administrative_access_restricted_to_service_role": true,
+    "archive_outside_commercial_consumption": true
+  }
+}

@@ -1,0 +1,1 @@
+-- The prior archive-record function remains available in migration history.

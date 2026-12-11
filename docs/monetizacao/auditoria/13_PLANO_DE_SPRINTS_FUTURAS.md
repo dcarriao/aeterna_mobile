@@ -92,6 +92,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** Ambos.
 
 ### M.11 — Freeze de contas inativas
+- **Status:** controle server-side de acesso efetivo, elegibilidade, avisos, arquivamento privado `.etr` e estados de congelamento implementados; remoção, expiração e congelamento automático permanecem desabilitados. Validação física integral permanece na M.18. M.12 não iniciada.
 - **Objetivo:** Job >1 ano → `.etr` → purge → `freeze`.  
 - **Deps:** M.8–M.9; atividade (08_ / feature activity).  
 - **Riscos:** falso positivo sessão persistente.  
@@ -130,6 +131,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Objetivo:** Matriz mobile+site+Storage+billing sandbox.
 - **Obrigatório para validar fisicamente a M.9:** geração do `.etr` em iOS e Android, compartilhamento nativo, recebimento do arquivo, limpeza de temporários, senha incorreta, integridade e comportamento sem conectividade.
 - **Obrigatório para validar fisicamente a M.10:** importação em conta original e nova, seleção, reservas, mídias, idempotência, falha parcial, recuperação, cancelamento e ausência de resíduos.
+- **Obrigatório para validar fisicamente a M.11:** acesso efetivo mobile/site, avisos 335/350/358, arquivamento privado `.etr` backend, chave gerenciada, verificação, retorno durante processamento, revalidação comercial, recuperação e ausência de remoção ou resíduos.
 
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.

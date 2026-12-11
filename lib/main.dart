@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -15,6 +16,7 @@ import 'screens/memoria_detalhe_screen.dart';
 import 'screens/minha_historia_screen.dart';
 import 'screens/nova_memoria_screen.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/conta_congelada_screen.dart';
 import 'screens/perfil_screen.dart';
 import 'services/legacy_curator_service.dart';
 import 'screens/compartilhadas_screen.dart';
@@ -26,6 +28,7 @@ import 'services/supabase_service.dart';
 import 'services/curator_invitation_service.dart';
 import 'services/memory_growth_invitation_service.dart';
 import 'services/push_notification_service.dart';
+import 'services/account_inactivity_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -67,6 +70,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
   bool _mostrarOnboarding = true;
   bool _entrou = false;
   bool _carregandoMemorias = false;
+  bool _contaCongelada = false;
   String? _usuarioFotoUrl;
   late final AppLinks _appLinks;
   // Canal unificado: Android (MainActivity.kt) e iOS (AppDelegate.swift)
@@ -226,6 +230,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
       PessoaRepository.usuarioId = authPessoaId;
       PessoaRepository.legadoUsuarioId = null;
       SupabaseService.usuarioId = authPessoaId;
+      await _registrarAcessoEfetivo();
       if (mounted) {
         setState(() => _entrou = true);
         _carregarUsuario();
@@ -291,6 +296,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
       PessoaRepository.usuarioId = uid;
       PessoaRepository.legadoUsuarioId = null;
       SupabaseService.usuarioId = uid;
+      await _registrarAcessoEfetivo();
       if (email != null) PessoaRepository.usuarioEmail = email;
       // Sprint R.4 — associa o token FCM ao usuário restaurado
       PushNotificationService.instance.salvarTokenParaUsuario();
@@ -309,6 +315,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
         PessoaRepository.legadoUsuarioId = null;
         PessoaRepository.usuarioEmail = email;
         SupabaseService.usuarioId = uidByEmail;
+        await _registrarAcessoEfetivo();
         await prefs.setInt('session_pessoa_id', uidByEmail);
         await prefs.remove('session_user_id');
         // Sprint R.4 — associa o token FCM ao usuário restaurado
@@ -649,8 +656,19 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
     });
     // Sprint R.4 — associa o token FCM ao usuário que acabou de logar
     PushNotificationService.instance.salvarTokenParaUsuario();
+    unawaited(_registrarAcessoEfetivo());
     _carregarUsuario();
     _carregarMemorias();
+  }
+
+  Future<void> _registrarAcessoEfetivo() async {
+    try {
+      await AccountInactivityService.instance.registrarAcessoEfetivo();
+      final state = await AccountInactivityService.instance.obterEstado();
+      if (mounted) setState(() => _contaCongelada = state?['status'] == 'frozen');
+    } catch (error) {
+      print('[M11] registro de acesso efetivo indisponível: $error');
+    }
   }
 
   void _abrirComunidades(BuildContext context) {
@@ -682,7 +700,9 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
           ? OnboardingScreen(
               onComecar: () => setState(() => _mostrarOnboarding = false),
             )
-          : _entrou
+          : _contaCongelada
+              ? const ContaCongeladaScreen()
+              : _entrou
               ? Builder(
                   builder: (context) => HomeScreen(
                     memorias: _memorias,

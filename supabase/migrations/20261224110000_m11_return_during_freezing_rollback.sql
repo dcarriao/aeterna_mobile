@@ -1,0 +1,1 @@
+-- The prior effective-access function remains available in migration history.
