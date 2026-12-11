@@ -113,11 +113,9 @@ class RemoteFoto extends StatelessWidget {
   }
 
   Future<String> _resolveUrl() async {
-    final normalized = PessoaRepository.resolverUrlFoto(url) ?? url;
-    if (Uri.tryParse(normalized)?.hasScheme == true) return normalized;
     return StorageAccessService(
       PessoaRepository.supabaseClient,
-    ).signedUrl('fotos', normalized);
+    ).signedUrl('fotos', url);
   }
 
   Widget _buildImage(BuildContext context, String resolvida) {

@@ -242,13 +242,9 @@ class _VideoFramePreviewState extends State<VideoFramePreview> {
 
   Future<void> _iniciar() async {
     try {
-      final raw = widget.url;
-      final normalized = PessoaRepository.resolverUrlFoto(raw) ?? raw;
-      final resolvida = Uri.tryParse(normalized)?.hasScheme == true
-          ? normalized
-          : await StorageAccessService(
-              PessoaRepository.supabaseClient,
-            ).signedUrl('fotos', normalized);
+      final resolvida = await StorageAccessService(
+        PessoaRepository.supabaseClient,
+      ).signedUrl('fotos', widget.url);
       final c = VideoPlayerController.networkUrl(Uri.parse(resolvida));
       await c.initialize();
       await c.seekTo(Duration.zero);

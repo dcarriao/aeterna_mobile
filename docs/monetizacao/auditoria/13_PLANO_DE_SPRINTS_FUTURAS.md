@@ -169,6 +169,19 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.
 
+## Metodologia permanente de homologacao
+
+- Toda alteracao funcional, visual ou comportamental deve gerar uma nova versao
+  de teste para iOS e Android antes de iniciar outra alteracao.
+- A proxima alteracao somente inicia depois da homologacao funcional da versao
+  anterior pelo proprietario.
+- Alteracoes exclusivamente documentais nao exigem build.
+- `1.0.0+81` permanece como referencia historica da ultima versao homologada
+  pessoalmente; nao fazer rollback indiscriminado para essa versao.
+- A correcao de midias historicas fica pendente de homologacao autenticada web
+  antes de gerar novas versoes mobile; pagamentos, M.18 e rotinas destrutivas
+  permanecem suspensos.
+
 ### M.2.1.A.2 — Identidade civil, CPF e arquitetura de confiança
 - **Objetivo:** CPF protegido por conta, estados de verificação, comunidades
   privadas, proteção de menores e auditoria server-side.

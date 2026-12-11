@@ -1687,13 +1687,9 @@ class _VideoInlineState extends State<_VideoInline> {
   }
 
   Future<void> _iniciar() async {
-    final normalized =
-        PessoaRepository.resolverUrlFoto(widget.url) ?? widget.url;
-    final resolved = Uri.tryParse(normalized)?.hasScheme == true
-        ? normalized
-        : await StorageAccessService(
-            PessoaRepository.supabaseClient,
-          ).signedUrl('fotos', normalized);
+    final resolved = await StorageAccessService(
+      PessoaRepository.supabaseClient,
+    ).signedUrl('fotos', widget.url);
     final c = VideoPlayerController.networkUrl(Uri.parse(resolved));
     if (!mounted) {
       await c.dispose();
