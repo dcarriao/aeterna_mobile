@@ -361,6 +361,33 @@ class EtrZipEntry {
 }
 
 class EtrCrypto {
+  static Uint8List deriveKey(String password, Uint8List salt, {int iterations = 210000}) {
+    if (password.isEmpty || salt.length < 16 || iterations < 100000) {
+      throw const EtrFormatException('etr_kdf_parameters_invalid');
+    }
+    final derivator = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
+      ..init(Pbkdf2Parameters(salt, iterations, 32));
+    return derivator.process(Uint8List.fromList(utf8.encode(password)));
+  }
+
+  static Future<void> encryptFile({required File input, required File output, required Uint8List key, required Uint8List nonce, List<int> aad = const []}) async {
+    if (key.length != 32 || nonce.length != 12) throw const EtrFormatException('aes_gcm_parameters_invalid');
+    final cipher = GCMBlockCipher(AESEngine())..init(true, AEADParameters(KeyParameter(key), 128, nonce, Uint8List.fromList(aad)));
+    final sink = output.openWrite();
+    sink.add(nonce);
+    await for (final chunk in input.openRead()) {
+      final bytes = Uint8List.fromList(chunk);
+      final buffer = Uint8List(bytes.length + 32);
+      final written = cipher.processBytes(bytes, 0, bytes.length, buffer, 0);
+      if (written > 0) sink.add(buffer.sublist(0, written));
+    }
+    final finalBuffer = Uint8List(32);
+    final written = cipher.doFinal(finalBuffer, 0);
+    if (written > 0) sink.add(finalBuffer.sublist(0, written));
+    await sink.flush();
+    await sink.close();
+  }
+
   static EtrEncryptedData encrypt(Uint8List plain, Uint8List key, {Uint8List? nonce, List<int> aad = const []}) {
     if (key.length != 32) throw const EtrFormatException('aes256_key_required');
     final iv = nonce ?? Uint8List.fromList(List<int>.generate(12, (_) => Random.secure().nextInt(256)));

@@ -6,6 +6,7 @@ import '../models/pessoa.dart';
 import '../services/billing_mobile_service.dart';
 import '../theme/app_theme.dart';
 import 'preserved_memories_screen.dart';
+import 'etr_export_screen.dart';
 
 class BillingScreen extends StatefulWidget {
   const BillingScreen({super.key});
@@ -195,6 +196,18 @@ class _BillingScreenState extends State<BillingScreen> {
                   const _WarningBanner(text: 'Seu consumo está acima da capacidade atual. Novos uploads ficam bloqueados até haver capacidade disponível.'),
                 ],
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _SectionCard(
+            title: 'Exportar minhas histórias',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.file_download_outlined, color: AppColors.dourado),
+              title: const Text('Criar arquivo portátil .etr', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w700)),
+              subtitle: const Text('Disponível para todos os planos'),
+              trailing: const Icon(Icons.chevron_right, color: AppColors.textoSuave),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EtrExportScreen())),
             ),
           ),
           if (_snapshot?.preservation != null) ...[

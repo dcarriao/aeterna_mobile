@@ -76,6 +76,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** Spec compartilhada.
 
 ### M.9 — Exportação `.etr`
+- **Status:** concluída para exportação autorizada; contratos backend, estimativa, exportação mobile, integridade, criptografia e auditoria consolidados. Importação, congelamento e exclusão permanecem desabilitados.
 - **Objetivo:** Gerar/baixar arquivo.  
 - **Deps:** M.8; M.2 (lista arquivos).  
 - **Riscos:** dados de terceiros; tamanho.  
@@ -125,7 +126,8 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Deps:** repo site disponível; M.1–M.7 mínimos.  
 
 ### M.18 — Testes integrados
-- **Objetivo:** Matriz mobile+site+Storage+billing sandbox.  
+- **Objetivo:** Matriz mobile+site+Storage+billing sandbox.
+- **Obrigatório para validar fisicamente a M.9:** geração do `.etr` em iOS e Android, compartilhamento nativo, recebimento do arquivo, limpeza de temporários, senha incorreta, integridade e comportamento sem conectividade.
 
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.
