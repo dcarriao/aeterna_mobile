@@ -1,0 +1,1 @@
+-- The preceding finalize-links function remains available in migration history.
