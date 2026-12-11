@@ -1,0 +1,79 @@
+{
+  "sprint": "M.15",
+  "base_commit": "69588b5246fa7a6eaef143f0386bf16c23725f59",
+  "status": "implemented_external_apple_configuration_pending",
+  "real_billing_enabled": false,
+  "apple_production_processing_enabled": false,
+  "apple_sandbox_processing_enabled": false,
+  "m16_started": false,
+  "documentation_consulted": [
+    "https://developer.apple.com/documentation/storekit",
+    "https://developer.apple.com/documentation/appstoreserverapi",
+    "https://developer.apple.com/documentation/appstoreservernotifications",
+    "https://github.com/apple/app-store-server-library-node"
+  ],
+  "internal_apple_mappings_found_before_m15": 0,
+  "app_store_connect_catalog_verified": false,
+  "inactive_apple_mappings_created": 20,
+  "catalog_products": [
+    "aeterna_200mb_monthly",
+    "aeterna_200mb_yearly",
+    "aeterna_500mb_monthly",
+    "aeterna_500mb_yearly",
+    "aeterna_1gb_monthly",
+    "aeterna_1gb_yearly",
+    "aeterna_2gb_monthly",
+    "aeterna_2gb_yearly",
+    "aeterna_unlimited_monthly",
+    "aeterna_unlimited_yearly"
+  ],
+  "backend": {
+    "migration": "supabase/migrations/20261228100000_m15_apple_storekit.sql",
+    "purchase_guard_migration": "supabase/migrations/20261228103000_m15_apple_purchase_guard.sql",
+    "app_account_token_rpc": "apple_get_app_account_token",
+    "transaction_endpoint": "supabase/functions/apple-transaction/index.ts",
+    "notifications_endpoint": "supabase/functions/apple-notifications/index.ts",
+    "reconciliation_endpoint": "supabase/functions/apple-reconcile/index.ts",
+    "verifier": "@apple/app-store-server-library 3.1.0 SignedDataVerifier",
+    "api_client": "@apple/app-store-server-library 3.1.0 AppStoreServerAPIClient",
+    "m14_processor": "billing_ingest_provider_event + billing_process_provider_event"
+  },
+  "flutter_ios": {
+    "native_storekit2_bridge": true,
+    "localized_prices": true,
+    "app_account_token": true,
+    "purchase_restore_manage_subscription": true,
+    "android_changed": false,
+    "signature_confirmation_from_device_only": false
+  },
+  "validated": {
+    "migration_applied_via_management_api": true,
+    "purchase_guard_applied_via_management_api": true,
+    "apple_mappings_persisted_count": 20,
+    "control_flags_verified_disabled": true,
+    "m14_previous_fixtures_repeated": false,
+    "real_apple_jws_executed": false,
+    "real_apple_notification_executed": false,
+    "real_app_store_api_executed": false,
+    "flutter_contract_test": "passed test/apple_storekit_contract_test.dart",
+    "flutter_analyze": "completed with 0 errors; existing warning/info diagnostics remain"
+  },
+  "pending_external_or_physical": [
+    "Create the ten products in App Store Connect and one subscription group",
+    "Configure localized Apple prices and subscription metadata",
+    "Create the App Store Server API key and configure Edge Function secrets",
+    "Configure Apple Root Certificates in the Edge Function environment",
+    "Configure production and sandbox Notifications V2 URLs",
+    "Run Apple sandbox signed JWS acceptance/rejection tests",
+    "Run physical iOS StoreKit 2 purchase, renewal, restore, cancellation and refund tests",
+    "Run multi-session concurrency validation for notifications/reconciliation",
+    "Deploy Edge Functions before endpoint validation"
+  ],
+  "restrictions_preserved": {
+    "site_changed": false,
+    "credentials_changed": false,
+    "codemagic_signing_changed": false,
+    "build_published": false,
+    "destructive_routines_enabled": false
+  }
+}

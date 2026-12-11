@@ -60,6 +60,9 @@ import UserNotifications
     func registerShareChannel(messenger: FlutterBinaryMessenger) {
         NSLog("[IOS_SHARE] canal com.aeterna.app/share registrado")
         let channel = FlutterMethodChannel(name: "com.aeterna.app/share", binaryMessenger: messenger)
+        if #available(iOS 15.0, *) {
+            StoreKit2Bridge.register(messenger: messenger)
+        }
         channel.setMethodCallHandler { [weak self] call, result in
             if call.method == "getSharedImage" {
                 let path = self?.consumePendingShare()

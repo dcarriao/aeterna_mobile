@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/billing_mobile_models.dart';
 import '../models/pessoa.dart';
 import '../services/billing_mobile_service.dart';
+import '../services/apple_storekit_service.dart';
 import '../theme/app_theme.dart';
 import 'preserved_memories_screen.dart';
 import 'etr_export_screen.dart';
@@ -25,6 +28,9 @@ class _BillingScreenState extends State<BillingScreen> {
   bool _busy = false;
   String? _error;
   String _interval = 'month';
+  final _apple = AppleStoreKitService.instance;
+  ApplePurchaseReadiness? _appleReadiness;
+  bool _appleLoading = false;
 
   @override
   void initState() {
@@ -48,12 +54,53 @@ class _BillingScreenState extends State<BillingScreen> {
         _snapshot = result[1] as BillingMobileSnapshot;
         _loading = false;
       });
+      await _loadApple();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error = _friendlyError(e);
       });
+    }
+  }
+
+  Future<void> _loadApple() async {
+    if (!Platform.isIOS) return;
+    setState(() => _appleLoading = true);
+    try {
+      await _apple.initialize();
+      final readiness = await _apple.readiness();
+      if (mounted) setState(() => _appleReadiness = readiness);
+    } catch (_) {
+      if (mounted) setState(() => _appleReadiness = const ApplePurchaseReadiness(enabled: false, reason: 'apple_store_unavailable'));
+    } finally {
+      if (mounted) setState(() => _appleLoading = false);
+    }
+  }
+
+  Future<void> _buyApple(String productId) async {
+    setState(() => _busy = true);
+    try {
+      final status = await _apple.purchase(productId);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(status == 'pending' ? 'A compra está pendente de confirmação da Apple.' : 'Compra recebida e enviada para validação.')));
+      await _load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restoreApple() async {
+    setState(() => _busy = true);
+    try {
+      final count = await _apple.restore();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$count assinatura(s) enviada(s) para restauração.')));
+      await _load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -290,9 +337,33 @@ class _BillingScreenState extends State<BillingScreen> {
   Widget _buildCatalogTab() {
     return Column(children: [
       const Padding(padding: EdgeInsets.fromLTRB(20, 18, 20, 8), child: _WarningBanner(text: 'A contratação ainda não está disponível no aplicativo. Todos os planos mantêm as mesmas funcionalidades.')),
+      if (Platform.isIOS) _buildAppleStoreSection(),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: SegmentedButton<String>(segments: const [ButtonSegment(value: 'month', label: Text('Mensal')), ButtonSegment(value: 'year', label: Text('Anual'))], selected: {_interval}, onSelectionChanged: (value) => setState(() => _interval = value.first))),
       Expanded(child: _plans.isEmpty ? const _EmptyState(message: 'Catálogo indisponível.') : ListView.builder(padding: const EdgeInsets.all(20), itemCount: _plans.length, itemBuilder: (_, index) => _PlanCard(plan: _plans[index], interval: _interval, currency: _currency))),
     ]);
+  }
+
+  Widget _buildAppleStoreSection() {
+    final readiness = _appleReadiness;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      child: _SectionCard(
+        title: 'Assinatura no iPhone',
+        trailing: TextButton(onPressed: _appleLoading || _busy ? null : _restoreApple, child: const Text('Restaurar')),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(readiness?.enabled == true ? 'Preços localizados pela Apple.' : 'A contratação Apple permanece desabilitada até a configuração externa e ativação server-side.', style: const TextStyle(color: AppColors.textoSuave, fontSize: 12)),
+          const SizedBox(height: 8),
+          if (_apple.products.isEmpty) const Text('Produtos Apple ainda não disponíveis neste ambiente.', style: TextStyle(color: AppColors.textoSuave)),
+          ..._apple.products.map((product) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(product.displayName.isEmpty ? product.id : product.displayName, style: const TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w700)),
+                subtitle: Text('${product.displayPrice} / ${product.periodLabel}'),
+                trailing: FilledButton(onPressed: readiness?.enabled == true && !_busy ? () => _buyApple(product.id) : null, child: const Text('Assinar')),
+              )),
+          TextButton.icon(onPressed: _busy ? null : _apple.openManageSubscriptions, icon: const Icon(Icons.open_in_new), label: const Text('Gerenciar assinatura na Apple')),
+        ]),
+      ),
+    );
   }
 
   String _formatBytes(int bytes) {

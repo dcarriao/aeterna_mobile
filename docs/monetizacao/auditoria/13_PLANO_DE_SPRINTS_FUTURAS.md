@@ -119,7 +119,8 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** source of truth server.
 
 ### M.15 — Apple StoreKit
-- **Deps:** M.14; **não** nesta sprint M.0.  
+- **Status:** implementação Apple StoreKit 2, vínculo `appAccountToken`, verificador JWS server-side, Notifications V2 idempotentes, App Store Server API, reconciliação protegida, mapeamentos inativos e interface iOS concluídos. Produtos, grupo, credenciais Apple, URLs de notificação, deploy das funções e validação física sandbox permanecem pendentes externamente; cobrança e benefícios continuam desabilitados.
+- **Deps:** M.14.
 - **Impacto:** iOS only + server validate.
 
 ### M.16 — Google Play Billing
@@ -138,6 +139,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Obrigatório para validar fisicamente a M.12:** descriptografia backend, recuperação integral/seletiva, upload de mídias com reservas, exportação protegida por senha, retomada, preservação do arquivo e ciclo iOS/Android.
 - **Obrigatório para validar fisicamente a M.13:** executar fixtures sintéticas isoladas e removíveis cobrindo diagnóstico, reautenticação, confirmação, cancelamento, idempotência e exportação opcional; exclusão efetiva em PostgreSQL; objetos no Storage; identidade Auth; billing, espaços e entitlements; comunidades; referências genealógicas; conteúdos compartilhados de terceiros; arquivos congelados; resíduos e referências órfãs; retry seguro; e evidência de que a exclusão destrutiva de contas reais permanece bloqueada antes do gate.
 - **Obrigatório para validar operacionalmente a M.14:** fixtures de compra confirmada, pendência, renovação, cancelamento sem perda antecipada, expiração, upgrade, downgrade, reembolso, tolerância, duplicidade, ordem invertida, restauração, concorrência, reconciliação, isolamento, sandbox/produção, espaços compartilhados, preservação M.6/M.7 e ausência de resíduos sintéticos; depois, validação provider-specific em sandbox sem ativar cobrança real.
+- **Obrigatório para validar operacionalmente a M.15:** produtos e grupo no App Store Connect, JWS válido/inválido, bundle/produto/ambiente incorretos, notificações V2 duplicadas e fora de ordem, vínculo `appAccountToken` entre contas, restauração, renovação, cancelamento sem perda antecipada, grace, billing retry, expiração, reembolso, reconciliação App Store Server API, preços localizados e ciclo StoreKit 2 no iOS; sandbox e produção devem permanecer isolados.
 
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.
