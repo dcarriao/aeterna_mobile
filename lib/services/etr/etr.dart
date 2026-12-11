@@ -347,6 +347,46 @@ class EtrZipReader {
       await handle.close();
     }
   }
+
+  Stream<List<int>> openEntryStream(String path) async* {
+    final entry = entries.firstWhere((item) => item.path == path, orElse: () => throw const EtrFormatException('zip_entry_missing'));
+    final handle = await file.open();
+    try {
+      await handle.setPosition(entry.localHeaderOffset);
+      final header = await handle.read(30);
+      final nameLength = _u16(header, 26);
+      final extraLength = _u16(header, 28);
+      final start = entry.localHeaderOffset + 30 + nameLength + extraLength;
+      final source = _readRange(file, start, entry.compressedSize);
+      final decoded = entry.method == 0 ? source : entry.method == 8 ? ZLibCodec(raw: true).decoder.bind(source) : throw const EtrFormatException('zip_method_unsupported');
+      final crc = _Crc32();
+      var size = 0;
+      try {
+        await for (final chunk in decoded) {
+          size += chunk.length;
+          if (size > limits.maxEntryBytes) throw const EtrFormatException('zip_entry_limit_exceeded');
+          crc.add(chunk);
+          yield chunk;
+        }
+      } catch (error) {
+        if (error is EtrFormatException) rethrow;
+        throw const EtrFormatException('zip_deflate_invalid');
+      }
+      if (size != entry.uncompressedSize || crc.result != entry.crc32) throw const EtrFormatException('zip_crc_failed');
+    } finally {
+      await handle.close();
+    }
+  }
+
+  Future<String> entrySha256(String path) async {
+    final sink = _DigestSink();
+    final converter = crypto.sha256.startChunkedConversion(sink);
+    await for (final chunk in openEntryStream(path)) {
+      converter.add(chunk);
+    }
+    converter.close();
+    return sink.events.toString();
+  }
 }
 
 class EtrZipEntry {
@@ -386,6 +426,41 @@ class EtrCrypto {
     if (written > 0) sink.add(finalBuffer.sublist(0, written));
     await sink.flush();
     await sink.close();
+  }
+
+  static Future<void> decryptStreamToFile({required Stream<List<int>> input, required File output, required Uint8List key, List<int> aad = const []}) async {
+    if (key.length != 32) throw const EtrFormatException('aes256_key_required');
+    final sink = output.openWrite();
+    final nonceBytes = <int>[];
+    GCMBlockCipher? cipher;
+    try {
+      await for (final chunk in input) {
+        var offset = 0;
+        if (cipher == null) {
+          final needed = 12 - nonceBytes.length;
+          final take = min(needed, chunk.length);
+          nonceBytes.addAll(chunk.sublist(0, take));
+          offset = take;
+          if (nonceBytes.length < 12) continue;
+          cipher = GCMBlockCipher(AESEngine())..init(false, AEADParameters(KeyParameter(key), 128, Uint8List.fromList(nonceBytes), Uint8List.fromList(aad)));
+        }
+        if (offset < chunk.length) {
+          final bytes = Uint8List.fromList(chunk.sublist(offset));
+          final buffer = Uint8List(bytes.length + 32);
+          final written = cipher.processBytes(bytes, 0, bytes.length, buffer, 0);
+          if (written > 0) sink.add(buffer.sublist(0, written));
+        }
+      }
+      if (cipher == null) throw const EtrFormatException('encrypted_entry_nonce_missing');
+      final finalBuffer = Uint8List(32);
+      final written = cipher.doFinal(finalBuffer, 0);
+      if (written > 0) sink.add(finalBuffer.sublist(0, written));
+      await sink.flush();
+    } catch (_) {
+      rethrow;
+    } finally {
+      await sink.close();
+    }
   }
 
   static EtrEncryptedData encrypt(Uint8List plain, Uint8List key, {Uint8List? nonce, List<int> aad = const []}) {

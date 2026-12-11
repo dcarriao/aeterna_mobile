@@ -60,3 +60,11 @@ The export sequence is: `etr_start_export(p_mode, p_case_id)` -> `etr_estimate_e
 ## Future import rules
 
 Import is reserved for M.10. A future importer must preserve original portable IDs, create a new ID map, retain ownership provenance, resolve references only when authorized, reject unresolved permission assumptions, and never delete or overwrite existing content implicitly.
+
+## M.10 import RPC contract
+
+An authenticated client starts an import with `etr_start_import(p_idempotency_key, p_archive_id, p_manifest_sha256, p_target_mode)`. The operation is scoped to the current authenticated person; `target_mode` is `original_account` or `new_account`, where a new account means the account currently authenticated after account creation. No source account or original primary key is required.
+
+The client validates the archive locally, stages records with `etr_import_stage_item` and media metadata with `etr_import_stage_media`, then calls `etr_validate_import_references` and `etr_prepare_import`. Preparation applies explicit selection, checks protected-minor authorization, rejects operational secrets, identifies owner-local SHA-256 deduplication, and creates M.3 storage reservations for additional bytes. `etr_import_media_plan` returns only media requiring upload. The client uploads those objects to the reserved paths and calls `etr_commit_import` in one PostgreSQL transaction, followed by `etr_finalize_import_links` for media-to-memory references. A failed commit enters `needs_compensation`; `etr_recover_import` removes staged Storage objects and releases reservations. `etr_cancel_import` handles staging and cancellation paths.
+
+`etr_import_set_selection` may select a subset of portable IDs before preparation. Import idempotency is enforced by owner plus idempotency key and archive manifest identity. Existing records are not matched by name, CPF, or date of birth and are never overwritten. Imported references use `etr_import_id_map`; permissions, memberships, administrative roles, credentials, CPF, tokens and secrets are not restored. The site must use the same sequence and must not call the staging or commit RPCs with client-supplied ownership claims.

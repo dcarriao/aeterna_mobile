@@ -92,7 +92,7 @@ class EtrExportService {
         final plain = await _downloadMedia(row, tempDirectory);
         final originalHash = await _hashFile(plain);
         final entryPath = 'media/${row['portable_id']}.bin';
-        mediaRecords.add({'portable_id': row['portable_id'], 'record_type': 'media', 'ownership_scope': 'owned', 'data': {'object_ref': row['portable_id'], 'original_sha256': originalHash.sha256, 'size': originalHash.size}});
+        mediaRecords.add({'portable_id': row['portable_id'], 'record_type': 'media', 'ownership_scope': 'owned', 'data': {'object_ref': row['portable_id'], 'original_sha256': originalHash.sha256, 'size': originalHash.size, 'source_portable_ids': row['source_portable_ids'] ?? const []}});
         mediaEntries.add(await _encryptEntry(plain, tempDirectory, entryPath, encryptionKey));
       }
       if (mediaRecords.isNotEmpty) {

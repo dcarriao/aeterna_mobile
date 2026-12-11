@@ -1,0 +1,1 @@
+-- Compatibility rollback is intentionally non-destructive: the prior function body is retained in migration history.

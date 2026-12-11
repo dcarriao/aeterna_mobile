@@ -1,0 +1,83 @@
+{
+  "sprint": "M.10",
+  "base_commit": "28747b2ac12e92056009f086bddcf58fb1fe4008",
+  "status": "implemented_pending_physical_validation",
+  "scope": "authenticated_streaming_import_without_freeze_or_automatic_deletion",
+  "backend": {
+    "migrations": [
+      "20261223100000_m10_etr_import",
+      "20261223103000_m10_etr_import_recovery",
+      "20261223110000_m10_etr_materialization",
+      "20261223113000_m10_etr_m9_reference_compat",
+      "20261223120000_m10_etr_media_reference_compat",
+      "20261223123000_m10_etr_media_signature_fix",
+      "20261223130000_m10_etr_finalize_links",
+      "20261223130000_m10_etr_finalize_links_fix",
+      "20261223133000_m10_etr_reference_validation"
+    ],
+    "operations": [
+      "etr_start_import",
+      "etr_import_stage_item",
+      "etr_import_stage_media",
+      "etr_import_set_selection",
+      "etr_validate_import_references",
+      "etr_prepare_import",
+      "etr_import_media_plan",
+      "etr_commit_import",
+      "etr_finalize_import_links",
+      "etr_cancel_import",
+      "etr_recover_import"
+    ],
+    "staging_before_visibility": true,
+    "idempotency": true,
+    "portable_id_mapping": true,
+    "m3_storage_reservations": true,
+    "owner_local_sha256_deduplication_only": true,
+    "cross_account_deduplication": false,
+    "compensation": "needs_compensation plus etr_recover_import",
+    "unsupported_permissions_restored": false
+  },
+  "security": {
+    "untrusted_archive_validation": true,
+    "manifest_version_and_integrity": true,
+    "authenticated_decryption_stream": true,
+    "sensitive_fields_rejected": true,
+    "protected_minor_authorization_required": true,
+    "name_cpf_birthdate_auto_matching": false,
+    "memberships_roles_credentials_tokens_secrets_restored": false,
+    "suspension_bypass": false
+  },
+  "mobile": {
+    "native_file_selection": true,
+    "password_prompt": true,
+    "preflight_summary": true,
+    "selective_import": true,
+    "streaming_media_decryption": true,
+    "progress_and_cancel": true,
+    "temporary_cleanup": true,
+    "timeline_people_and_billing_refresh": "pending physical validation"
+  },
+  "synthetic_validation": {
+    "fixture_security_and_portable_references": "pass",
+    "streaming_media_decryption": "pass",
+    "wrong_password_rejection": "pass",
+    "flutter_tests": "pass: 2 new M10 tests",
+    "flutter_analyze_errors": 0,
+    "backend_fixture_data_mutation": "not run; no real data modified",
+    "physical_ios_android_validation": "pending mandatory M.18",
+    "site_validation": "not run; site unchanged"
+  },
+  "acceptance_gates": {
+    "original_account_import": "contract implemented; physical M.18 pending",
+    "new_account_import": "contract implemented; physical M.18 pending",
+    "missing_original_records": "portable reconstruction contract implemented",
+    "relationships_and_references": "portable mapping/materialization implemented",
+    "repeat_without_duplication": "idempotency contract implemented",
+    "existing_records_preserved": "no name/CPF/date matching or overwrite path",
+    "capacity_and_selective_import": "M.3 reservation contract implemented",
+    "concurrency_and_isolation": "owner-scoped operations and reservations implemented",
+    "partial_failure_recovery": "compensation contract implemented",
+    "automatic_deletion": false,
+    "m11_started": false
+  }
+}

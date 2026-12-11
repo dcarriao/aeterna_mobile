@@ -1,0 +1,26 @@
+{
+  "archive_id": "export-m10-fixture",
+  "records": [
+    {
+      "portable_id": "etr_11111111111111111111111111111111",
+      "record_type": "person",
+      "ownership_scope": "owned",
+      "data": {"name": "Fixture Person", "type": "humano"}
+    },
+    {
+      "portable_id": "etr_22222222222222222222222222222222",
+      "record_type": "memory",
+      "ownership_scope": "owned",
+      "data": {"title": "Fixture Memory", "content": "Synthetic only", "created_at": "2026-01-01T00:00:00Z"}
+    },
+    {
+      "portable_id": "etr_33333333333333333333333333333333",
+      "record_type": "relationship",
+      "ownership_scope": "owned",
+      "data": {"type": "OUTRO", "from_person": "etr_11111111111111111111111111111111", "to_person": "etr_11111111111111111111111111111111"}
+    }
+  ],
+  "media": [
+    {"portable_id": "etr_44444444444444444444444444444444", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "byte_size": 14}
+  ]
+}
