@@ -7,24 +7,36 @@ const jsonHeaders = {
   'Content-Type': 'application/json',
   'Cache-Control': 'no-store',
 };
+const allowedOrigins = new Set([
+  'http://127.0.0.1:5173',
+  'http://localhost:5173',
+]);
+const allowedCorsHeaders = 'authorization, x-client-info, apikey, content-type, x-supabase-api-version';
 const genericFailure = { error: 'authentication_failed' };
 
 Deno.serve(async (req) => {
-  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  const origin = req.headers.get('Origin');
+  if (origin && !allowedOrigins.has(origin)) {
+    return jsonResponse({ error: 'origin_not_allowed' }, 403);
+  }
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
+  }
+  if (req.method !== 'POST') return jsonResponse('Method not allowed', 405);
 
   const url = Deno.env.get('SUPABASE_URL');
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   const bridgeKey = Deno.env.get('AUTH_BRIDGE_HMAC_KEY');
   if (!url || !serviceKey || !anonKey || !bridgeKey) {
-    return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+    return jsonResponse({ error: 'service_unavailable' }, 503, origin);
   }
 
   let body: { email?: unknown; password?: unknown; nome?: unknown; sobrenome?: unknown };
   try {
     body = await req.json();
   } catch (_) {
-    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+    return jsonResponse(genericFailure, 401, origin);
   }
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -32,7 +44,7 @@ Deno.serve(async (req) => {
   const nome = typeof body.nome === 'string' ? body.nome.trim() : '';
   const sobrenome = typeof body.sobrenome === 'string' ? body.sobrenome.trim() : '';
   if (!email || email.length > 320 || !password || password.length > 1024) {
-    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+    return jsonResponse(genericFailure, 401, origin);
   }
 
   const service = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -47,7 +59,7 @@ Deno.serve(async (req) => {
   });
   if (rateError || allowed !== true) {
     await audit(service, null, 'rate_limited', 'rejected', digest, null, 'rate_limited');
-    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+    return jsonResponse(genericFailure, 401, origin);
   }
 
   const { data: rows, error: peopleError } = await service
@@ -59,13 +71,13 @@ Deno.serve(async (req) => {
     .limit(2);
   if (peopleError || !rows || rows.length > 1) {
     await audit(service, null, 'legacy_login', 'rejected', digest, null, 'generic_failure');
-    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+    return jsonResponse(genericFailure, 401, origin);
   }
 
   if (rows.length === 0) {
     if (!nome || nome.length > 120 || sobrenome.length > 120) {
       await audit(service, null, 'legacy_login', 'rejected', digest, null, 'generic_failure');
-      return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+      return jsonResponse(genericFailure, 401, origin);
     }
     const { data: created, error: createError } = await service.auth.admin.createUser({
       email,
@@ -74,7 +86,7 @@ Deno.serve(async (req) => {
     });
     if (createError || !created.user) {
       await audit(service, null, 'identity_link', 'failed', digest, null, 'account_create_failed');
-      return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+      return jsonResponse({ error: 'service_unavailable' }, 503, origin);
     }
     const { data: inserted, error: insertError } = await service
       .from('pessoas')
@@ -91,10 +103,10 @@ Deno.serve(async (req) => {
     if (insertError || !inserted) {
       await service.auth.admin.deleteUser(created.user.id);
       await audit(service, null, 'identity_link', 'failed', digest, created.user.id, 'account_link_failed');
-      return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+      return jsonResponse({ error: 'service_unavailable' }, 503, origin);
     }
     await audit(service, inserted.id, 'identity_link', 'success', digest, created.user.id, null);
-    return await issueSession(service, url, anonKey, email, password, inserted.id, created.user.id, digest);
+    return await issueSession(service, url, anonKey, email, password, inserted.id, created.user.id, digest, origin);
   }
 
   const person = rows[0] as {
@@ -105,7 +117,7 @@ Deno.serve(async (req) => {
   if (person.falecido || person.situacao === 'inativo' ||
       (person.situacao !== 'ativo' && hasLegacyCredential)) {
     await audit(service, person.id, 'legacy_login', 'rejected', digest, person.auth_user_id, 'generic_failure');
-    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+    return jsonResponse(genericFailure, 401, origin);
   }
   let authUserId = person.auth_user_id;
 
@@ -113,14 +125,14 @@ Deno.serve(async (req) => {
     const calculated = await sha256Hex(`${password}${person.salt}`);
     if (!constantTimeEqual(calculated, person.senha_hash!)) {
       await audit(service, person.id, 'legacy_login', 'rejected', digest, authUserId, 'invalid_credentials');
-      return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+      return jsonResponse(genericFailure, 401, origin);
     }
 
     if (authUserId) {
       const { error } = await service.auth.admin.updateUserById(authUserId, { password });
       if (error) {
         await audit(service, person.id, 'identity_link', 'failed', digest, authUserId, 'auth_password_sync_failed');
-        return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+        return jsonResponse({ error: 'service_unavailable' }, 503, origin);
       }
     } else {
       const { data: created, error } = await service.auth.admin.createUser({
@@ -130,7 +142,7 @@ Deno.serve(async (req) => {
       });
       if (error || !created.user) {
         await audit(service, person.id, 'identity_link', 'failed', digest, null, 'auth_user_create_failed');
-        return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+        return jsonResponse({ error: 'service_unavailable' }, 503, origin);
       }
       authUserId = created.user.id;
       const { error: linkError } = await service
@@ -141,7 +153,7 @@ Deno.serve(async (req) => {
       if (linkError) {
         await service.auth.admin.deleteUser(authUserId);
         await audit(service, person.id, 'identity_link', 'failed', digest, authUserId, 'identity_link_conflict');
-        return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+        return jsonResponse({ error: 'service_unavailable' }, 503, origin);
       }
     }
   }
@@ -150,36 +162,55 @@ Deno.serve(async (req) => {
     const { data: created, error } = await service.auth.admin.createUser({ email, password, email_confirm: true });
     if (error || !created.user) {
       await audit(service, person.id, 'identity_link', 'failed', digest, null, 'auth_user_create_failed');
-      return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+      return jsonResponse({ error: 'service_unavailable' }, 503, origin);
     }
     authUserId = created.user.id;
     const { error: linkError } = await service.from('pessoas').update({ auth_user_id: authUserId, situacao: 'ativo' }).eq('id', person.id).is('auth_user_id', null);
     if (linkError) {
       await service.auth.admin.deleteUser(authUserId);
       await audit(service, person.id, 'identity_link', 'failed', digest, authUserId, 'identity_link_conflict');
-      return new Response(JSON.stringify({ error: 'service_unavailable' }), { status: 503, headers: jsonHeaders });
+      return jsonResponse({ error: 'service_unavailable' }, 503, origin);
     }
   }
 
-  return await issueSession(service, url, anonKey, email, password, person.id, authUserId, digest);
+  return await issueSession(service, url, anonKey, email, password, person.id, authUserId, digest, origin);
 });
 
-async function issueSession(service: ReturnType<typeof createClient>, url: string, anonKey: string, email: string, password: string, pessoaId: number, authUserId: string, digest: string): Promise<Response> {
+async function issueSession(service: ReturnType<typeof createClient>, url: string, anonKey: string, email: string, password: string, pessoaId: number, authUserId: string, digest: string, origin: string | null): Promise<Response> {
   const publicClient = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: session, error: signInError } = await publicClient.auth.signInWithPassword({ email, password });
   if (signInError || !session.session || !session.user || session.user.id !== authUserId) {
     await audit(service, pessoaId, 'auth_login', 'rejected', digest, authUserId, 'auth_login_failed');
-    return new Response(JSON.stringify(genericFailure), { status: 401, headers: jsonHeaders });
+    return jsonResponse(genericFailure, 401, origin);
   }
   await audit(service, pessoaId, 'auth_login', 'success', digest, authUserId, null);
-  return new Response(JSON.stringify({
+  return jsonResponse({
     access_token: session.session.access_token,
     refresh_token: session.session.refresh_token,
     expires_in: session.session.expires_in,
     token_type: session.session.token_type,
     user_id: session.user.id,
     pessoa_id: pessoaId,
-  }), { status: 200, headers: jsonHeaders });
+  }, 200, origin);
+}
+
+function corsHeaders(origin: string | null): Headers {
+  const headers = new Headers(jsonHeaders);
+  if (origin && allowedOrigins.has(origin)) {
+    headers.set('Access-Control-Allow-Origin', origin);
+    headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    headers.set('Access-Control-Allow-Headers', allowedCorsHeaders);
+    headers.set('Access-Control-Max-Age', '86400');
+    headers.set('Vary', 'Origin');
+  }
+  return headers;
+}
+
+function jsonResponse(body: unknown, status: number, origin: string | null = null): Response {
+  return new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+    status,
+    headers: corsHeaders(origin),
+  });
 }
 
 async function audit(client: ReturnType<typeof createClient>, pessoaId: number | null, eventType: string, status: string, emailHmac: string, authUserId: string | null, errorCode: string | null) {
