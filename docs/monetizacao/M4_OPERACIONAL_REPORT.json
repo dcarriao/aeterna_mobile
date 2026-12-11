@@ -1,0 +1,54 @@
+{
+  "sprint": "M.4",
+  "status": "approved",
+  "scope": "backend_only_no_real_billing",
+  "migrations": {
+    "foundation": "supabase/migrations/20261218100000_m4_commercial_spaces.sql",
+    "policy_fix": "supabase/migrations/20261218110000_m4_members_policy_fix.sql",
+    "invitation_fix": "supabase/migrations/20261218120000_m4_invitation_free_member_fix.sql",
+    "authenticated_grants": "supabase/migrations/20261218130000_m4_authenticated_grants.sql",
+    "rollback": "supabase/migrations/20261218100000_m4_commercial_spaces_rollback.sql"
+  },
+  "implemented": {
+    "invitation_accept_decline_cancel_expire": true,
+    "member_leave_and_owner_removal": true,
+    "maximum_ten_active_members_including_owner": true,
+    "free_plan_sharing_blocked": true,
+    "one_active_space_per_person": true,
+    "transactional_consumption_transfer": true,
+    "destination_capacity_check": true,
+    "object_physical_copy": false,
+    "content_ownership_transfer": false,
+    "content_sharing_consumption_duplication": false,
+    "active_reservations_transfer_with_member": true,
+    "audit_movements": true,
+    "authenticated_member_and_consumption_queries": true,
+    "return_to_free_above_free_capacity": true,
+    "communities_independent": true
+  },
+  "synthetic_scenarios": {
+    "free_plan_cannot_invite": "pass",
+    "destination_capacity_block": "pass",
+    "accept_transfers_object_accounting": "pass",
+    "accept_transfers_active_reservations": "pass",
+    "same_person_single_active_space": "pass",
+    "member_query": "pass",
+    "authenticated_rls_queries": "pass: direct members/invitations read and consumption RPC",
+    "individual_and_consolidated_consumption_query": "pass",
+    "voluntary_leave": "pass",
+    "return_free_above_50mb": "pass",
+    "invitation_cancel": "pass",
+    "invitation_decline": "pass",
+    "invitation_expiration": "pass",
+    "ten_member_limit": "pass",
+    "concurrent_duplicate_acceptance": "pass: one accepted and one space_invitation_inactive",
+    "cleanup": "pass: zero M4 invitations, movements, objects and reservations remained"
+  },
+  "verification": {
+    "real_paid_subscription": false,
+    "interfaces": false,
+    "flutter_changes": false,
+    "build_published": false,
+    "m5_started": false
+  }
+}
