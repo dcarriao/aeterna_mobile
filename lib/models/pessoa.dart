@@ -1244,18 +1244,16 @@ class PessoaRepository {
         'usuario_$usuarioId/app_mobile/perfil_${DateTime.now().millisecondsSinceEpoch}_$nomeSeguro';
 
     try {
-      await _supabase.storage
-          .from('fotos')
-          .uploadBinary(
-            caminho,
-            bytes,
-            fileOptions: FileOptions(
-              contentType: nomeArquivo.endsWith('.png')
-                  ? 'image/png'
-                  : 'image/jpeg',
-              upsert: false,
-            ),
-          );
+      final contentType = nomeArquivo.endsWith('.png') ? 'image/png' : 'image/jpeg';
+      final reservation = await _supabase.rpc('billing_reserve_storage', params: {'p_idempotency_key': 'avatar:$caminho', 'p_bucket_id': 'fotos', 'p_object_path': caminho, 'p_reserved_bytes': bytes.length});
+      final reservationId = (reservation['id'] as num).toInt();
+      try {
+        await _supabase.storage.from('fotos').uploadBinary(caminho, bytes, fileOptions: FileOptions(contentType: contentType, upsert: false));
+        await _supabase.rpc('billing_confirm_storage', params: {'p_reservation_id': reservationId, 'p_actual_bytes': bytes.length, 'p_content_type': contentType});
+      } catch (_) {
+        try { await _supabase.rpc('billing_release_storage', params: {'p_reservation_id': reservationId}); } catch (_) {}
+        rethrow;
+      }
 
       final publicUrl = StorageAccessService.normalizePath(caminho);
       print('[PET_PHOTO] storage_path=$caminho');

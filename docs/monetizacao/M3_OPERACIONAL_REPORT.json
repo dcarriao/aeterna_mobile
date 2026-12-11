@@ -1,0 +1,27 @@
+{
+  "sprint": "M.3",
+  "status": "foundation_applied",
+  "server_foundation": {
+    "reservations": true,
+    "idempotency": true,
+    "concurrency_lock": true,
+    "physical_confirmation": true,
+    "failure_release": true,
+    "expiration": true,
+    "direct_storage_insert_requires_reservation": true,
+    "replacement_delta_accounting": true
+  },
+  "schema_validation": {
+    "reservation_table": true,
+    "reservation_functions": true,
+    "unassigned_legacy_objects_preserved": 19
+  },
+  "flutter": {
+    "memory_photo_upload": true,
+    "memory_video_upload": true,
+    "avatar_upload": true,
+    "contribution_photo_video_audio_upload": true,
+    "analyze_errors": 0
+  },
+  "operational_scenarios": "pending dedicated synthetic M.3 suite"
+}
