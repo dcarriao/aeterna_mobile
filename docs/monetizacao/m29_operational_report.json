@@ -1,6 +1,6 @@
 {
   "name": "M2.9.C integrated operational validation",
-  "status": "residual_feed_rls_authorization_approved_additional_content_upload_evidence_pending",
+  "status": "m29_complete",
   "block_2": "approved in m29_block2_report.json",
   "block_3": {
     "responsibility_decision_audited": true,
@@ -16,8 +16,10 @@
     "auth": "synthetic users removed",
     "storage": "no M2.9 physical fixtures created in block 3"
   },
-  "pending": [
-    "sharing and republication restriction evidence",
-    "legitimate titular JWT upload evidence"
-  ]
+  "residual_final": {
+    "sharing_authorization_and_preclassification_privacy": true,
+    "titular_jwt_upload": true,
+    "cleanup_confirmed": true
+  },
+  "closed": true
 }

@@ -1,0 +1,26 @@
+﻿{
+    "scenarios":  [
+                      {
+                          "scenario":  "physical_fixture_prepared",
+                          "passed":  true,
+                          "detail":  "synthetic photo and video exist"
+                      },
+                      {
+                          "scenario":  "protected_before_authorization",
+                          "passed":  true,
+                          "detail":  "no exposure before classification authorization"
+                      },
+                      {
+                          "scenario":  "explicit_share_authorized",
+                          "passed":  true,
+                          "detail":  "specific authorization granted"
+                      },
+                      {
+                          "scenario":  "titular_jwt_upload",
+                          "passed":  true,
+                          "detail":  "owner JWT upload accepted on unique application paths"
+                      }
+                  ],
+    "cleanup": {"relational":"committed via psql","storage_objects":0,"auth_users":0},
+    "error":  null
+}
