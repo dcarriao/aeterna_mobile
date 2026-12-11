@@ -12,6 +12,8 @@ alteracao de referencia, alteracao de policy, build ou publicacao.
 - Nao foi usado `service_role` para simular sessao de proprietario.
 - Nao foi criada sessao, redefinida senha ou solicitado novo console ao
   responsavel.
+- A correcao posterior foi implantada no commit `c0ff762`; a homologacao web
+  autenticada ainda esta pendente.
 
 ## Conclusao executiva
 

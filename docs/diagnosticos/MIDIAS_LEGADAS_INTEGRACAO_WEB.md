@@ -5,6 +5,9 @@ Supabase pela migration
 `20261230100000_legacy_media_reference_resolution.sql`. O repositorio web
 `D:\aeterna` nao foi modificado.
 
+Implementacao mobile/Supabase: commit `c0ff762`. A validacao autenticada por
+sessao real ainda depende da execucao do web; nenhum build foi gerado.
+
 ## Causa raiz corrigida
 
 Referencias historicas persistiam URLs publicas completas, paths relativos com

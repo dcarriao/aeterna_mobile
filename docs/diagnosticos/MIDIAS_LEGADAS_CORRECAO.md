@@ -7,6 +7,7 @@ funcionalidades novas, rotinas destrutivas e builds permanecem suspensos.
 
 - Migration aplicada via Supabase Management API com a credencial local
   `SupabaseManagement-aeterna`.
+- Commit da implementacao: `c0ff762` (`Restore authorized access to legacy media`).
 - Migration: `supabase/migrations/20261230100000_legacy_media_reference_resolution.sql`.
 - Rollback: `supabase/migrations/20261230100000_legacy_media_reference_resolution_rollback.sql`.
 - Nenhuma referencia persistida foi regravada.
@@ -119,6 +120,14 @@ sessao e identidade usada na chave de cache.
   a credencial operacional estiver disponivel, sem expor a chave.
 - Depois da homologacao web, ainda serao necessarios build iOS e Android,
   instalacao e validacao mobile. Essa etapa foi deliberadamente suspensa.
+
+## Ordem operacional atual
+
+1. O proprietario valida no web autenticado os objetos historicos da amostra.
+2. O proprietario registra sucesso/falha por categoria sem enviar tokens ou
+   URLs assinadas completas.
+3. Somente depois dessa confirmacao sera preparada uma nova versao de teste
+   mobile. Nenhum build ou incremento de versao ocorreu nesta entrega.
 
 ## Criterio de aprovacao
 
