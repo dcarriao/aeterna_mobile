@@ -100,6 +100,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** Login ambos respeitam freeze.
 
 ### M.12 — Recuperação de conta congelada
+- **Status:** resumo autenticado, recuperação seletiva/integral, reservas M.3, idempotência, materialização M.10 e preservação do arquivo original implementados; validação física integral permanece na M.18. M.13 não iniciada.
 - **Deps:** M.10–M.11.  
 - **Testes:** login freeze → restore.  
 
@@ -132,6 +133,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Obrigatório para validar fisicamente a M.9:** geração do `.etr` em iOS e Android, compartilhamento nativo, recebimento do arquivo, limpeza de temporários, senha incorreta, integridade e comportamento sem conectividade.
 - **Obrigatório para validar fisicamente a M.10:** importação em conta original e nova, seleção, reservas, mídias, idempotência, falha parcial, recuperação, cancelamento e ausência de resíduos.
 - **Obrigatório para validar fisicamente a M.11:** acesso efetivo mobile/site, avisos 335/350/358, arquivamento privado `.etr` backend, chave gerenciada, verificação, retorno durante processamento, revalidação comercial, recuperação e ausência de remoção ou resíduos.
+- **Obrigatório para validar fisicamente a M.12:** descriptografia backend, recuperação integral/seletiva, upload de mídias com reservas, exportação protegida por senha, retomada, preservação do arquivo e ciclo iOS/Android.
 
 ### M.19 — Preparação para publicação
 - **Objetivo:** Produtos loja, privacidade, suporte, feature flags, rollback.

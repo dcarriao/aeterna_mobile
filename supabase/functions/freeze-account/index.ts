@@ -62,7 +62,11 @@ serve(async (request) => {
   const entries: Record<string, Uint8Array> = {};
   const descriptors: Record<string, unknown>[] = [];
   for (const [recordType, rows] of Object.entries(groups)) {
-    const records = rows.map((data) => ({ record_type: recordType, ownership_scope: 'owned', data }));
+    const records = [];
+    for (const data of rows) {
+      const sourceId = (data as { id?: unknown }).id ?? JSON.stringify(data);
+      records.push({ portable_id: `etr_${(await sha256(`${recordType}:${sourceId}`)).slice(0, 32)}`, record_type: recordType, ownership_scope: 'owned', data });
+    }
     if (!records.length) continue;
     const encrypted = await encryptEntry(encoder.encode(records.map((record) => JSON.stringify(record)).join('\n') + '\n'), key);
     const path = `records/${recordType}.ndjson`;

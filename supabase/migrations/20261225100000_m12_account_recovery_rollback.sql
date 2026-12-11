@@ -1,0 +1,2 @@
+begin;
+revoke all on function public.account_recovery_summary(),public.account_recovery_begin(text,text),public.account_recovery_stage_item(bigint,text,text,text,jsonb,boolean),public.account_recovery_stage_media(bigint,text,text,bigint,text,boolean),public.account_recovery_set_selection(bigint,text[]),public.account_recovery_prepare(bigint),public.account_recovery_cancel(bigint,text),public.account_recovery_state() from public,anon,authenticated,service_role;

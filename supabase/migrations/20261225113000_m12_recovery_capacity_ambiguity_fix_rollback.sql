@@ -1,0 +1,1 @@
+-- The previous prepare function remains available in migration history.

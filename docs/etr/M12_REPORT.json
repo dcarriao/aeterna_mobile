@@ -1,0 +1,79 @@
+{
+  "sprint": "M.12",
+  "base_commit": "d1a5d95fd0a6438ef08dc1c6440e4b83ec6ab1d2",
+  "status": "implemented_backend_synthetic_validation_physical_validation_pending",
+  "automatic_freeze_enabled": false,
+  "automatic_deletion_enabled": false,
+  "archive_expiration_enabled": false,
+  "m13_started": false,
+  "backend": {
+    "migrations": [
+      "20261225100000_m12_account_recovery",
+      "20261225103000_m12_account_recovery_apply",
+      "20261225110000_m12_recovery_capacity_fix",
+      "20261225113000_m12_recovery_capacity_ambiguity_fix"
+    ],
+    "summary_rpc": "account_recovery_summary",
+    "operations": [
+      "account_recovery_begin",
+      "account_recovery_stage_item",
+      "account_recovery_stage_media",
+      "account_recovery_set_selection",
+      "account_recovery_prepare",
+      "account_recovery_apply",
+      "account_recovery_cancel",
+      "account_recovery_state"
+    ],
+    "idempotency": true,
+    "m10_materialization_reused": true,
+    "m3_reservations_reused": true,
+    "archive_original_mutated": false,
+    "permissions_memberships_responsibilities_restored": false
+  },
+  "worker": {
+    "function": "supabase/functions/recover-account/index.ts",
+    "backend_key_reuse": true,
+    "user_key_exposure": false,
+    "etr_format_reused": true,
+    "physical_decrypt_and_storage_upload": "pending M.18",
+    "portable_password_export_function": "supabase/functions/export-frozen-account/index.ts"
+  },
+  "flutter": {
+    "frozen_account_summary": true,
+    "complete_recovery_action": true,
+    "selective_recovery_contract": true,
+    "capacity_display": "summary and backend preparation contract",
+    "cancel_and_error_surface": true,
+    "remaining_archived_content_access": "backend state contract",
+    "portable_export_action": "backend worker contract pending physical M.18"
+  },
+  "operational_validation": {
+    "jwt_harness": "authenticated synthetic JWT claim contexts with rollback",
+    "executed_pass": {
+      "summary_of_frozen_archive": true,
+      "complete_and_selective_item_materialization": true,
+      "canonical_identity_preserved": true,
+      "existing_records_preserved": true,
+      "idempotent_begin": true,
+      "unselected_content_remains_archived": true,
+      "capacity_insufficient_rejected": true,
+      "transactional_fixture_cleanup": true
+    },
+    "flutter_specific_test": "pass: account_inactivity_test.dart frozen-account recovery surface",
+    "contract_only": {
+      "physical_archive_decryption": true,
+      "physical_media_recovery": true,
+      "physical_storage_reservation_upload": true,
+      "ios_android_validation": true,
+      "backend_export_with_user_password": "contract implemented; physical execution pending M.18",
+      "site_consumer": true
+    }
+  },
+  "security": {
+    "minor_policy_revalidation": true,
+    "cross_account_isolation": true,
+    "no_overwrite_path": true,
+    "original_archive_retained": true,
+    "remaining_archive_retained": true
+  }
+}
