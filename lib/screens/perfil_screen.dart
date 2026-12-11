@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/push_notification_service.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:local_auth/local_auth.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +15,7 @@ import 'blocked_people_screen.dart';
 import 'moderation_center_screen.dart';
 import 'platform_moderation_screen.dart';
 import 'minor_protection_screen.dart';
+import 'billing_screen.dart';
 
 class PerfilScreen extends StatefulWidget {
   const PerfilScreen({
@@ -35,7 +35,6 @@ class PerfilScreen extends StatefulWidget {
 
 class _PerfilScreenState extends State<PerfilScreen> {
   final _picker = ImagePicker();
-  final LocalAuthentication _auth = LocalAuthentication();
   static const _biometriaHabilitadaKey = 'biometria_habilitada';
 
   Map<String, dynamic> _usuario = {};
@@ -416,18 +415,14 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   titulo: 'Meu Plano',
                   icon: Icons.star_outline,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        'Estrutura base — integração de pagamentos futura.',
-                        style: TextStyle(color: Color(0xFF7A7280), fontSize: 12),
-                      ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.storage_outlined, color: AppColors.dourado),
+                      title: const Text('Plano e espaço comercial', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Consumo, participantes, convites e catálogo'),
+                      trailing: const Icon(Icons.chevron_right, color: Color(0xFFB0A8B8)),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BillingScreen())),
                     ),
-                    const Divider(height: 1, color: Color(0xFFEDE8DC)),
-                    const SizedBox(height: 12),
-                    _LimiteProgressRow(label: 'Histórias registradas', atual: widget.totalMemorias, max: 100),
-                    const SizedBox(height: 8),
-                    _LimiteProgressRow(label: 'Contatos da família', atual: widget.totalPessoas, max: 15),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -699,47 +694,3 @@ class _PerfilInfoRow extends StatelessWidget {
     );
   }
 }
-
-class _LimiteProgressRow extends StatelessWidget {
-  const _LimiteProgressRow({
-    required this.label,
-    required this.atual,
-    required this.max,
-  });
-
-  final String label;
-  final int atual;
-  final int max;
-
-  @override
-  Widget build(BuildContext context) {
-    final progresso = (atual / max).clamp(0.0, 1.0);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(label, style: const TextStyle(color: Color(0xFF7A7280), fontSize: 12)),
-              Text('$atual de $max', style: const TextStyle(color: AppColors.roxo, fontSize: 12, fontWeight: FontWeight.w700)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: progresso,
-              backgroundColor: const Color(0xFFEDE8DC),
-              valueColor: const AlwaysStoppedAnimation<Color>(AppColors.dourado),
-              minHeight: 5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-

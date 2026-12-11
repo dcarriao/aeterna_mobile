@@ -35,6 +35,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** Ambos.
 
 ### M.4 — Compartilhamento do espaço
+- **Status:** concluída no backend; migrations e validação sintética publicadas.
 - **Objetivo:** Convidar até 9 membros; pool único.  
 - **Deps:** M.1.  
 - **Riscos:** misturar com `convites_familiares`.  
@@ -43,6 +44,7 @@ Cada item lista: objetivo, dependências, tabelas/arquivos impactados (estimativ
 - **Site+mobile:** Ambos.
 
 ### M.5 — Interface de consumo
+- **Status:** concluída no mobile; catálogo, consumo, convites e espaço publicados.
 - **Objetivo:** Mostrar usado/limite/membros (substituir stub perfil).  
 - **Deps:** M.2.  
 - **Arquivos:** `perfil_screen.dart` + site.  

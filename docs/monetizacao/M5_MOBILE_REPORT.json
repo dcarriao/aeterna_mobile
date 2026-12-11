@@ -1,0 +1,35 @@
+{
+  "sprint": "M.5",
+  "status": "implemented",
+  "scope": "mobile_interfaces_without_real_checkout",
+  "backend_contract": {
+    "catalog_rpc": "billing_catalog",
+    "current_space_rpc": "billing_current_space",
+    "existing_m4_rpcs_reused": true,
+    "catalog_values_hardcoded_in_flutter": false
+  },
+  "mobile": {
+    "profile_entry": true,
+    "plan_and_usage": true,
+    "unlimited_visualization": true,
+    "over_capacity_warning": true,
+    "individual_and_consolidated_usage": true,
+    "participants_and_owner": true,
+    "received_and_sent_invitations": true,
+    "invite_accept_decline_cancel": true,
+    "participant_removal_and_voluntary_exit": true,
+    "ten_member_limit_display": true,
+    "monthly_annual_catalog_toggle": true,
+    "all_six_backend_plans": true,
+    "checkout_enabled": false,
+    "communities_mixed_in_ui": false,
+    "private_content_exposed": false
+  },
+  "validation": {
+    "model_tests": "pass: 3 tests",
+    "flutter_analyze_errors": 0,
+    "backend_contract": "pass: authenticated catalog and current-space RPCs",
+    "build_published": false,
+    "m6_started": false
+  }
+}
