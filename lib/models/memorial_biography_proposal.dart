@@ -9,6 +9,14 @@ class MemorialBiographyProposal {
     this.nomePropositor,
     this.motivoRejeicao,
     this.criadoEm,
+    this.evidencias,
+    this.fontes = const [],
+    this.perguntasComplementares = const [],
+    this.lacunas = const [],
+    this.duplicidades = const [],
+    this.contradicoes = const [],
+    this.esclarecimento,
+    this.respostaEsclarecimento,
   });
 
   final int id;
@@ -20,6 +28,14 @@ class MemorialBiographyProposal {
   final String? nomePropositor;
   final String? motivoRejeicao;
   final DateTime? criadoEm;
+  final String? evidencias;
+  final List<String> fontes;
+  final List<String> perguntasComplementares;
+  final List<String> lacunas;
+  final List<String> duplicidades;
+  final List<String> contradicoes;
+  final String? esclarecimento;
+  final String? respostaEsclarecimento;
 
   factory MemorialBiographyProposal.fromMap(Map<String, dynamic> map) {
     final pessoa = map['pessoas'] as Map<String, dynamic>?;
@@ -35,6 +51,19 @@ class MemorialBiographyProposal {
           : '${pessoa['nome'] ?? ''} ${pessoa['sobrenome'] ?? ''}'.trim(),
       motivoRejeicao: map['motivo_rejeicao'] as String?,
       criadoEm: DateTime.tryParse(map['criado_em'] as String? ?? ''),
+      evidencias: map['evidencias'] as String?,
+      fontes: _strings(map['fontes']),
+      perguntasComplementares: _strings(map['perguntas_complementares']),
+      lacunas: _strings(map['lacunas']),
+      duplicidades: _strings(map['duplicidades']),
+      contradicoes: _strings(map['contradicoes']),
+      esclarecimento: map['esclarecimento'] as String?,
+      respostaEsclarecimento: map['resposta_esclarecimento'] as String?,
     );
+  }
+
+  static List<String> _strings(dynamic value) {
+    if (value is! List) return const [];
+    return value.map((item) => item.toString()).toList();
   }
 }

@@ -958,9 +958,25 @@ class SupabaseService {
         .toList();
   }
 
+  Future<String?> obterBiografiaMemorial(int memorialId) async {
+    final rows = await _client
+        .from('memoriais')
+        .select('biografia')
+        .eq('id', memorialId)
+        .limit(1);
+    if (rows.isEmpty) return null;
+    return rows.first['biografia'] as String?;
+  }
+
   Future<MemorialBiographyProposal> criarPropostaBiografia({
     required int memorialId,
     required String biografia,
+    String? evidencias,
+    List<String> fontes = const [],
+    List<String> perguntasComplementares = const [],
+    List<String> lacunas = const [],
+    List<String> duplicidades = const [],
+    List<String> contradicoes = const [],
   }) async {
     final row = await _client
         .from('memorial_biography_proposals')
@@ -968,6 +984,12 @@ class SupabaseService {
           'memorial_id': memorialId,
           'proposto_por': PessoaRepository.usuarioId,
           'biografia_proposta': biografia.trim(),
+          'evidencias': evidencias,
+          'fontes': fontes,
+          'perguntas_complementares': perguntasComplementares,
+          'lacunas': lacunas,
+          'duplicidades': duplicidades,
+          'contradicoes': contradicoes,
         })
         .select('*')
         .single();
@@ -996,6 +1018,52 @@ class SupabaseService {
       'reverter_proposta_biografia',
       params: {'p_proposta_id': propostaId},
     );
+  }
+
+  Future<void> editarPropostaBiografia(
+    int propostaId,
+    String texto, {
+    String? observacao,
+  }) async {
+    await _client.rpc(
+      'editar_proposta_biografia',
+      params: {
+        'p_proposta_id': propostaId,
+        'p_texto': texto,
+        'p_observacao': observacao,
+      },
+    );
+  }
+
+  Future<void> solicitarEsclarecimentoProposta(
+    int propostaId,
+    String mensagem,
+  ) async {
+    await _client.rpc(
+      'solicitar_esclarecimento_proposta',
+      params: {'p_proposta_id': propostaId, 'p_mensagem': mensagem},
+    );
+  }
+
+  Future<void> responderEsclarecimentoProposta(
+    int propostaId,
+    String resposta,
+  ) async {
+    await _client.rpc(
+      'responder_esclarecimento_proposta',
+      params: {'p_proposta_id': propostaId, 'p_resposta': resposta},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> listarHistoricoProposta(
+    int propostaId,
+  ) async {
+    final rows = await _client
+        .from('memorial_biography_proposal_revisions')
+        .select('*')
+        .eq('proposta_id', propostaId)
+        .order('criado_em', ascending: false);
+    return rows.cast<Map<String, dynamic>>();
   }
 }
 

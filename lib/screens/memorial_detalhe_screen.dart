@@ -173,6 +173,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
       // 1. Listar todas as contribuições
       final contribs = await _service.listarContribuicoes(widget.memorial.id!);
       final propostas = await _service.listarPropostasBiografia(widget.memorial.id!);
+      final biografia = await _service.obterBiografiaMemorial(widget.memorial.id!);
 
       // 2. Listar memórias oficiais e cruzar os vínculos
       final todasMemorias = await _service.listarMemorias();
@@ -224,6 +225,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         setState(() {
           _contribuicoes = contribs;
           _propostasBiografia = propostas;
+          if (biografia != null) _biografiaAtual = biografia;
           _memoriasOficiais = oficiais;
           _todasPessoas = pessoas;
           _pessoasVinculadas = vinculados;
@@ -509,6 +511,75 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
     }
   }
 
+  Future<String?> _pedirTexto(String titulo, String inicial) async {
+    final controller = TextEditingController(text: inicial);
+    final texto = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(titulo),
+        content: TextField(
+          controller: controller,
+          maxLines: 8,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Enviar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return texto;
+  }
+
+  Future<void> _editarProposta(MemorialBiographyProposal proposta) async {
+    if (!_souDono) return;
+    final texto = await _pedirTexto('Editar proposta', proposta.biografiaProposta);
+    if (texto == null || texto.isEmpty) return;
+    await _service.editarPropostaBiografia(proposta.id, texto);
+    await _carregarDados();
+  }
+
+  Future<void> _solicitarEsclarecimento(
+    MemorialBiographyProposal proposta,
+  ) async {
+    if (!_souDono) return;
+    final texto = await _pedirTexto('Solicitar esclarecimento', '');
+    if (texto == null || texto.isEmpty) return;
+    await _service.solicitarEsclarecimentoProposta(proposta.id, texto);
+    await _carregarDados();
+  }
+
+  Future<void> _responderEsclarecimento(
+    MemorialBiographyProposal proposta,
+  ) async {
+    if (proposta.propostoPor != PessoaRepository.usuarioId) return;
+    final texto = await _pedirTexto(
+      'Responder esclarecimento',
+      proposta.esclarecimento ?? '',
+    );
+    if (texto == null || texto.isEmpty) return;
+    await _service.responderEsclarecimentoProposta(proposta.id, texto);
+    await _carregarDados();
+  }
+
+  Future<void> _reverterProposta(MemorialBiographyProposal proposta) async {
+    if (!_souDono) return;
+    try {
+      await _service.reverterPropostaBiografia(proposta.id);
+      await _carregarDados();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao reverter proposta: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _abrirNovaContribuicao() async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -568,18 +639,40 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
               })
           .toList();
 
-      final resposta = await LegacyCuratorService.instance.responderComoCurador(
+      final resultado = await LegacyCuratorService.instance.conversarMemorial(
         nome: widget.memorial.nome,
         parentesco: widget.memorial.parentesco,
-        biografia: _biografiaAtual,
+        biografiaAprovada: _biografiaAtual,
         memoriasEContribuicoes: historias,
         historicoConversa: historicoParaModelo,
+        mensagem: texto,
       );
+
+      if (resultado?.propostaBiografica != null && !_souDono) {
+        await _service.criarPropostaBiografia(
+          memorialId: widget.memorial.id!,
+          biografia: resultado!.propostaBiografica!,
+          evidencias: resultado.evidencias,
+          fontes: resultado.fontes,
+          perguntasComplementares: resultado.perguntasComplementares,
+          lacunas: resultado.lacunas,
+          duplicidades: resultado.duplicidades,
+          contradicoes: resultado.contradicoes,
+        );
+        await _carregarDados();
+      }
+
+      final resposta = resultado == null
+          ? 'Desculpe, tive um contratempo para acessar a memória do curador.'
+          : [
+              resultado.resposta,
+              if (resultado.perguntasComplementares.isNotEmpty)
+                resultado.perguntasComplementares.join('\n'),
+            ].where((item) => item.trim().isNotEmpty).join('\n\n');
 
       final msgAssistant = <String, String>{
         'role': 'assistant',
-        'content': resposta ??
-            'Desculpe, tive um contratempo para acessar a memória do curador.',
+        'content': resposta,
       };
 
       if (mounted) {
@@ -835,6 +928,14 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                   onPressed: () => _avaliarProposta(proposta, false),
                   child: const Text('Rejeitar'),
                 ),
+                TextButton(
+                  onPressed: () => _solicitarEsclarecimento(proposta),
+                  child: const Text('Esclarecer'),
+                ),
+                TextButton(
+                  onPressed: () => _editarProposta(proposta),
+                  child: const Text('Editar'),
+                ),
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: () => _avaliarProposta(proposta, true),
@@ -844,6 +945,83 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
               ],
             ),
             if (proposta != pendentes.last) const Divider(height: 24),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMinhasPropostasBiografia() {
+    final minhas = _propostasBiografia
+        .where((p) => p.propostoPor == PessoaRepository.usuarioId)
+        .toList();
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borda),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Minhas propostas',
+            style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          for (final proposta in minhas) ...[
+            Text(proposta.biografiaProposta, style: const TextStyle(height: 1.4)),
+            const SizedBox(height: 4),
+            Text(
+              proposta.status,
+              style: const TextStyle(color: AppColors.dourado, fontWeight: FontWeight.bold),
+            ),
+            if (proposta.status == 'esclarecimento_solicitado')
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.tonal(
+                  onPressed: () => _responderEsclarecimento(proposta),
+                  child: const Text('Responder'),
+                ),
+              ),
+            if (proposta != minhas.last) const Divider(height: 22),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPropostasBiografiaAprovadas() {
+    final aprovadas = _propostasBiografia
+        .where((proposta) => proposta.status == 'aprovada')
+        .toList();
+    if (aprovadas.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borda),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Enriquecimentos aprovados',
+            style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          for (final proposta in aprovadas) ...[
+            Text(proposta.biografiaProposta, style: const TextStyle(height: 1.4)),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => _reverterProposta(proposta),
+                child: const Text('Reverter este enriquecimento'),
+              ),
+            ),
+            if (proposta != aprovadas.last) const Divider(height: 22),
           ],
         ],
       ),
@@ -917,6 +1095,17 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         if (_souDono && _propostasBiografia.any((p) => p.status == 'pendente')) ...[
           const SizedBox(height: 20),
           _buildPropostasBiografiaPendentes(),
+        ],
+        if (_souDono && _propostasBiografia.any((p) => p.status == 'aprovada')) ...[
+          const SizedBox(height: 20),
+          _buildPropostasBiografiaAprovadas(),
+        ],
+        if (!_souDono &&
+            _propostasBiografia.any(
+              (p) => p.propostoPor == PessoaRepository.usuarioId,
+            )) ...[
+          const SizedBox(height: 20),
+          _buildMinhasPropostasBiografia(),
         ],
         if (colaboradoresVisiveis.isNotEmpty) ...[
           const SizedBox(height: 20),
