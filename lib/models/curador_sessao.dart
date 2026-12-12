@@ -103,6 +103,7 @@ class CuradorSessao {
     this.etapa = 'conversa',
     this.totalTurnos = 0,
     this.memoriaId,
+    this.memorialId,
     this.dataEvento,
     this.pessoas = const [],
     this.criadoEm,
@@ -118,6 +119,7 @@ class CuradorSessao {
   final String etapa;
   final int totalTurnos;
   final int? memoriaId;
+  final int? memorialId;
   final DateTime? dataEvento;
   final List<Map<String, String>> pessoas;
   final DateTime? criadoEm;
@@ -162,6 +164,7 @@ class CuradorSessao {
       etapa: map['etapa'] as String? ?? 'conversa',
       totalTurnos: (map['total_turnos'] as num?)?.toInt() ?? 0,
       memoriaId: (map['memoria_id'] as num?)?.toInt(),
+      memorialId: (map['memorial_id'] as num?)?.toInt(),
       dataEvento: map['data_evento'] != null
           ? DateTime.tryParse('${map['data_evento']}')
           : null,

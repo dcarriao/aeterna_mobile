@@ -1,0 +1,16 @@
+begin;
+drop view if exists public.curador_sessao_ativa_por_usuario;
+drop function if exists public.curator_mark_operation_failure(bigint,text,boolean);
+drop function if exists public.curator_register_operation_result(bigint,text,text,jsonb,jsonb,jsonb,jsonb,jsonb);
+drop function if exists public.curator_persist_ai_response(bigint,text,text);
+drop function if exists public.curator_begin_operation(bigint,text,text);
+drop function if exists public.curator_listar_mensagens_page(bigint,integer,bigint);
+drop function if exists public.curator_sessao_contexto(bigint);
+drop function if exists public.curator_obter_sessao(bigint);
+drop function if exists public.curator_listar_sessoes(bigint,integer,timestamptz);
+drop function if exists public.curador_criar_sessao(text,text,date,jsonb,bigint,bigint);
+drop table if exists public.curador_operacoes;
+alter table public.memorial_biography_proposals drop column if exists operacao_id;
+alter table public.curador_mensagens drop column if exists erro_processamento, drop column if exists estado_processamento, drop column if exists proveniencia, drop column if exists operacao_id, drop column if exists autor_id, drop column if exists chave_idempotencia;
+alter table public.curador_sessoes drop column if exists memorial_id;
+commit;

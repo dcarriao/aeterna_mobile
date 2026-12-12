@@ -51,6 +51,17 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function proposalFact(value: unknown): string {
+  const direct = text(value);
+  if (direct) return direct;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
+  const proposal = value as Record<string, unknown>;
+  const fact = text(proposal.fact) || text(proposal.texto) || text(proposal.acontecimento) || text(proposal.descricao);
+  if (!fact) return '';
+  const year = text(proposal.ano) || text(proposal.year);
+  return year && !fact.includes(year) ? `${fact} (${year})` : fact;
+}
+
 function buildMemorialMessages(context: Record<string, unknown>, question: string) {
   const memorial = (context.memorial ?? {}) as Record<string, unknown>;
   const person = (context.pessoa_canonica ?? {}) as Record<string, unknown>;
@@ -95,6 +106,89 @@ function buildHistoryExtractionMessages(
   return approved;
 }
 
+function buildSessionMessages(
+  context: Record<string, unknown>,
+  persisted: Array<Record<string, unknown>>,
+) {
+  const memorialContext = (context.memorial_context ?? {}) as Record<string, unknown>;
+  const messages = buildMemorialMessages(memorialContext, '');
+  messages.pop();
+  messages.push({
+    role: 'system',
+    content:
+      'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. Considere a última mensagem humana como fonte de fatos: se ela afirmar qualquer acontecimento biográfico concreto, com pessoa, data, lugar, atividade ou relação, e esse fato não estiver nas fontes aprovadas, proposta_biografica NÃO pode ser null. Nesse caso, use um objeto com texto ou acontecimento e evidencias; não exija que o participante formule uma pergunta. Use null somente quando a mensagem não trouxer nenhum fato biográfico novo.',
+  });
+  for (const item of persisted) {
+    const role = text(item.role);
+    const content = text(item.conteudo);
+    if ((role === 'user' || role === 'assistant' || role === 'system') && content) {
+      messages.push({ role, content });
+    }
+  }
+  return messages;
+}
+
+function parseSessionResponse(raw: string) {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return {
+      response: text(parsed.resposta) || raw,
+      fact: proposalFact(parsed.proposta_biografica),
+      evidencias: text(parsed.evidencias) || null,
+      fontes: Array.isArray(parsed.fontes) ? parsed.fontes : [],
+      perguntas: Array.isArray(parsed.perguntas_complementares) ? parsed.perguntas_complementares : [],
+      lacunas: Array.isArray(parsed.lacunas) ? parsed.lacunas : [],
+      duplicidades: Array.isArray(parsed.duplicidades) ? parsed.duplicidades : [],
+      contradicoes: Array.isArray(parsed.contradicoes) ? parsed.contradicoes : [],
+    };
+  } catch {
+    return {
+      response: raw,
+      fact: '',
+      evidencias: null,
+      fontes: [],
+      perguntas: [],
+      lacunas: [],
+      duplicidades: [],
+      contradicoes: [],
+    };
+  }
+}
+
+async function getOperationSnapshot(service: ReturnType<typeof createClient>, operationId: number) {
+  const { data: operation, error: operationError } = await service
+    .from('curador_operacoes')
+    .select('id,sessao_id,memorial_id,participante_id,chave_idempotencia,estado,tentativa,erro_codigo')
+    .eq('id', operationId)
+    .maybeSingle();
+  if (operationError || !operation) return null;
+  const { data: messages } = await service
+    .from('curador_mensagens')
+    .select('id,role,conteudo,ordem,operacao_id')
+    .eq('operacao_id', operationId)
+    .order('ordem', { ascending: true });
+  return { operation: operation as Record<string, unknown>, messages: (messages ?? []) as Array<Record<string, unknown>> };
+}
+
+async function registerOperationResult(
+  service: ReturnType<typeof createClient>,
+  operationId: number,
+  rawResponse: string,
+) {
+  const parsed = parseSessionResponse(rawResponse);
+  const { data, error } = await service.rpc('curator_register_operation_result', {
+    p_operation_id: operationId,
+    p_fact: parsed.fact || null,
+    p_evidencias: parsed.evidencias,
+    p_fontes: parsed.fontes,
+    p_perguntas: parsed.perguntas,
+    p_lacunas: parsed.lacunas,
+    p_duplicidades: parsed.duplicidades,
+    p_contradicoes: parsed.contradicoes,
+  });
+  return { parsed, data, error };
+}
+
 serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (origin && !allowedOrigins().has(origin)) {
@@ -113,6 +207,12 @@ serve(async (req) => {
     Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: authorization } } },
   );
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const service = serviceRoleKey
+    ? createClient(Deno.env.get('SUPABASE_URL')!, serviceRoleKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      })
+    : null;
 
   const { data: authData, error: authError } = await supabase.auth.getUser(token);
   if (authError || !authData.user) return json({ error: 'unauthorized' }, 401, origin);
@@ -135,6 +235,107 @@ serve(async (req) => {
 
   let payload: Record<string, unknown>;
   try { payload = await req.json(); } catch { return json({ error: 'invalid json' }, 400, origin); }
+  const sessionId = Number(payload.session_id);
+  const operationKey = text(payload.operation_key ?? payload.idempotency_key);
+  const sessionContent = text(payload.content);
+  const isSessionOperation = Number.isInteger(sessionId) && sessionId > 0 && operationKey.length > 0 && sessionContent.length > 0;
+  if (isSessionOperation) {
+    if (!service) return json({ error: 'service unavailable' }, 503, origin);
+    const begun = await supabase.rpc('curator_begin_operation', {
+      p_sessao_id: sessionId,
+      p_chave_idempotencia: operationKey,
+      p_conteudo: sessionContent,
+    });
+    if (begun.error || !begun.data) {
+      return json({ error: 'operation_start_failed', detail: begun.error?.code }, begun.error?.code === '42501' ? 403 : 409, origin);
+    }
+    const beginData = begun.data as Record<string, unknown>;
+    const operationId = Number(beginData.operation_id);
+    if (!Number.isInteger(operationId) || operationId <= 0) return json({ error: 'operation_invalid' }, 500, origin);
+    let snapshot = await getOperationSnapshot(service, operationId);
+    if (!snapshot) return json({ error: 'operation_unavailable' }, 500, origin);
+    const initialState = text(snapshot.operation.estado);
+    if (initialState === 'em_andamento') {
+      return json({ operation_id: operationId, session_id: sessionId, state: initialState }, 202, origin);
+    }
+    const existingAssistant = snapshot.messages.find((message) => text(message.role) === 'assistant');
+    let rawResponse = existingAssistant ? text(existingAssistant.conteudo) : '';
+    let parsed = rawResponse ? parseSessionResponse(rawResponse) : null;
+
+    if (!rawResponse && initialState !== 'processamento_pendente') {
+      const sessionContext = await supabase.rpc('curator_sessao_contexto', { p_sessao_id: sessionId });
+      if (sessionContext.error || !sessionContext.data || typeof sessionContext.data !== 'object') {
+        await service.rpc('curator_mark_operation_failure', {
+          p_operation_id: operationId,
+          p_error_code: 'session_context_unavailable',
+          p_retryable: true,
+        });
+        return json({ error: 'session_context_unavailable', operation_id: operationId }, 409, origin);
+      }
+      const contextData = sessionContext.data as Record<string, unknown>;
+      const persistedMessages = Array.isArray(contextData.messages)
+        ? contextData.messages as Array<Record<string, unknown>>
+        : [];
+      const apiKey = Deno.env.get('OPENAI_API_KEY');
+      if (!apiKey) return json({ error: 'service unavailable' }, 503, origin);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 25_000);
+      try {
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model: typeof payload.model === 'string' ? payload.model : 'gpt-4o-mini',
+            messages: buildSessionMessages(contextData, persistedMessages),
+            response_format: { type: 'json_object' },
+            temperature: 0.2,
+            max_tokens: typeof payload.max_tokens === 'number' ? payload.max_tokens : 900,
+          }),
+          signal: controller.signal,
+        });
+        const body = await response.text();
+        if (!response.ok) {
+          await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: `llm_${response.status}`, p_retryable: response.status >= 500 || response.status === 429 });
+          return json({ error: 'llm_failed', operation_id: operationId }, response.status >= 500 || response.status === 429 ? 502 : 400, origin);
+        }
+        const completion = JSON.parse(body) as { choices?: Array<{ message?: { content?: string } }> };
+        rawResponse = completion.choices?.[0]?.message?.content ?? '';
+        if (!rawResponse) throw new Error('llm_empty_response');
+      } catch (error) {
+        await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: error instanceof Error ? error.message : 'llm_unavailable', p_retryable: true });
+        return json({ error: 'llm_unavailable', operation_id: operationId }, 502, origin);
+      } finally {
+        clearTimeout(timeout);
+      }
+      const persisted = await service.rpc('curator_persist_ai_response', {
+        p_operation_id: operationId,
+        p_conteudo: rawResponse,
+        p_proveniencia: 'curator-ai:v7:memorial-session',
+      });
+      if (persisted.error) {
+        return json({ error: 'assistant_persistence_failed', operation_id: operationId }, 500, origin);
+      }
+    }
+
+    if (!rawResponse) return json({ error: 'operation_response_unavailable', operation_id: operationId }, 409, origin);
+    const registered = await registerOperationResult(service, operationId, rawResponse);
+    if (registered.error) {
+      await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: 'biographical_processing_failed', p_retryable: true });
+      return json({ error: 'biographical_processing_failed', operation_id: operationId }, 500, origin);
+    }
+    snapshot = await getOperationSnapshot(service, operationId);
+    parsed = parseSessionResponse(rawResponse);
+    return json({
+      operation_id: operationId,
+      session_id: sessionId,
+      human_message_id: snapshot?.messages.find((message) => text(message.role) === 'user')?.id ?? null,
+      assistant_message_id: snapshot?.messages.find((message) => text(message.role) === 'assistant')?.id ?? null,
+      response: parsed.response,
+      raw_response: rawResponse,
+      state: registered.data?.state ?? snapshot?.operation.estado ?? 'concluida',
+      proposal_id: registered.data?.proposal_id ?? null,
+    }, 200, origin);
+  }
   if (typeof payload.model !== 'string') {
     return json({ error: 'invalid chat completion payload' }, 400, origin);
   }

@@ -32,30 +32,42 @@ class NovaPetScreen extends StatefulWidget {
 
 /// S.9.3.1 — Sugestões de espécie. Lista aberta: "Outro" libera texto livre.
 const _kEspecies = <String>[
-  'Cachorro', 'Gato', 'Galinha', 'Pássaro', 'Coelho', 'Rato', 'Hamster',
-  'Cobra', 'Lagarto', 'Tartaruga', 'Peixe', 'Cavalo', 'Outro',
+  'Cachorro',
+  'Gato',
+  'Galinha',
+  'Pássaro',
+  'Coelho',
+  'Rato',
+  'Hamster',
+  'Cobra',
+  'Lagarto',
+  'Tartaruga',
+  'Peixe',
+  'Cavalo',
+  'Outro',
 ];
 const _kEspecieOutro = 'Outro';
 
 class _NovaPetScreenState extends State<NovaPetScreen> {
-  final _formKey   = GlobalKey<FormState>();
-  final _nomeCtrl  = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _nomeCtrl = TextEditingController();
   final _especieOutroCtrl = TextEditingController();
-  final _racaCtrl  = TextEditingController();
-  final _picker    = ImagePicker();
+  final _racaCtrl = TextEditingController();
+  final _picker = ImagePicker();
 
-  String?   _especie;
+  String? _especie;
   DateTime? _dataNascimento;
 
   // S.9.3.2 — Tutores no cadastro: o usuário vem pré-marcado (visível,
   // não automático-oculto) e outros humanos podem ser marcados.
   List<Pessoa> _humanos = const [];
   final Set<int> _tutoresSelecionados = {};
-  bool      _falecido    = false;
-  String?   _fotoBase64;
+  bool _falecido = false;
+  String? _fotoBase64;
   Uint8List? _fotoBytes;
-  String?   _fotoUrl;
-  bool      _salvando    = false;
+  String? _fotoUrl;
+  bool _fotoRemovida = false;
+  bool _salvando = false;
 
   bool get _editando => widget.pet != null;
 
@@ -65,12 +77,12 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
     if (widget.pet != null) {
       final p = widget.pet!;
       assert(p.isPet, 'NovaPetScreen recebeu uma Pessoa que não é pet');
-      _nomeCtrl.text    = p.nome;
-      _dataNascimento   = p.dataNascimento;
-      _falecido         = p.falecido;
-      _fotoBase64       = p.fotoBase64;
-      _fotoBytes        = p.fotoBytes;
-      _fotoUrl          = p.fotoUrl;
+      _nomeCtrl.text = p.nome;
+      _dataNascimento = p.dataNascimento;
+      _falecido = p.falecido;
+      _fotoBase64 = p.fotoBase64;
+      _fotoBytes = p.fotoBytes;
+      _fotoUrl = p.fotoUrl;
       // S.9.3.1 — espécie/raça
       final esp = p.especie?.trim();
       if (esp != null && esp.isNotEmpty) {
@@ -93,9 +105,7 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
     final todas = await PessoaRepository.listar();
     if (mounted) {
       setState(() {
-        _humanos = todas
-            .where((x) => !x.isPet)
-            .toList()
+        _humanos = todas.where((x) => !x.isPet).toList()
           ..sort((a, b) {
             // usuário logado primeiro
             if (a.id == PessoaRepository.usuarioId) return -1;
@@ -129,9 +139,10 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
       final bytes = await imagem.readAsBytes();
       if (!mounted) return;
       setState(() {
-        _fotoBytes  = bytes;
+        _fotoBytes = bytes;
         _fotoBase64 = base64Encode(bytes);
-        _fotoUrl    = null;
+        _fotoUrl = null;
+        _fotoRemovida = false;
       });
     } catch (_) {
       if (!mounted) return;
@@ -149,7 +160,7 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
   /// 1. Pets já vinculados ao usuário (via TUTOR) com nome+dataNascimento iguais.
   /// 2. Pets globais com nome+dataNascimento iguais (outra família).
   Future<({Pessoa pet, bool ehMeu})?> _buscarDuplicata() async {
-    final nome   = _nomeCtrl.text.trim();
+    final nome = _nomeCtrl.text.trim();
     if (nome.isEmpty) return null;
     final tokens = nome.toLowerCase().split(RegExp(r'\s+'));
 
@@ -162,7 +173,8 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
         if (!tokens.every(pTokens.contains)) continue;
         if (_dataNascimento == null ||
             p.dataNascimento == null ||
-            p.dataNascimento != _dataNascimento) continue;
+            p.dataNascimento != _dataNascimento)
+          continue;
         return (pet: p, ehMeu: true);
       }
 
@@ -286,38 +298,51 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
 
     setState(() => _salvando = true);
     try {
-      // Resolve URL da foto (upload se houver bytes novos).
-      // S.9.3.1 — usa uploadFoto() (PURO). A antiga uploadFotoPerfil()
-      // gravava a URL em pessoas.id = usuarioId e sobrescrevia o avatar
-      // do usuário logado com a foto do pet (bug Mili).
-      String? fotoUrl = _fotoUrl;
-      if (_fotoBytes != null) {
-        print('[PET_PHOTO] pet_id=${widget.pet?.id ?? 'novo'}');
-        print('[PET_PHOTO] usuario_logado_id=${PessoaRepository.usuarioId}');
-        final url = await PessoaRepository.uploadFoto(
-          _fotoBytes!,
-          'pet_${DateTime.now().millisecondsSinceEpoch}.jpg',
-        );
-        if (url != null) fotoUrl = url;
-      }
+      // O upload só ocorre depois que o pet possui sua identidade canônica.
+      // A RPC de avatar confirma Storage e associação juntas.
+      final fotoUrl = _fotoRemovida ? null : _fotoUrl;
 
       final pet = Pessoa(
-        id:             widget.pet?.id,
-        nome:           _nomeCtrl.text.trim(),
-        tipo:           'pet',            // imutável
-        especie:        _especie == _kEspecieOutro
+        id: widget.pet?.id,
+        nome: _nomeCtrl.text.trim(),
+        tipo: 'pet', // imutável
+        especie: _especie == _kEspecieOutro
             ? _especieOutroCtrl.text.trim()
             : _especie,
-        raca:           _racaCtrl.text.trim(),
+        raca: _racaCtrl.text.trim(),
         dataNascimento: _dataNascimento,
-        falecido:       _falecido,
-        fotoBase64:     fotoUrl ?? _fotoBase64,
-        createdAt:      widget.pet?.createdAt,
+        falecido: _falecido,
+        fotoBase64: _fotoBytes == null ? (fotoUrl ?? _fotoBase64) : fotoUrl,
+        createdAt: widget.pet?.createdAt,
         // Campos deliberadamente ausentes: email, telefone, authUserId, authId
       );
-      print('[PET_PHOTO] update_filter=pessoas.id=${widget.pet?.id ?? '(insert novo)'}');
+      print(
+        '[PET_PHOTO] update_filter=pessoas.id=${widget.pet?.id ?? '(insert novo)'}',
+      );
 
       final novoId = await PessoaRepository.salvar(pet, isUpdate: _editando);
+
+      if (novoId != null && _fotoBytes != null) {
+        try {
+          await PessoaRepository.salvarAvatarPet(
+            novoId,
+            _fotoBytes!,
+            'pet_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          );
+        } catch (e) {
+          if (mounted) {
+            setState(() => _salvando = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Pet salvo, mas a foto não foi associada: $e'),
+              ),
+            );
+          }
+          return;
+        }
+      } else if (novoId != null && _fotoRemovida && _editando) {
+        await PessoaRepository.removerAvatarPet(novoId);
+      }
 
       // S.9.3.2 — cria o vínculo para CADA tutor marcado na interface
       // (múltiplos tutores; mesmo pessoas.id do pet, sem duplicá-lo).
@@ -327,9 +352,9 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
             await PessoaRelacionamentoService.instance.criar(
               pessoaAId: tutorId,
               pessoaBId: novoId,
-              tipo:      'PET_DE',   // convenção: tipo = papel de B
-              relacaoA:  'Tutor',
-              relacaoB:  'Pet de',
+              tipo: 'PET_DE', // convenção: tipo = papel de B
+              relacaoA: 'Tutor',
+              relacaoB: 'Pet de',
             );
           } catch (e) {
             // Relação duplicada (criar() recusa) não bloqueia os demais
@@ -375,9 +400,7 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_editando ? 'Editar pet' : 'Cadastrar pet'),
-      ),
+      appBar: AppBar(title: Text(_editando ? 'Editar pet' : 'Cadastrar pet')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -413,9 +436,10 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
                     fotoBytes: _fotoBytes,
                     fotoUrl: _fotoUrl,
                     onRemover: () => setState(() {
-                      _fotoBytes  = null;
+                      _fotoBytes = null;
                       _fotoBase64 = null;
-                      _fotoUrl    = null;
+                      _fotoUrl = null;
+                      _fotoRemovida = _editando;
                     }),
                   ),
                   const SizedBox(height: 12),
@@ -533,8 +557,8 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
                       child: Text(
                         _dataNascimento != null
                             ? '${_dataNascimento!.day.toString().padLeft(2, '0')}/'
-                                '${_dataNascimento!.month.toString().padLeft(2, '0')}/'
-                                '${_dataNascimento!.year}'
+                                  '${_dataNascimento!.month.toString().padLeft(2, '0')}/'
+                                  '${_dataNascimento!.year}'
                             : 'Toque para selecionar',
                         style: TextStyle(
                           color: _dataNascimento != null
@@ -559,29 +583,33 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    ..._humanos.map((h) => CheckboxListTile(
-                          value: _tutoresSelecionados.contains(h.id),
-                          onChanged: (v) {
-                            setState(() {
-                              if (v == true) {
-                                _tutoresSelecionados.add(h.id);
-                              } else if (_tutoresSelecionados.length > 1) {
-                                // pelo menos um tutor
-                                _tutoresSelecionados.remove(h.id);
-                              }
-                            });
-                          },
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(
-                            h.id == PessoaRepository.usuarioId
-                                ? '${h.nome} (você)'
-                                : h.nome,
-                            style: const TextStyle(
-                                color: AppColors.roxo, fontSize: 14),
+                    ..._humanos.map(
+                      (h) => CheckboxListTile(
+                        value: _tutoresSelecionados.contains(h.id),
+                        onChanged: (v) {
+                          setState(() {
+                            if (v == true) {
+                              _tutoresSelecionados.add(h.id);
+                            } else if (_tutoresSelecionados.length > 1) {
+                              // pelo menos um tutor
+                              _tutoresSelecionados.remove(h.id);
+                            }
+                          });
+                        },
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(
+                          h.id == PessoaRepository.usuarioId
+                              ? '${h.nome} (você)'
+                              : h.nome,
+                          style: const TextStyle(
+                            color: AppColors.roxo,
+                            fontSize: 14,
                           ),
-                        )),
+                        ),
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 8),
 
@@ -595,7 +623,10 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
                     ),
                     subtitle: const Text(
                       'Marque se este pet já partiu.',
-                      style: TextStyle(color: AppColors.textoSuave, fontSize: 13),
+                      style: TextStyle(
+                        color: AppColors.textoSuave,
+                        fontSize: 13,
+                      ),
                     ),
                     activeColor: AppColors.roxo,
                     contentPadding: EdgeInsets.zero,
@@ -617,15 +648,17 @@ class _NovaPetScreenState extends State<NovaPetScreen> {
                         ? const SizedBox.square(
                             dimension: 18,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Icon(Icons.pets, size: 18),
                     label: Text(
                       _salvando
                           ? 'Salvando...'
                           : _editando
-                              ? 'Salvar alterações'
-                              : 'Cadastrar pet',
+                          ? 'Salvar alterações'
+                          : 'Cadastrar pet',
                     ),
                   ),
                 ],

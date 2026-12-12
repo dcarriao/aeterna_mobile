@@ -1,0 +1,2 @@
+-- O rollback estrutural é deliberadamente vazio: o contrato anterior não
+-- continha os campos de participantes/pets nem a associação N:N.

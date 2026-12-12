@@ -1370,6 +1370,73 @@ class PessoaRepository {
     }
   }
 
+  /// Uploada e associa o avatar de um pet em uma única confirmação de quota.
+  /// A referência anterior só é substituída depois que o objeto existe e a
+  /// reserva de armazenamento pode ser confirmada pelo backend.
+  static Future<String?> salvarAvatarPet(
+    int petId,
+    Uint8List bytes,
+    String nomeArquivo,
+  ) async {
+    if (!isConfigured) return null;
+    final nomeSeguro = nomeArquivo.toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9._-]'),
+      '_',
+    );
+    final caminho =
+        'usuario_$usuarioId/app_mobile/pet_${petId}_${DateTime.now().millisecondsSinceEpoch}_$nomeSeguro';
+    final contentType = nomeArquivo.toLowerCase().endsWith('.png')
+        ? 'image/png'
+        : 'image/jpeg';
+    int? reservationId;
+    try {
+      final reservation = await _supabase.rpc(
+        'billing_reserve_storage',
+        params: {
+          'p_idempotency_key': 'avatar:pet:$petId:$caminho',
+          'p_bucket_id': 'fotos',
+          'p_object_path': caminho,
+          'p_reserved_bytes': bytes.length,
+        },
+      );
+      reservationId = (reservation['id'] as num).toInt();
+      await _supabase.storage
+          .from('fotos')
+          .uploadBinary(
+            caminho,
+            bytes,
+            fileOptions: FileOptions(contentType: contentType, upsert: false),
+          );
+      final result = await _supabase.rpc(
+        'associar_avatar_pet',
+        params: {
+          'p_pet_id': petId,
+          'p_reservation_id': reservationId,
+          'p_bucket_id': 'fotos',
+          'p_object_path': caminho,
+          'p_actual_bytes': bytes.length,
+          'p_content_type': contentType,
+        },
+      );
+      return result['object_path'] as String? ?? caminho;
+    } catch (_) {
+      if (reservationId != null) {
+        try {
+          await _supabase.rpc(
+            'billing_release_storage',
+            params: {'p_reservation_id': reservationId},
+          );
+        } catch (_) {}
+      }
+      rethrow;
+    }
+  }
+
+  static Future<void> removerAvatarPet(int petId) async {
+    if (!isConfigured) return;
+    await _supabase.rpc('remover_avatar_pet', params: {'p_pet_id': petId});
+  }
+
   /// Upload da foto de perfil DO USUÁRIO LOGADO. Único lugar onde a URL é
   /// gravada em pessoas.id = usuarioId (usado apenas pela tela Perfil).
   static Future<String?> uploadFotoPerfil(

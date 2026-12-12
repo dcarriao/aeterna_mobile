@@ -24,8 +24,7 @@ class CuradorSessaoService {
           .eq('usuario_id', PessoaRepository.usuarioId)
           .limit(1);
       if (rows.isEmpty) return null;
-      return CuradorSessao.fromMap(
-          (rows.first as Map).cast<String, dynamic>());
+      return CuradorSessao.fromMap((rows.first as Map).cast<String, dynamic>());
     } catch (e) {
       print('[CuradorSessao] obterSessaoAtiva ERRO: $e');
       return null;
@@ -36,11 +35,15 @@ class CuradorSessaoService {
   Future<List<CuradorMensagem>> listarMensagens(int sessaoId) async {
     if (!PessoaRepository.isConfigured) return const [];
     try {
-      final rows = await PessoaRepository.supabaseClient
-          .rpc('curador_listar_mensagens', params: {'p_sessao_id': sessaoId});
+      final rows = await PessoaRepository.supabaseClient.rpc(
+        'curator_listar_mensagens_page',
+        params: {'p_sessao_id': sessaoId, 'p_limit': 100},
+      );
       return rows
           .cast<Map<String, dynamic>>()
           .map(CuradorMensagem.fromMap)
+          .toList()
+          .reversed
           .toList();
     } catch (e) {
       print('[CuradorSessao] listarMensagens ERRO: $e');
@@ -57,26 +60,24 @@ class CuradorSessaoService {
     DateTime? dataEvento,
     List<Map<String, String>> pessoas = const [],
     int? memoriaId,
+    int? memorialId,
   }) async {
     if (!PessoaRepository.isConfigured) return null;
     try {
-      // Insere via SELECT returning id.
-      final rows = await PessoaRepository.supabaseClient
-          .from('curador_sessoes')
-          .insert({
-            'usuario_id': PessoaRepository.usuarioId,
-            if (titulo != null) 'titulo': titulo,
-            'contexto_inicial': contextoInicial,
-            'status': 'em_andamento',
-            if (dataEvento != null)
-              'data_evento':
-                  '${dataEvento.year}-${dataEvento.month.toString().padLeft(2, '0')}-${dataEvento.day.toString().padLeft(2, '0')}',
-            'pessoas_json': pessoas,
-            if (memoriaId != null) 'memoria_id': memoriaId,
-          })
-          .select('id')
-          .single();
-      return (rows['id'] as num?)?.toInt();
+      final rows = await PessoaRepository.supabaseClient.rpc(
+        'curador_criar_sessao',
+        params: {
+          'p_titulo': titulo,
+          'p_contexto_inicial': contextoInicial,
+          'p_data_evento': dataEvento == null
+              ? null
+              : '${dataEvento.year}-${dataEvento.month.toString().padLeft(2, '0')}-${dataEvento.day.toString().padLeft(2, '0')}',
+          'p_pessoas': pessoas,
+          'p_memoria_id': memoriaId,
+          'p_memorial_id': memorialId,
+        },
+      );
+      return (rows as num?)?.toInt();
     } catch (e) {
       print('[CuradorSessao] criarSessao ERRO: $e');
       return null;
@@ -91,15 +92,22 @@ class CuradorSessaoService {
     required CuradorMensagemRole role,
     required String conteudo,
     CuradorMensagemTipo? tipo,
+    String? idempotencyKey,
   }) async {
     if (!PessoaRepository.isConfigured) return;
     try {
-      await PessoaRepository.supabaseClient.rpc('curador_salvar_mensagem', params: {
-        'p_sessao_id': sessaoId,
-        'p_role': role.valor,
-        'p_conteudo': conteudo,
-        'p_tipo': tipo?.name,
-      });
+      await PessoaRepository.supabaseClient.rpc(
+        'curador_salvar_mensagem',
+        params: {
+          'p_sessao_id': sessaoId,
+          'p_role': role.valor,
+          'p_conteudo': conteudo,
+          'p_tipo': tipo?.name,
+          'p_chave_idempotencia':
+              idempotencyKey ??
+              'mobile:$sessaoId:${role.valor}:${DateTime.now().microsecondsSinceEpoch}',
+        },
+      );
     } catch (e) {
       print('[CuradorSessao] adicionarMensagem ERRO: $e');
     }
@@ -114,11 +122,14 @@ class CuradorSessaoService {
   }) async {
     if (!PessoaRepository.isConfigured) return;
     try {
-      await PessoaRepository.supabaseClient.rpc('curador_finalizar_sessao', params: {
-        'p_sessao_id': sessaoId,
-        'p_contexto_atual': contextoAtual,
-        'p_status': 'concluida',
-      });
+      await PessoaRepository.supabaseClient.rpc(
+        'curador_finalizar_sessao',
+        params: {
+          'p_sessao_id': sessaoId,
+          'p_contexto_atual': contextoAtual,
+          'p_status': 'concluida',
+        },
+      );
     } catch (e) {
       print('[CuradorSessao] finalizarSessao ERRO: $e');
     }
@@ -128,8 +139,10 @@ class CuradorSessaoService {
   Future<void> cancelarSessao(int sessaoId) async {
     if (!PessoaRepository.isConfigured) return;
     try {
-      await PessoaRepository.supabaseClient
-          .rpc('curador_cancelar_sessao', params: {'p_sessao_id': sessaoId});
+      await PessoaRepository.supabaseClient.rpc(
+        'curador_cancelar_sessao',
+        params: {'p_sessao_id': sessaoId},
+      );
     } catch (e) {
       print('[CuradorSessao] cancelarSessao ERRO: $e');
     }
@@ -140,9 +153,10 @@ class CuradorSessaoService {
   Future<void> vincularMemoria(int sessaoId, int memoriaId) async {
     if (!PessoaRepository.isConfigured) return;
     try {
-      await PessoaRepository.supabaseClient.from('curador_sessoes').update({
-        'memoria_id': memoriaId,
-      }).eq('id', sessaoId);
+      await PessoaRepository.supabaseClient
+          .from('curador_sessoes')
+          .update({'memoria_id': memoriaId})
+          .eq('id', sessaoId);
     } catch (e) {
       print('[CuradorSessao] vincularMemoria ERRO: $e');
     }
