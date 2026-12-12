@@ -48,15 +48,16 @@ continuam protegendo memoriais, vínculos, colaboradores e contribuições.
 ## Contrato de conversação
 
 O histórico continua em `memoriais.conversa_curador`, com mensagens `role` e
-`content`. O app recupera esse histórico ao abrir o memorial e o envia à
-integração existente `curator-ai` a cada turno. A biografia consolidada e as
-memórias/contribuições aprovadas são enviadas separadamente como contexto
-factual. Conversas antigas mantêm continuidade, mas informação ainda não
-aprovada não é tratada como biografia consolidada.
+`content`. A camada backend `curator_memorial_context(bigint)` agora recupera
+também a pessoa canônica, relacionamentos confirmados, memórias formalmente
+associadas, contribuições aprovadas e enriquecimentos vigentes. Conversas
+antigas mantêm continuidade, mas informação ainda não aprovada não é tratada
+como biografia consolidada.
 
 `LegacyCuratorService.conversarMemorial` usa a mesma Edge Function existente,
-sem chave OpenAI no aplicativo. O request continua sendo um Chat Completions
-com `model`, `messages`, `temperature`, `max_tokens` e `response_format`.
+sem chave OpenAI no aplicativo, com `context_mode='memorial'` e `memorial_id`.
+O backend constrói os `messages` autorizados e envia o Chat Completions com
+`model`, `temperature`, `max_tokens` e `response_format`.
 O JSON esperado do LLM é:
 
 ```json

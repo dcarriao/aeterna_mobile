@@ -640,6 +640,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
           .toList();
 
       final resultado = await LegacyCuratorService.instance.conversarMemorial(
+        memorialId: widget.memorial.id!,
         nome: widget.memorial.nome,
         parentesco: widget.memorial.parentesco,
         biografiaAprovada: _biografiaAtual,

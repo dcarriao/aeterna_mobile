@@ -670,6 +670,7 @@ class LegacyCuratorService {
   /// Conversa e analisa o mesmo turno em uma chamada estruturada ao LLM.
   /// Fatos extraídos só viram contexto biográfico depois da aprovação do dono.
   Future<CuradorTurnoResult?> conversarMemorial({
+    required int memorialId,
     required String nome,
     required String parentesco,
     required String biografiaAprovada,
@@ -678,29 +679,6 @@ class LegacyCuratorService {
     required String mensagem,
   }) async {
     if (!isConfigured) return null;
-
-    final contexto = StringBuffer()
-      ..writeln('Memorial de $nome ($parentesco).')
-      ..writeln('Biografia consolidada e aprovada:')
-      ..writeln(biografiaAprovada)
-      ..writeln()
-      ..writeln('Recordações e contribuições aprovadas:')
-      ..writeln(memoriasEContribuicoes.join('\n'))
-      ..writeln()
-      ..writeln('Histórico da conversa atual e anterior:')
-      ..writeln(jsonEncode(historicoConversa))
-      ..writeln()
-      ..writeln('Nova mensagem do colaborador:')
-      ..writeln(mensagem);
-
-    const system = '''Você é o Curador de Memórias da aEterna.
-Converse com calor humano, sem inventar fatos e sem afirmar como biográfico algo que ainda não foi aprovado pelo proprietário.
-Use a biografia e as recordações aprovadas como contexto factual. O histórico de conversa serve para continuidade, mas pode conter informações ainda não aprovadas.
-Identifique fatos novos, lacunas, duplicidades e contradições. Faça perguntas complementares quando forem úteis.
-Gere proposta_biografica somente quando houver informação nova suficientemente clara. A proposta deve ser um pequeno trecho factual, não uma reescrita integral da biografia.
-Responda SOMENTE JSON válido com as chaves:
-resposta (string), perguntas_complementares (array de strings), lacunas (array de strings), duplicidades (array de strings), contradicoes (array de strings), proposta_biografica (string ou null), evidencias (string ou null), fontes (array de strings).
-Não coloque markdown no JSON.''';
 
     try {
       final response = await http
@@ -712,10 +690,9 @@ Não coloque markdown no JSON.''';
             },
             body: jsonEncode({
               'model': _model,
-              'messages': [
-                {'role': 'system', 'content': system},
-                {'role': 'user', 'content': contexto.toString()},
-              ],
+              'context_mode': 'memorial',
+              'memorial_id': memorialId,
+              'question': mensagem,
               'temperature': 0.4,
               'max_tokens': 800,
               'response_format': {'type': 'json_object'},

@@ -2,6 +2,10 @@
 
 ## Estado final
 
+Atualização desta etapa: a função evoluiu para a versão 6 para recuperar
+contexto autorizado no backend. Os detalhes de relacionamentos, histórico e
+conhecimento estão em `CURADOR_CONTEXTO_E_CONHECIMENTO.md`.
+
 O bloqueio Web foi reproduzido e corrigido no backend compartilhado. A causa
 comprovada era o preflight CORS: a Edge Function implantada recebia `OPTIONS`
 e retornava `405 Method not allowed`. O navegador, portanto, não chegava a
