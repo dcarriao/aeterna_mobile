@@ -99,6 +99,29 @@ O plano seguro é:
 Nenhuma mensagem foi reinserida. Nenhuma permissão, autoria, data ou associação
 foi inventada. LLM não foi usado para reconstrução.
 
+## Tentativa de execução autorizada
+
+Foi criada e aplicada a migration remota
+`20261212143012_curator_history_recovery_merge`, disponibilizando a função
+transacional `mesclar_historico_curador_memorial(bigint, jsonb)`. A função usa
+lock na linha do Memorial, preserva mensagens atuais, deduplica por papel e
+conteúdo e é idempotente.
+
+A execução do payload histórico foi interrompida antes do merge porque a
+transferência manual do JSON codificado apresentou corrupção de transporte. O
+banco rejeitou o payload antes da atualização. O staging temporário foi
+removido e a verificação posterior confirmou:
+
+- mensagens atuais: 5;
+- MD5 atual do JSON: `1e7df700d674b35f1677787949023cbd`;
+- staging residual: removido;
+- mensagens históricas aplicadas: 0.
+
+Portanto, a recuperação autorizada ainda não está concluída. Nenhuma mensagem
+foi alterada, duplicada ou eliminada durante a tentativa. O próximo passo
+seguro é executar a mesma função através de um cliente PostgreSQL/serviço
+interno que consiga transportar o dump sem reserialização manual.
+
 ## Caso Mimi
 
 Memorial: `memoriais.id=2`.

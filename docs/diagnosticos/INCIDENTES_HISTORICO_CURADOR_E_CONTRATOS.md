@@ -768,6 +768,19 @@ O backup também contém:
 Essa evidência permite recuperação seletiva das 30 mensagens ausentes, mas não
 autoriza sua aplicação sem aprovação específica do plano de merge.
 
+### Atualização após autorização
+
+A migration `20261212143012_curator_history_recovery_merge` foi aplicada e a
+função transacional foi disponibilizada. A primeira tentativa de carga foi
+interrompida antes do merge porque o payload codificado foi corrompido durante
+o transporte manual. O PostgreSQL rejeitou o payload; o staging temporário foi
+removido.
+
+Verificação posterior: o Memorial continua com 5 mensagens e MD5
+`1e7df700d674b35f1677787949023cbd`. Nenhum registro real foi alterado durante
+a tentativa. A recuperação continua pendente de um canal seguro de carga do
+dump para o banco.
+
 ## Addendum posterior: guardrails estruturais
 
 A migration remota `20261212043537_integrity_guardrails` foi aplicada sem
