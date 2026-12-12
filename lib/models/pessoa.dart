@@ -573,6 +573,7 @@ class PessoaRepository {
 
   static Future<void> limparVinculosMemoria(int memoriaId) async {
     if (!isConfigured) return;
+    await _exigirDonoMemoria(memoriaId);
     try {
       await _supabase
           .from('conteudo_permissoes')
@@ -603,7 +604,18 @@ class PessoaRepository {
     if (isCompartilhada != null) {
       data['visibilidade'] = isCompartilhada ? 'contatos' : 'privado';
     }
-    await _supabase.from('memorias').update(data).eq('id', memoriaId);
+    final updated = await _supabase
+        .from('memorias')
+        .update(data)
+        .eq('id', memoriaId)
+        .eq('usuario_id', usuarioId)
+        .select('id')
+        .maybeSingle();
+    if (updated == null) {
+      throw StateError(
+        'Memória não encontrada ou sem autorização para edição.',
+      );
+    }
   }
 
   static Future<String?> uploadFotoMemoria({
@@ -612,6 +624,7 @@ class PessoaRepository {
     required String nomeArquivo,
   }) async {
     if (!isConfigured) return null;
+    await _exigirDonoMemoria(memoriaId);
 
     final nomeSeguro = nomeArquivo.toLowerCase().replaceAll(
       RegExp(r'[^a-z0-9._-]'),
@@ -620,20 +633,44 @@ class PessoaRepository {
     final caminho =
         'usuario_$usuarioId/app_mobile/${DateTime.now().millisecondsSinceEpoch}_$nomeSeguro';
 
-    final reservation = await _supabase.rpc('billing_reserve_storage', params: {
-      'p_idempotency_key': 'foto:$caminho', 'p_bucket_id': 'fotos',
-      'p_object_path': caminho, 'p_reserved_bytes': bytes.length,
-    });
+    final reservation = await _supabase.rpc(
+      'billing_reserve_storage',
+      params: {
+        'p_idempotency_key': 'foto:$caminho',
+        'p_bucket_id': 'fotos',
+        'p_object_path': caminho,
+        'p_reserved_bytes': bytes.length,
+      },
+    );
     final reservationId = (reservation['id'] as num).toInt();
     try {
-      await _supabase.storage.from('fotos').uploadBinary(caminho, bytes,
-          fileOptions: FileOptions(contentType: nomeArquivo.endsWith('.png') ? 'image/png' : 'image/jpeg', upsert: false));
-      await _supabase.rpc('billing_confirm_storage', params: {
-        'p_reservation_id': reservationId, 'p_actual_bytes': bytes.length,
-        'p_content_type': nomeArquivo.endsWith('.png') ? 'image/png' : 'image/jpeg',
-      });
+      await _supabase.storage
+          .from('fotos')
+          .uploadBinary(
+            caminho,
+            bytes,
+            fileOptions: FileOptions(
+              contentType: nomeArquivo.endsWith('.png')
+                  ? 'image/png'
+                  : 'image/jpeg',
+              upsert: false,
+            ),
+          );
+      await _supabase.rpc(
+        'billing_confirm_storage',
+        params: {
+          'p_reservation_id': reservationId,
+          'p_actual_bytes': bytes.length,
+          'p_content_type': nomeArquivo.endsWith('.png')
+              ? 'image/png'
+              : 'image/jpeg',
+        },
+      );
     } catch (_) {
-      await _supabase.rpc('billing_release_storage', params: {'p_reservation_id': reservationId});
+      await _supabase.rpc(
+        'billing_release_storage',
+        params: {'p_reservation_id': reservationId},
+      );
       rethrow;
     }
 
@@ -661,6 +698,7 @@ class PessoaRepository {
 
   static Future<void> removerFotosDaMemoria(int memoriaId) async {
     if (!isConfigured) return;
+    await _exigirDonoMemoria(memoriaId);
     final vinculos = await _supabase
         .from('memoria_fotos')
         .select('foto_id, fotos(caminho_arquivo)')
@@ -683,6 +721,7 @@ class PessoaRepository {
     required String nomeArquivo,
   }) async {
     if (!isConfigured) return null;
+    await _exigirDonoMemoria(memoriaId);
 
     final nomeSeguro = nomeArquivo.toLowerCase().replaceAll(
       RegExp(r'[^a-z0-9._-]'),
@@ -691,18 +730,32 @@ class PessoaRepository {
     final caminho =
         'usuario_$usuarioId/app_mobile/${DateTime.now().millisecondsSinceEpoch}_$nomeSeguro';
 
-    final reservation = await _supabase.rpc('billing_reserve_storage', params: {
-      'p_idempotency_key': 'video:$caminho', 'p_bucket_id': 'fotos',
-      'p_object_path': caminho, 'p_reserved_bytes': bytes.length,
-    });
+    final reservation = await _supabase.rpc(
+      'billing_reserve_storage',
+      params: {
+        'p_idempotency_key': 'video:$caminho',
+        'p_bucket_id': 'fotos',
+        'p_object_path': caminho,
+        'p_reserved_bytes': bytes.length,
+      },
+    );
     final reservationId = (reservation['id'] as num).toInt();
     try {
-      await _supabase.storage.from('fotos').uploadBinary(caminho, bytes,
-          fileOptions: FileOptions(contentType: 'video/mp4', upsert: false));
-      await _supabase.rpc('billing_confirm_storage', params: {
-        'p_reservation_id': reservationId, 'p_actual_bytes': bytes.length,
-        'p_content_type': 'video/mp4',
-      });
+      await _supabase.storage
+          .from('fotos')
+          .uploadBinary(
+            caminho,
+            bytes,
+            fileOptions: FileOptions(contentType: 'video/mp4', upsert: false),
+          );
+      await _supabase.rpc(
+        'billing_confirm_storage',
+        params: {
+          'p_reservation_id': reservationId,
+          'p_actual_bytes': bytes.length,
+          'p_content_type': 'video/mp4',
+        },
+      );
 
       final publicUrl = StorageAccessService.normalizePath(caminho);
 
@@ -725,7 +778,12 @@ class PessoaRepository {
 
       return publicUrl;
     } catch (e) {
-      try { await _supabase.rpc('billing_release_storage', params: {'p_reservation_id': reservationId}); } catch (_) {}
+      try {
+        await _supabase.rpc(
+          'billing_release_storage',
+          params: {'p_reservation_id': reservationId},
+        );
+      } catch (_) {}
       print('[PessoaRepo] uploadVideoMemoria ERRO: $e');
       rethrow;
     }
@@ -733,6 +791,7 @@ class PessoaRepository {
 
   static Future<void> removerVideosDaMemoria(int memoriaId) async {
     if (!isConfigured) return;
+    await _exigirDonoMemoria(memoriaId);
     final vinculos = await _supabase
         .from('memoria_videos')
         .select('video_id, videos(caminho_arquivo)')
@@ -753,10 +812,10 @@ class PessoaRepository {
     final path = StorageAccessService.normalizePath(caminho);
     if (path.isEmpty) return;
     await _supabase.storage.from('fotos').remove([path]);
-    await _supabase.rpc('billing_delete_storage', params: {
-      'p_bucket_id': 'fotos',
-      'p_object_path': path,
-    });
+    await _supabase.rpc(
+      'billing_delete_storage',
+      params: {'p_bucket_id': 'fotos', 'p_object_path': path},
+    );
   }
 
   // ── USUÁRIO (Supabase pessoas) ──
@@ -1262,14 +1321,42 @@ class PessoaRepository {
         'usuario_$usuarioId/app_mobile/perfil_${DateTime.now().millisecondsSinceEpoch}_$nomeSeguro';
 
     try {
-      final contentType = nomeArquivo.endsWith('.png') ? 'image/png' : 'image/jpeg';
-      final reservation = await _supabase.rpc('billing_reserve_storage', params: {'p_idempotency_key': 'avatar:$caminho', 'p_bucket_id': 'fotos', 'p_object_path': caminho, 'p_reserved_bytes': bytes.length});
+      final contentType = nomeArquivo.endsWith('.png')
+          ? 'image/png'
+          : 'image/jpeg';
+      final reservation = await _supabase.rpc(
+        'billing_reserve_storage',
+        params: {
+          'p_idempotency_key': 'avatar:$caminho',
+          'p_bucket_id': 'fotos',
+          'p_object_path': caminho,
+          'p_reserved_bytes': bytes.length,
+        },
+      );
       final reservationId = (reservation['id'] as num).toInt();
       try {
-        await _supabase.storage.from('fotos').uploadBinary(caminho, bytes, fileOptions: FileOptions(contentType: contentType, upsert: false));
-        await _supabase.rpc('billing_confirm_storage', params: {'p_reservation_id': reservationId, 'p_actual_bytes': bytes.length, 'p_content_type': contentType});
+        await _supabase.storage
+            .from('fotos')
+            .uploadBinary(
+              caminho,
+              bytes,
+              fileOptions: FileOptions(contentType: contentType, upsert: false),
+            );
+        await _supabase.rpc(
+          'billing_confirm_storage',
+          params: {
+            'p_reservation_id': reservationId,
+            'p_actual_bytes': bytes.length,
+            'p_content_type': contentType,
+          },
+        );
       } catch (_) {
-        try { await _supabase.rpc('billing_release_storage', params: {'p_reservation_id': reservationId}); } catch (_) {}
+        try {
+          await _supabase.rpc(
+            'billing_release_storage',
+            params: {'p_reservation_id': reservationId},
+          );
+        } catch (_) {}
         rethrow;
       }
 
@@ -1301,6 +1388,7 @@ class PessoaRepository {
 
   static Future<void> excluirMemoriaCompleta(int memoriaId) async {
     if (!isConfigured) return;
+    await _exigirDonoMemoria(memoriaId);
     // 1. Remover fotos e mídias vinculadas
     await removerFotosDaMemoria(memoriaId);
     // 2. Remover vídeos vinculados
@@ -1308,7 +1396,30 @@ class PessoaRepository {
     // 3. Limpar vínculos de pessoas e compartilhamento
     await limparVinculosMemoria(memoriaId);
     // 4. Deletar o registro da memória em si
-    await _supabase.from('memorias').delete().eq('id', memoriaId);
+    final deleted = await _supabase
+        .from('memorias')
+        .delete()
+        .eq('id', memoriaId)
+        .eq('usuario_id', usuarioId)
+        .select('id')
+        .maybeSingle();
+    if (deleted == null) {
+      throw StateError(
+        'Memória não encontrada ou sem autorização para exclusão.',
+      );
+    }
+  }
+
+  static Future<void> _exigirDonoMemoria(int memoriaId) async {
+    final row = await _supabase
+        .from('memorias')
+        .select('id')
+        .eq('id', memoriaId)
+        .eq('usuario_id', usuarioId)
+        .maybeSingle();
+    if (row == null) {
+      throw StateError('Memória não encontrada ou sem autorização.');
+    }
   }
 
   /// Resultado honesto de "recuperar senha". SMTP do projeto NÃO está
@@ -1372,10 +1483,18 @@ class PessoaRepository {
     bool isCompartilhada,
   ) async {
     if (!isConfigured) return;
-    await _supabase
+    final updated = await _supabase
         .from('memorias')
         .update({'visibilidade': isCompartilhada ? 'contatos' : 'privado'})
-        .eq('id', memoriaId);
+        .eq('id', memoriaId)
+        .eq('usuario_id', usuarioId)
+        .select('id')
+        .maybeSingle();
+    if (updated == null) {
+      throw StateError(
+        'Memória não encontrada ou sem autorização para edição.',
+      );
+    }
   }
 
   // ── VÍNCULOS (Supabase conteudo_permissoes) ──
@@ -1402,8 +1521,9 @@ class PessoaRepository {
         map.putIfAbsent(memId, () => []).add(pessoaId);
       }
       return map;
-    } catch (_) {
-      return {};
+    } catch (e) {
+      print('[PessoaRepo] listar permissões ($papel) ERRO: $e');
+      rethrow;
     }
   }
 
@@ -1416,22 +1536,17 @@ class PessoaRepository {
     String papel,
   ) async {
     if (!isConfigured) return;
-    // Apaga e regrava SOMENTE o próprio papel — o outro conjunto fica
-    // intacto (antes, salvar compartilhamento apagava os participantes).
-    await _supabase
-        .from('conteudo_permissoes')
-        .delete()
-        .eq('conteudo_id', memoriaId)
-        .eq('tipo_conteudo', 'memoria')
-        .eq('papel', papel);
-    for (final pessoaId in pessoaIds) {
-      await _supabase.from('conteudo_permissoes').insert({
-        'tipo_conteudo': 'memoria',
-        'conteudo_id': memoriaId,
-        'pessoa_id': pessoaId,
-        'papel': papel,
-      });
+    if (pessoaIds.any((id) => id <= 0)) {
+      throw ArgumentError('Identidade inválida na lista de permissões.');
     }
+    await _supabase.rpc(
+      'substituir_permissoes_memoria',
+      params: {
+        'p_memoria_id': memoriaId,
+        'p_pessoa_ids': pessoaIds.toSet().toList(),
+        'p_papel': papel,
+      },
+    );
   }
 
   static Future<void> salvarVinculo(int memoriaId, List<int> pessoaIds) =>
@@ -1662,10 +1777,18 @@ class PessoaRepository {
     if (!isConfigured) return;
     final dateStr =
         '${data.year}-${data.month.toString().padLeft(2, '0')}-${data.day.toString().padLeft(2, '0')}';
-    await _supabase
+    final updated = await _supabase
         .from('memorias')
         .update({'data_evento': dateStr})
-        .eq('id', memoriaId);
+        .eq('id', memoriaId)
+        .eq('usuario_id', usuarioId)
+        .select('id')
+        .maybeSingle();
+    if (updated == null) {
+      throw StateError(
+        'Memória não encontrada ou sem autorização para edição.',
+      );
+    }
   }
 
   static Future<Map<int, DateTime>> carregarDatasMemorias() async {

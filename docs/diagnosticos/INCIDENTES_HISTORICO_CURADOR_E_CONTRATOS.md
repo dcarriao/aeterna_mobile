@@ -735,6 +735,61 @@ sucesso de persistencia.
 
 Nenhuma dessas pendencias foi resolvida com alteracao funcional ou de dados.
 
+## Addendum posterior: inspeção isolada do backup
+
+O dump descriptografado foi lido em ambiente temporário com `pg_restore`
+17.12, sem conexão ou restauração no banco operacional.
+
+O backup de 09/12 contém exatamente 35 mensagens no registro
+`memoriais.id=1`:
+
+- 17 mensagens humanas;
+- 18 respostas da IA;
+- biografia com 314 caracteres;
+- hash MD5 da biografia igual ao registro operacional atual:
+  `a8e14145d07ebf45b43cf04dde073f5a`.
+
+A comparação por hash de conteúdo mostrou que somente uma das cinco mensagens
+atuais coincide com uma mensagem do backup, na ordem 18 do backup. As outras
+quatro mensagens atuais não foram localizadas no dump de 09/12. Isso comprova
+que o snapshot operacional atual não é simplesmente a continuação final dos 35
+itens do backup; há uma divergência temporal/operacional que ainda não deve ser
+resolvida por merge automático.
+
+O backup também contém:
+
+- 7 sessões `curador_sessoes`;
+- 108 mensagens `curador_mensagens`;
+- 2 memórias da Mimi, IDs 37 e 38;
+- os vínculos de fotos dessas memórias;
+- a participação de Mimi na memória 37;
+- nenhuma participação registrada para a memória 38.
+
+Essa evidência permite recuperação seletiva das 30 mensagens ausentes, mas não
+autoriza sua aplicação sem aprovação específica do plano de merge.
+
+## Addendum posterior: guardrails estruturais
+
+A migration remota `20261212043537_integrity_guardrails` foi aplicada sem
+alterar dados. Ela criou:
+
+- trigger `proteger_historico_curador_memorial`, que rejeita atualização de
+  `conversa_curador` quando uma mensagem anterior foi removida;
+- RPC `substituir_permissoes_memoria(bigint, bigint[], text)`, limitada ao
+  proprietário e ao papel explícito, com substituição atômica de um único
+  papel.
+
+O Mobile passou a:
+
+- confirmar autoria e linha afetada ao editar, alterar visibilidade ou salvar a
+  data de uma memória;
+- exigir autoria antes de alterar/remover mídias ou excluir uma memória;
+- não tratar falha de leitura de permissões como coleção vazia;
+- usar a RPC atômica para participantes e compartilhamentos.
+
+Esses guardrails impedem novas perdas silenciosas, mas não recuperam as 30
+mensagens. A recuperação continua pendente de aprovação.
+
 ## Encaminhamento
 
 Este documento e o unico artefato a ser versionado nesta etapa. Nenhum arquivo
