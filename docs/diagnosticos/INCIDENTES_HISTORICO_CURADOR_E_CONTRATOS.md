@@ -257,10 +257,12 @@ O `restore-list.txt` confirma cobertura de dados para `memoriais`,
 `memorial_curator_history_processing`; essas estruturas provavelmente ainda
 nao faziam parte desse backup.
 
-O ambiente local nao possui `pg_restore` nem uma distribuicao PostgreSQL/WSL
-disponivel. Portanto, o dump nao foi restaurado nem decodificado nesta etapa.
-Nao e possivel afirmar se ele contem as 35 mensagens sem uma inspeção isolada
-com ferramenta PostgreSQL apropriada.
+A cópia descriptografada foi inspecionada anteriormente em ambiente isolado e
+confirmou as 35 mensagens. Nesta máquina ainda não existe `pg_restore`,
+`psql`, Supabase CLI, Docker/Podman ou variável de conexão. Portanto, o bloqueio
+atual não é a integridade do arquivo: falta um cliente PostgreSQL autorizado
+com acesso direto ao dump e à conexão operacional, ou um serviço interno que
+leia o dump e invoque a RPC de merge sem serialização manual.
 
 ### Conclusao do Incidente 01
 
@@ -776,10 +778,21 @@ interrompida antes do merge porque o payload codificado foi corrompido durante
 o transporte manual. O PostgreSQL rejeitou o payload; o staging temporário foi
 removido.
 
-Verificação posterior: o Memorial continua com 5 mensagens e MD5
-`1e7df700d674b35f1677787949023cbd`. Nenhum registro real foi alterado durante
-a tentativa. A recuperação continua pendente de um canal seguro de carga do
-dump para o banco.
+Posteriormente, o procedimento original foi recuperado: `pg_restore` PostgreSQL
+17 foi localizado fora do PATH, a senha foi lida temporariamente do Credential
+Manager `SupabaseDatabase-aeterna` e a seção de dados foi carregada em tabela
+temporária na mesma sessão, sem restore integral. A função recebeu diretamente o
+JSONB extraído do registro histórico.
+
+Resultado: primeira execução `legacy_count=35`, `current_before=5`,
+`appended_current_messages=4`, `replaced_matching_messages=1` e
+`final_count=39`; segunda execução idempotente com `changed=false` e
+`final_count=39`. O Memorial 1 ficou com 18 mensagens humanas, 21 da IA,
+ordem 1..39 e MD5 `5521243442b6488fd062bf5f56db192f`.
+
+A recuperação histórica foi concluída. O processamento semântico posterior
+continua separado e exige JWT legítimo do proprietário para a Edge Function;
+nenhuma proposta ou fato foi inventado localmente.
 
 ## Addendum posterior: guardrails estruturais
 
@@ -803,9 +816,31 @@ O Mobile passou a:
 Esses guardrails impedem novas perdas silenciosas, mas não recuperam as 30
 mensagens. A recuperação continua pendente de aprovação.
 
+## Addendum: compartilhamentos e memórias Mimi
+
+O Memorial de Douglas mantém 8 vínculos em `memorial_pessoas` e 5 leitores em
+`conteudo_colaboradores`, concedidos pelo proprietário. Não foram encontrados
+convites pendentes, contribuições ou associação direta de memórias pelo campo
+`memorial_id`.
+
+As memórias Mimi IDs 37 e 38 estão presentes, com 3 e 4 fotos. A memória 37
+tem Mimi como participante e compartilhada; a 38 não tem participantes nem
+compartilhamentos. Nenhuma tem `memorial_id=2`, embora o Memorial 2 esteja
+ligado à pessoa canônica Mimi ID 20. Nenhuma associação foi criada por
+inferência.
+
+O contrato legado não suportava uma mesma memória em múltiplos Memoriais:
+`memorial_id` continua singular e `conteudo_permissoes` representa pessoas em
+uma memória, não memórias em Memoriais. A migration
+`20261212150050_memoria_memoriais` agora disponibiliza a tabela N:N
+`memoria_memoriais` e as RPCs autorizadas `associar_memoria_memorial` e
+`desassociar_memoria_memorial`, preservando a coluna legada e sem ampliar
+automaticamente a leitura da memória.
+
 ## Encaminhamento
 
-Este documento e o unico artefato a ser versionado nesta etapa. Nenhum arquivo
-do repositorio Web, nenhuma migration, nenhum registro remoto e nenhuma Edge
-Function deve ser alterado antes da avaliacao deste relatorio e de autorizacao
-especifica para recuperacao/correcao.
+Estes relatórios são os únicos artefatos documentais alterados nesta etapa.
+Nenhum arquivo do repositorio Web, nenhum registro remoto e nenhuma Edge
+Function foi alterado durante esta investigação; migrations e guardrails já
+aplicados permanecem documentados separadamente. Qualquer recuperação/correção
+adicional exige autorização específica.

@@ -177,6 +177,8 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
 
       // 2. Listar memórias oficiais e cruzar os vínculos
       final todasMemorias = await _service.listarMemorias();
+      final memoriaIdsAssociadas =
+          await _service.listarIdsMemoriasDoMemorial(widget.memorial.id!);
       final vinculos = await PessoaRepository.listarVinculos();
       
       // Buscar pessoas com mesmo nome para cruzamento resiliente
@@ -195,7 +197,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         
         final matchesName = pessoasIds.any((id) => pessoasComMesmoNome.contains(id));
         
-        return matchesName;
+        return memoriaIdsAssociadas.contains(m.id) || matchesName;
       }).toList();
 
       // Papel do usuário logado neste memorial (dono é inferido separadamente
@@ -1219,6 +1221,83 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
   }
 
   // ── ABA 2: LEMBRANÇAS (Timeline Unificada) ──
+  Future<void> _gerenciarAssociacoesMemoria() async {
+    if (!_souDono || widget.memorial.id == null) return;
+
+    final memorias = await _service.listarMemorias();
+    final atuais = await _service.listarIdsMemoriasDoMemorial(widget.memorial.id!);
+    if (!mounted) return;
+
+    final selecionadas = atuais.intersection(
+      memorias.where((m) => m.id != null).map((m) => m.id!).toSet(),
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Memórias deste Memorial'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: memorias.isEmpty
+                  ? const Text('Você ainda não possui memórias para associar.')
+                  : ListView(
+                      shrinkWrap: true,
+                      children: memorias
+                          .where((m) => m.id != null)
+                          .map(
+                            (m) => CheckboxListTile(
+                              value: selecionadas.contains(m.id),
+                              title: Text(m.titulo.isEmpty ? 'Sem título' : m.titulo),
+                              subtitle: Text(m.criadaEm.toLocal().toString().split(' ').first),
+                              onChanged: (marcada) {
+                                setDialogState(() {
+                                  if (marcada == true) {
+                                    selecionadas.add(m.id!);
+                                  } else {
+                                    selecionadas.remove(m.id!);
+                                  }
+                                });
+                              },
+                            ),
+                          )
+                          .toList(),
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Salvar'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    final adicionadas = selecionadas.difference(atuais);
+    final removidas = atuais.difference(selecionadas);
+    for (final memoriaId in adicionadas) {
+      await _service.associarMemoriaAoMemorial(
+        memoriaId: memoriaId,
+        memorialId: widget.memorial.id!,
+      );
+    }
+    for (final memoriaId in removidas) {
+      await _service.desassociarMemoriaDoMemorial(
+        memoriaId: memoriaId,
+        memorialId: widget.memorial.id!,
+      );
+    }
+    if (mounted && (adicionadas.isNotEmpty || removidas.isNotEmpty)) {
+      await _carregarDados();
+    }
+  }
+
   Widget _buildAbaLembrancas(List<Contribuicao> aprovadas) {
     if (_carregandoLembrancas) {
       return const Center(child: CircularProgressIndicator(color: AppColors.roxo));
@@ -1301,9 +1380,19 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
           : null,
       body: ListView.builder(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 80),
-        itemCount: listaUnificada.length,
+        itemCount: listaUnificada.length + (_souDono ? 1 : 0),
         itemBuilder: (context, index) {
-          final item = listaUnificada[index];
+          if (_souDono && index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: OutlinedButton.icon(
+                onPressed: _gerenciarAssociacoesMemoria,
+                icon: const Icon(Icons.link),
+                label: const Text('Associar memórias existentes'),
+              ),
+            );
+          }
+          final item = listaUnificada[index - (_souDono ? 1 : 0)];
           return _buildCardTimeline(item);
         },
       ),

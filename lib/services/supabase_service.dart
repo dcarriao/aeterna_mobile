@@ -193,6 +193,59 @@ class SupabaseService {
     }).toList();
   }
 
+  /// Retorna as memórias formalmente associadas ao Memorial.
+  ///
+  /// A coluna legada `memorias.memorial_id` é incluída para compatibilidade,
+  /// sem ser alterada nem usada como substituta da associação N:N.
+  Future<Set<int>> listarIdsMemoriasDoMemorial(int memorialId) async {
+    if (!isConfigured) return <int>{};
+
+    final ids = <int>{};
+    final associacoes = await _client
+        .from('memoria_memoriais')
+        .select('memoria_id')
+        .eq('memorial_id', memorialId);
+    ids.addAll(
+      associacoes.map<int>((row) => (row['memoria_id'] as num).toInt()),
+    );
+
+    // A leitura da coluna legada respeita as políticas da própria memória.
+    final legadas = await _client
+        .from('memorias')
+        .select('id')
+        .eq('memorial_id', memorialId);
+    ids.addAll(legadas.map<int>((row) => (row['id'] as num).toInt()));
+    return ids;
+  }
+
+  Future<void> associarMemoriaAoMemorial({
+    required int memoriaId,
+    required int memorialId,
+  }) async {
+    if (!isConfigured) return;
+    await _client.rpc(
+      'associar_memoria_memorial',
+      params: {
+        'p_memoria_id': memoriaId,
+        'p_memorial_id': memorialId,
+      },
+    );
+  }
+
+  Future<void> desassociarMemoriaDoMemorial({
+    required int memoriaId,
+    required int memorialId,
+  }) async {
+    if (!isConfigured) return;
+    await _client.rpc(
+      'desassociar_memoria_memorial',
+      params: {
+        'p_memoria_id': memoriaId,
+        'p_memorial_id': memorialId,
+      },
+    );
+  }
+
   /// Busca memórias que OUTRAS contas compartilharam com o usuário logado.
   ///
   /// [vinculos] é o mapa `memoriaId -> {usuario_id, nome}` retornado por

@@ -336,6 +336,179 @@ Nenhuma nova chamada real ao LLM usando dados privados do Douglas foi feita
 nesta etapa. As chamadas reais da fixture anterior continuam documentadas em
 `CURADOR_CONTEXTO_E_CONHECIMENTO.md`.
 
+## Compartilhamentos e participantes
+
+O Memorial de Douglas preserva 8 vínculos em `memorial_pessoas` e 5 leitores em
+`conteudo_colaboradores`, todos concedidos pela pessoa proprietária. Não há
+convites pendentes nem associação direta de memórias por `memorial_id`.
+
+As pessoas compartilhadas são IDs 6, 8, 10, 11 e 12. As pessoas 6, 8 e 12
+possuem senha local e situação ativa; 10 e 11 permanecem pendentes sem senha.
+Nenhuma das cinco possui `auth_user_id` ou `auth_id`, compatível com o fluxo de
+identidade legada por senha local. Não foram recriados compartilhamentos.
+
+### Mimi
+
+Memorial 2 está ligado à pessoa canônica `pessoas.id=20`, tipo pet falecido.
+
+| Memória | Participantes | Compartilhados | Fotos | `memorial_id` |
+|---|---:|---:|---:|---:|
+| `Eu e a mimi` (37) | Mimi | Mimi | 3 | nulo |
+| `Mimi na cama` (38) | nenhum | nenhum | 4 | nulo |
+
+As duas memórias existem no banco atual e no backup. A primeira possui vínculo
+formal com Mimi em `conteudo_permissoes`; a segunda não possui participantes.
+Nenhuma foi associada automaticamente ao Memorial. Não há contribuições para
+essas duas memórias.
+
+Consulta direta confirmou que o participante e compartilhado da memória 37 é
+`pessoas.id=20`, nome `Mimi`, tipo `pet`, `falecido=true`; portanto corresponde
+à identidade canônica do Memorial 2. A memória 38 continua sem participante.
+
+O contrato remoto não suporta memória em múltiplos Memoriais: `memorias` possui
+`memorial_id` singular e `conteudo_permissoes` liga pessoas a memórias, não
+memórias a Memoriais. Essa capacidade permanece pendente de um contrato
+explícito.
+
+### Contrato N:N disponibilizado
+
+A migration remota `20261212150050_memoria_memoriais` criou:
+
+- `public.memoria_memoriais(memoria_id, memorial_id, criado_em)`;
+- PK composta `(memoria_id, memorial_id)`;
+- FKs para `memorias` e `memoriais`, com `ON DELETE CASCADE` somente sobre o
+  vínculo;
+- índice `(memorial_id, memoria_id)`;
+- backfill idempotente de `memorias.memorial_id` para a tabela nova;
+- RLS de leitura, inserção e remoção baseada no dono da memória ou do Memorial;
+- RPC `associar_memoria_memorial(bigint, bigint)`;
+- RPC `desassociar_memoria_memorial(bigint, bigint)`;
+- função `pessoa_pode_gerenciar_memoria_memorial(bigint, bigint)`.
+
+As RPCs usam `ON CONFLICT DO NOTHING`, não ampliam leitura da memória e não
+tocam em `conteudo_permissoes`, `conteudo_colaboradores`, fotos ou vídeos. A
+remoção exclui somente a linha de associação. O estado remoto após a migration
+foi validado com 0 associações legadas e 0 associações N:N.
+
+O Mobile agora expõe as operações em `SupabaseService` e disponibiliza ao
+proprietário do Memorial o botão “Associar memórias existentes”. O fluxo
+permite marcar e desmarcar memórias próprias; a edição é persistida somente
+pelas RPCs autorizadas.
+
+### Proteção administrativa
+
+`mesclar_historico_curador_memorial` possui execução apenas para `postgres` e
+`service_role`; não pode ser invocada por `anon` ou `authenticated`.
+
+O trigger de preservação, a RPC atômica de permissões e as validações de autoria
+do Mobile permanecem ativos. A tentativa manual anterior não alterou
+participantes, compartilhamentos ou associações; a recuperação posterior alterou
+somente `memoriais.id=1.conversa_curador` através da RPC transacional descrita
+abaixo.
+
+## Recuperação seletiva executada
+
+O procedimento autorizado foi concluído sem restore integral:
+
+1. O dump custom foi lido com `pg_restore` 17.12/17.2 localizados em
+   `C:\Program Files\PostgreSQL\17\bin`.
+2. A seção `TABLE DATA public.memoriais` foi carregada por `COPY` em uma tabela
+   temporária da mesma sessão PostgreSQL operacional; nenhum objeto operacional
+   foi restaurado.
+3. O registro `memoriais.id=1` foi passado diretamente como `jsonb` à função
+   `mesclar_historico_curador_memorial(bigint,jsonb)`.
+4. A senha veio temporariamente do Credential Manager target
+   `SupabaseDatabase-aeterna`, exclusivamente em `PGPASSWORD`; não foi exibida,
+   gravada ou redefinida.
+
+Resultado da primeira execução:
+
+```text
+changed=true
+legacy_count=35
+current_before=5
+appended_current_messages=4
+replaced_matching_messages=1
+final_count=39
+```
+
+Resultado da segunda execução com o mesmo payload:
+
+```text
+changed=false
+current_before=39
+final_count=39
+replaced_matching_messages=35
+```
+
+Validação final do Memorial 1: 39 mensagens, 18 humanas, 21 da IA, ordem de 1
+a 39, MD5 `5521243442b6488fd062bf5f56db192f`. As 35 mensagens do backup foram
+preservadas, a única sobreposição foi deduplicada e as quatro mensagens atuais
+sem correspondência foram mantidas.
+
+## Contratos de compartilhamento verificados
+
+O contrato efetivo para memórias usa `conteudo_permissoes` com
+`tipo_conteudo='memoria'` e papéis independentes:
+
+- `participante`: a pessoa aparece na memória;
+- `compartilhado`: a pessoa recebe acesso e pode receber push.
+
+Consulta remota encontrou 32 registros de participantes e 83 de compartilhados.
+Não há registros de memória em `conteudo_colaboradores`; esse contrato continua
+reservado ao compartilhamento de conteúdo polimórfico, incluindo Memoriais.
+
+No Mobile, `salvarVinculo` e `salvarCompartilhamento` chamam
+`substituir_permissoes_memoria`, que substitui somente o papel solicitado,
+deduplica IDs e exige que o chamador seja dono da memória. Assim, editar
+participantes não remove compartilhamentos, e editar compartilhamentos não
+remove participantes. Uma lista vazia revoga somente o papel correspondente.
+
+O contrato de contribuição é separado: a contribuição de memória usa
+`tipo_conteudo='memoria'` e `conteudo_id`; a moderação é feita pelo proprietário
+por `status` e `avaliado_por`. A investigação das memórias Mimi encontrou zero
+contribuições para os IDs 37 e 38. A remoção de compartilhamento não exclui
+memória, fotos, vídeos ou contribuições.
+
+## Requisitos funcionais ainda não homologados
+
+As implementações de sessão e mensagem existem no Mobile e no banco:
+`CuradorSessaoService` cria/retoma `curador_sessoes`, grava cada turno pela RPC
+`curador_salvar_mensagem`, lista mensagens por `curador_listar_mensagens` e
+finaliza por `curador_finalizar_sessao`. A consulta remota confirmou 7 sessões e
+108 mensagens persistidas, com contagens individuais por sessão. Isso comprova
+persistência estrutural, não homologação de dispositivo/JWT.
+
+Para o Memorial 1, existem agora 39 mensagens em `memoriais.conversa_curador`,
+mas não há sessões `curador_sessoes` vinculadas ao Memorial. O histórico
+recuperado é, portanto, continuidade do snapshot legado; não foi feita uma
+reconstrução artificial de sessões.
+
+As RPCs `curator_memorial_history_pending`, `curator_memorial_history_item` e
+`registrar_curator_history_extraction` estão implantadas e exigem o proprietário
+autenticado. O banco atualmente tem 0 registros em
+`memorial_curator_history_processing`, 0 propostas e 0 revisões para o Memorial
+1. A Edge Function `curator-ai` possui a ação `history_extraction`, que chama o
+LLM e registra a extração; ela não foi chamada sem JWT legítimo e não houve
+geração automática de proposta.
+
+As propostas biográficas possuem RPCs de criação, edição, aprovação e rejeição.
+As funções de aprovação, edição e rejeição validam `memorial.usuario_id` contra
+`pessoa_autenticada_id()` e registram revisão/aprovador. Não existe evidência de
+aprovação funcional em dispositivo nesta etapa.
+
+O catálogo de relacionamentos permanece autenticado pelo fluxo existente; a
+consulta remota confirmou 28 tipos ativos. A criação/edição efetiva de memória,
+a leitura autenticada desse catálogo e a homologação operacional de comentários
+e moderação ainda exigem uma sessão de usuário real em dispositivo ou cliente
+autenticado. `flutter test` e `flutter analyze` não substituem essa evidência.
+
+As associações N:N já são consumidas pela tela de Memorial: memórias formais
+associadas aparecem em Lembranças, sem ampliar autorização de leitura. Home,
+Galeria, Timeline e contadores ainda usam seus fluxos próprios de memória e
+permissão; não foi afirmado que todos esses agregadores já consultam a nova
+tabela, pois isso requer homologação funcional específica.
+
 ## Pendências e riscos
 
 1. Criar backup PostgreSQL atualizado quando houver conexão oficial disponível.
@@ -351,6 +524,10 @@ nesta etapa. As chamadas reais da fixture anterior continuam documentadas em
 7. O contrato de narrativa consolidada versionada ainda não existe como ciclo
    separado; a biografia vigente continua sendo o campo único
    `memoriais.biografia`.
+8. O processamento semântico das mensagens humanas recuperadas ainda depende
+   de uma sessão JWT legítima do proprietário para chamar a Edge Function e do
+   segredo OpenAI já configurado no ambiente Edge; não foi gerado fato ou
+   proposta por inferência local.
 
 ## Encaminhamento técnico para o Chat Web
 
@@ -374,6 +551,12 @@ O Web deve:
 - manter participação, leitura, edição, contribuição e compartilhamento como
   permissões independentes;
 - não associar memórias ao Memorial Mimi por título, texto ou foto;
+- usar `memoria_memoriais` e as RPCs de associação para múltiplos Memoriais;
+- não tratar associação a Memorial como autorização de leitura da memória;
+- preservar `memorias.memorial_id` sem sincronizá-lo de volta para uma única
+  associação quando houver múltiplos vínculos;
+- manter a recuperação histórica como fonte de fatos, sem tratá-la como
+  aprovação automática ou substituir a biografia vigente;
 - não processar as 30 mensagens recuperáveis sem autorização do proprietário.
 
 Nenhum arquivo Web foi modificado. A alteração local que remove persistência e
