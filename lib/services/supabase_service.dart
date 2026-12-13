@@ -726,6 +726,27 @@ class SupabaseService {
     }
   }
 
+  /// Recupera os dois contratos históricos sem mesclar suas origens.
+  /// O RPC aplica a permissão do memorial e só retorna sessões modernas do
+  /// participante autenticado.
+  Future<Map<String, dynamic>> carregarHistoricoCuradorMemorial(
+    int memorialId,
+  ) async {
+    if (!isConfigured) {
+      return const {'version': 1, 'legacy': [], 'modern_sessions': []};
+    }
+    try {
+      final data = await _client.rpc(
+        'curator_memorial_history_bundle',
+        params: {'p_memorial_id': memorialId},
+      );
+      if (data is Map) return Map<String, dynamic>.from(data);
+    } catch (e) {
+      print('Erro ao carregar bundle histórico memorial $memorialId: $e');
+    }
+    return const {'version': 1, 'legacy': [], 'modern_sessions': []};
+  }
+
   /// Persiste o histórico compartilhado do Curador no memorial (não por usuário).
   Future<void> salvarConversaCuradorMemorial(
     int memorialId,

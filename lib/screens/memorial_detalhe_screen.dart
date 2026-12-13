@@ -132,8 +132,53 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
         : '${dados['nome'] ?? ''} ${dados['sobrenome'] ?? ''}'.trim();
 
     List<Map<String, String>> historico = const [];
+    List<Map<String, String>> historicoModerno = const [];
     if (memorialId != null && _service.isConfigured) {
-      historico = await _service.carregarConversaCuradorMemorial(memorialId);
+      final bundle = await _service.carregarHistoricoCuradorMemorial(
+        memorialId,
+      );
+      final legacy = bundle['legacy'];
+      if (legacy is List) {
+        historico = legacy
+            .whereType<Map>()
+            .map(
+              (item) => {
+                'role': '${item['role'] ?? ''}',
+                'content': '${item['content'] ?? ''}',
+                if (item['autor_id'] != null)
+                  'usuario_id': '${item['autor_id']}',
+                if (item['autor_nome'] != null)
+                  'usuario_nome': '${item['autor_nome']}',
+                'historico_origem': 'legado',
+              },
+            )
+            .where(
+              (item) => item['role']!.isNotEmpty && item['content']!.isNotEmpty,
+            )
+            .toList();
+      }
+      final sessions = bundle['modern_sessions'];
+      if (sessions is List) {
+        historicoModerno = sessions
+            .whereType<Map>()
+            .expand((session) {
+              final messages = session['messages'];
+              if (messages is! List) return const <Map<String, String>>[];
+              return messages.whereType<Map>().map(
+                (item) => {
+                  'role': '${item['role'] ?? ''}',
+                  'content': '${item['content'] ?? ''}',
+                  if (item['autor_id'] != null)
+                    'usuario_id': '${item['autor_id']}',
+                  'historico_origem': 'sessao:${session['session_id']}',
+                },
+              );
+            })
+            .where(
+              (item) => item['role']!.isNotEmpty && item['content']!.isNotEmpty,
+            )
+            .toList();
+      }
     }
 
     if (!mounted) return;
@@ -144,10 +189,14 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
       _historicoCompleto
         ..clear()
         ..addAll(historico.isNotEmpty ? historico : [welcome]);
-      // UI limpa a cada abertura: só boas-vindas (modelo já tem o histórico).
+      // A UI preserva a origem e mostra ambos os históricos sem regravá-los.
       _conversaUi
         ..clear()
-        ..add(Map<String, String>.from(welcome));
+        ..addAll([
+          ...historico,
+          ...historicoModerno,
+          if (historico.isEmpty && historicoModerno.isEmpty) welcome,
+        ]);
       _carregandoConversa = false;
     });
 
@@ -2020,6 +2069,22 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (msg['historico_origem'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            msg['historico_origem'] == 'legado'
+                                ? 'Histórico legado'
+                                : 'Sessão moderna',
+                            style: TextStyle(
+                              color: isMe
+                                  ? Colors.white.withOpacity(0.65)
+                                  : const Color(0xFF8A8192),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       if (isMe && autor != null && autor.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
