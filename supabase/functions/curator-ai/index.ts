@@ -109,14 +109,22 @@ function buildHistoryExtractionMessages(
 function buildSessionMessages(
   context: Record<string, unknown>,
   persisted: Array<Record<string, unknown>>,
+  operationMode = 'question',
 ) {
   const memorialContext = (context.memorial_context ?? {}) as Record<string, unknown>;
+  const semantic = (memorialContext.contrato_semantico ?? {}) as Record<string, unknown>;
   const messages = buildMemorialMessages(memorialContext, '');
   messages.pop();
   messages.push({
     role: 'system',
     content:
-      'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. Considere a última mensagem humana como fonte de fatos: se ela afirmar qualquer acontecimento biográfico concreto, com pessoa, data, lugar, atividade ou relação, e esse fato não estiver nas fontes aprovadas, proposta_biografica NÃO pode ser null. Nesse caso, use um objeto com texto ou acontecimento e evidencias; não exija que o participante formule uma pergunta. Use null somente quando a mensagem não trouxer nenhum fato biográfico novo.',
+      `Contrato semantico estruturado: ${JSON.stringify(semantic)}\n` +
+      `Modo da operacao: ${operationMode}.\n` +
+      'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. ' +
+      'Distinga usuario autenticado, autor original, narrador, participantes, pessoas mencionadas e executor de ações. Participante não implica autoria nem executor. ' +
+      'Respostas anteriores da IA, reclamações sobre a ferramenta e instruções editoriais não são evidência factual. ' +
+      'No modo narrativa, escreva somente a lembrança na perspectiva declarada; não inclua título, identificadores, IDs ou metadados administrativos no corpo. ' +
+      'Considere a última mensagem humana como fonte de fatos: se ela afirmar qualquer acontecimento biográfico concreto, com pessoa, data, lugar, atividade ou relação, e esse fato não estiver nas fontes aprovadas, proposta_biografica NÃO pode ser null. Nesse caso, use um objeto com texto ou acontecimento e evidencias; não exija que o participante formule uma pergunta. Use null somente quando a mensagem não trouxer nenhum fato biográfico novo.',
   });
   for (const item of persisted) {
     const role = text(item.role);
@@ -238,6 +246,7 @@ serve(async (req) => {
   const sessionId = Number(payload.session_id);
   const operationKey = text(payload.operation_key ?? payload.idempotency_key);
   const sessionContent = text(payload.content);
+  const operationMode = text(payload.operation_mode) || 'question';
   const isSessionOperation = Number.isInteger(sessionId) && sessionId > 0 && operationKey.length > 0 && sessionContent.length > 0;
   if (isSessionOperation) {
     if (!service) return json({ error: 'service unavailable' }, 503, origin);
@@ -286,7 +295,7 @@ serve(async (req) => {
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
           body: JSON.stringify({
             model: typeof payload.model === 'string' ? payload.model : 'gpt-4o-mini',
-            messages: buildSessionMessages(contextData, persistedMessages),
+            messages: buildSessionMessages(contextData, persistedMessages, operationMode),
             response_format: { type: 'json_object' },
             temperature: 0.2,
             max_tokens: typeof payload.max_tokens === 'number' ? payload.max_tokens : 900,

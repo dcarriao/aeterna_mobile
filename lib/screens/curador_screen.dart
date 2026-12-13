@@ -221,14 +221,8 @@ class _CuradorScreenState extends State<CuradorScreen> {
       _carregandoPergunta = true;
     });
 
-    // Adiciona a primeira mensagem do usuário (a memória inicial).
+    // O primeiro turno será persistido atomicamente pela operação moderna.
     if (widget.contextoOriginal.trim().isNotEmpty) {
-      await _sessaoService.adicionarMensagem(
-        sessaoId: sessaoId,
-        role: CuradorMensagemRole.user,
-        conteudo: widget.contextoOriginal,
-        tipo: CuradorMensagemTipo.inicial,
-      );
       _historico.add(
         CuradorMensagem(
           sessaoId: sessaoId,
@@ -240,7 +234,7 @@ class _CuradorScreenState extends State<CuradorScreen> {
       );
     }
 
-    await _gerarProximaPergunta();
+    await _gerarProximaPergunta(conteudo: widget.contextoOriginal.trim());
   }
 
   Future<void> _carregarContextoComplemento() async {
@@ -278,27 +272,16 @@ class _CuradorScreenState extends State<CuradorScreen> {
     }
   }
 
-  Future<void> _gerarProximaPergunta() async {
+  Future<void> _gerarProximaPergunta({String? conteudo}) async {
     if (_sessaoId == null) return;
     setState(() => _carregandoPergunta = true);
 
-    final resposta = await _legacyService.proximaPerguntaAdaptativa(
-      contextoInicial: widget.contextoOriginal,
-      titulo: widget.complementoMemoriaId != null
-          ? 'Complemento de história'
-          : widget.titulo,
-      dataMemoria: widget.dataMemoria ?? _dataMemoriaCarregada,
-      categoria: widget.categoria ?? _categoriaCarregada,
-      pessoas: widget.pessoas ?? _pessoasCarregadas ?? const [],
-      historico: _historico
-          .map(
-            (m) => CuradorMensagemDTO(
-              role: m.role.valor,
-              conteudo: m.conteudo,
-              tipo: m.tipo?.name,
-            ),
-          )
-          .toList(),
+    final resposta = await _legacyService.executarOperacaoSessao(
+      sessaoId: _sessaoId!,
+      operationKey: 'mobile:$_sessaoId:turn:${_historico.length}',
+      conteudo: (conteudo == null || conteudo.isEmpty)
+          ? '[INICIO_DA_SESSAO]'
+          : conteudo,
     );
 
     if (resposta == null) {
@@ -318,7 +301,10 @@ class _CuradorScreenState extends State<CuradorScreen> {
       return;
     }
 
-    _persistirPerguntaIA(resposta.pergunta, resposta.deveEncerrar);
+    _persistirPerguntaIA(
+      resposta.resposta,
+      _ehDespedidaDaIa(resposta.resposta),
+    );
   }
 
   Future<void> _persistirPerguntaIA(String pergunta, bool deveEncerrar) async {
@@ -433,22 +419,13 @@ class _CuradorScreenState extends State<CuradorScreen> {
       _controller.clear();
       _solicitandoFinalizacao = false;
     });
-    await _sessaoService.adicionarMensagem(
-      sessaoId: sessaoId,
-      role: CuradorMensagemRole.user,
-      conteudo: texto,
-      tipo: intencaoEncerrar
-          ? CuradorMensagemTipo.fechamento
-          : CuradorMensagemTipo.resposta,
-    );
-
     // Farewell do usuário OU IA já pediu encerrar → vai para preview,
     // NÃO gera mais uma pergunta/despedida (evita loop "Tchau!").
     if (intencaoEncerrar || _deveEncerrar) {
       await _confirmarEncerramento();
       return;
     }
-    await _gerarProximaPergunta();
+    await _gerarProximaPergunta(conteudo: texto);
   }
 
   Future<void> _confirmarEncerramento() async {
@@ -493,6 +470,20 @@ class _CuradorScreenState extends State<CuradorScreen> {
     )) {
       if (_ehMetaDaFerramenta(m.conteudo)) continue;
       respostas[m.ordem.toString()] = m.conteudo;
+    }
+    if (_legacyService.isConfigured &&
+        _sessaoId != null &&
+        respostas.isNotEmpty) {
+      final moderna = await _legacyService.executarOperacaoSessao(
+        sessaoId: _sessaoId!,
+        operationKey: 'mobile:$_sessaoId:narrativa',
+        conteudo: '[GERAR_NARRATIVA]',
+        operationMode: 'narrative',
+      );
+      if (moderna != null && moderna.resposta.trim().isNotEmpty && mounted) {
+        setState(() => _narrativa = moderna.resposta.trim());
+        return;
+      }
     }
     if (_legacyService.isConfigured && respostas.isNotEmpty) {
       final resultado = await _legacyService.gerarNarrativa(
@@ -1142,18 +1133,23 @@ class _CuradorScreenState extends State<CuradorScreen> {
               child: OutlinedButton(
                 onPressed: () async {
                   if (_sessaoId != null) {
-                    await _sessaoService.adicionarMensagem(
-                      sessaoId: _sessaoId!,
-                      role: CuradorMensagemRole.user,
-                      conteudo: 'Sim, mais um detalhe.',
-                      tipo: CuradorMensagemTipo.resposta,
+                    _historico.add(
+                      CuradorMensagem(
+                        sessaoId: _sessaoId!,
+                        role: CuradorMensagemRole.user,
+                        conteudo: 'Sim, mais um detalhe.',
+                        ordem: _historico.length + 1,
+                        tipo: CuradorMensagemTipo.resposta,
+                      ),
                     );
                   }
                   setState(() {
                     _solicitandoFinalizacao = false;
                     _deveEncerrar = false;
                   });
-                  await _gerarProximaPergunta();
+                  await _gerarProximaPergunta(
+                    conteudo: 'Sim, mais um detalhe.',
+                  );
                 },
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.roxo,

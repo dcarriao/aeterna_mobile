@@ -716,6 +716,51 @@ class LegacyCuratorService {
     }
   }
 
+  /// Executa um turno pela sessão moderna, com persistência idempotente no
+  /// backend. O conteúdo enviado é a fala do autor, não um prompt montado no
+  /// cliente.
+  Future<CuradorTurnoResult?> executarOperacaoSessao({
+    required int sessaoId,
+    required String operationKey,
+    required String conteudo,
+    String operationMode = 'question',
+  }) async {
+    if (!isConfigured) return null;
+    try {
+      final response = await http
+          .post(
+            Uri.parse(_baseUrl),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $_apiKey',
+            },
+            body: jsonEncode({
+              'model': _model,
+              'session_id': sessaoId,
+              'operation_key': operationKey,
+              'content': conteudo,
+              'operation_mode': operationMode,
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final raw = data['raw_response'];
+      if (raw is String && raw.trim().isNotEmpty) {
+        return CuradorTurnoResult.fromJson(
+          jsonDecode(raw) as Map<String, dynamic>,
+        );
+      }
+      final responseText = data['response'];
+      if (responseText is String && responseText.trim().isNotEmpty) {
+        return CuradorTurnoResult.fromJson({'resposta': responseText});
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
   List<String> _parseToStringList(dynamic value) {
     if (value is List) {
       return value.map((e) => e.toString()).toList();
