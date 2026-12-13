@@ -485,23 +485,9 @@ class _CuradorScreenState extends State<CuradorScreen> {
         return;
       }
     }
-    if (_legacyService.isConfigured && respostas.isNotEmpty) {
-      final resultado = await _legacyService.gerarNarrativa(
-        widget.contextoOriginal,
-        widget.titulo,
-        respostas,
-      );
-      if (resultado != null && mounted) {
-        setState(() => _narrativa = resultado);
-        return;
-      }
-    }
     if (mounted) {
       setState(() {
-        _narrativa = const MotorPerguntas().montarNarrativa(
-          widget.contextoOriginal,
-          respostas,
-        );
+        _narrativa = _montarContextoEnriquecido();
       });
     }
   }

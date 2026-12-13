@@ -113,17 +113,29 @@ function buildSessionMessages(
 ) {
   const memorialContext = (context.memorial_context ?? {}) as Record<string, unknown>;
   const semantic = (memorialContext.contrato_semantico ?? {}) as Record<string, unknown>;
+  const session = (context.session ?? {}) as Record<string, unknown>;
+  let knowledge: Record<string, unknown> = {};
+  try {
+    const parsedContext = JSON.parse(text(session.contexto_atual));
+    if (parsedContext && typeof parsedContext === 'object' && !Array.isArray(parsedContext)) {
+      knowledge = parsedContext as Record<string, unknown>;
+    }
+  } catch (_) {}
   const messages = buildMemorialMessages(memorialContext, '');
   messages.pop();
+  const narrativeMode = operationMode === 'narrative';
   messages.push({
     role: 'system',
     content:
       `Contrato semantico estruturado: ${JSON.stringify(semantic)}\n` +
+      `Conhecimento acumulado autorizado: ${JSON.stringify(knowledge)}\n` +
       `Modo da operacao: ${operationMode}.\n` +
-      'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. ' +
+      (narrativeMode
+        ? 'Retorne apenas JSON válido com a chave resposta. Redija uma narrativa natural usando prioritariamente o conhecimento acumulado e a narrativa original. Preserve a perspectiva registrada. Organize e melhore a linguagem, mas não invente fatos, sentimentos, diálogos, ações, ambientes ou circunstâncias. Instruções editoriais autorizadas orientam a forma, não são fatos. '
+        : 'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, conhecimento, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. Atualize conhecimento somente com fatos afirmados pelo autor ou fontes autorizadas; mantenha correções e perspectiva sem transformar inferências em fatos. ') +
       'Distinga usuario autenticado, autor original, narrador, participantes, pessoas mencionadas e executor de ações. Participante não implica autoria nem executor. ' +
       'Respostas anteriores da IA, reclamações sobre a ferramenta e instruções editoriais não são evidência factual. ' +
-      'No modo narrativa, escreva somente a lembrança na perspectiva declarada; não inclua título, identificadores, IDs ou metadados administrativos no corpo. ' +
+      (narrativeMode ? 'Não inclua título, identificadores, IDs ou metadados administrativos no corpo. ' : '') +
       'Considere a última mensagem humana como fonte de fatos: se ela afirmar qualquer acontecimento biográfico concreto, com pessoa, data, lugar, atividade ou relação, e esse fato não estiver nas fontes aprovadas, proposta_biografica NÃO pode ser null. Nesse caso, use um objeto com texto ou acontecimento e evidencias; não exija que o participante formule uma pergunta. Use null somente quando a mensagem não trouxer nenhum fato biográfico novo.',
   });
   for (const item of persisted) {
@@ -136,12 +148,15 @@ function buildSessionMessages(
   return messages;
 }
 
-function parseSessionResponse(raw: string) {
+function parseSessionResponse(raw: string, narrativeMode = false) {
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     return {
-      response: text(parsed.resposta) || raw,
+      response: text(parsed.resposta) || (narrativeMode ? '' : raw),
       fact: proposalFact(parsed.proposta_biografica),
+      knowledge: parsed.conhecimento && typeof parsed.conhecimento === 'object'
+        ? parsed.conhecimento as Record<string, unknown>
+        : null,
       evidencias: text(parsed.evidencias) || null,
       fontes: Array.isArray(parsed.fontes) ? parsed.fontes : [],
       perguntas: Array.isArray(parsed.perguntas_complementares) ? parsed.perguntas_complementares : [],
@@ -160,6 +175,60 @@ function parseSessionResponse(raw: string) {
       duplicidades: [],
       contradicoes: [],
     };
+  }
+}
+
+function mergeKnowledge(previous: unknown, incoming: unknown): Record<string, unknown> | null {
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return null;
+  const next = incoming as Record<string, unknown>;
+  if (Object.keys(next).length === 0) return null;
+  const base = previous && typeof previous === 'object' && !Array.isArray(previous)
+    ? { ...(previous as Record<string, unknown>) }
+    : {};
+
+  for (const [key, value] of Object.entries(next)) {
+    if (value === null || value === undefined) continue;
+    if (Array.isArray(value)) {
+      if (value.length === 0) continue;
+      const existing = Array.isArray(base[key]) ? base[key] as unknown[] : [];
+      base[key] = [...existing, ...value];
+      continue;
+    }
+    if (typeof value === 'object') {
+      if (Object.keys(value as Record<string, unknown>).length === 0) continue;
+      base[key] = { ...(typeof base[key] === 'object' && base[key] !== null ? base[key] as Record<string, unknown> : {}), ...(value as Record<string, unknown>) };
+      continue;
+    }
+    if (String(value).trim()) base[key] = value;
+  }
+
+  const corrections = Array.isArray(next.correcoes) ? next.correcoes : [];
+  if (corrections.length > 0 && Array.isArray(base.fatos)) {
+    const facts = [...base.fatos as unknown[]];
+    for (const correction of corrections) {
+      if (!correction || typeof correction !== 'object') continue;
+      const item = correction as Record<string, unknown>;
+      const remove = text(item.remove);
+      const replacement = text(item.substitui);
+      if (remove) {
+        base.fatos = facts.filter((fact) => !text(fact).includes(remove));
+      }
+      if (replacement) {
+        const currentFacts = Array.isArray(base.fatos) ? base.fatos as unknown[] : [];
+        base.fatos = [...currentFacts, replacement];
+      }
+    }
+  }
+  return Object.keys(base).length > 0 ? base : null;
+}
+
+function sessionContextValue(context: Record<string, unknown>): unknown {
+  const session = (context.session ?? {}) as Record<string, unknown>;
+  try {
+    const value = JSON.parse(text(session.contexto_atual));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch (_) {
+    return null;
   }
 }
 
@@ -269,7 +338,7 @@ serve(async (req) => {
     }
     const existingAssistant = snapshot.messages.find((message) => text(message.role) === 'assistant');
     let rawResponse = existingAssistant ? text(existingAssistant.conteudo) : '';
-    let parsed = rawResponse ? parseSessionResponse(rawResponse) : null;
+    let parsed = rawResponse ? parseSessionResponse(rawResponse, operationMode === 'narrative') : null;
 
     if (!rawResponse && initialState !== 'processamento_pendente') {
       const sessionContext = await supabase.rpc('curator_sessao_contexto', { p_sessao_id: sessionId });
@@ -289,6 +358,7 @@ serve(async (req) => {
       if (!apiKey) return json({ error: 'service unavailable' }, 503, origin);
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 25_000);
+      const llmStartedAt = Date.now();
       try {
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
@@ -307,14 +377,32 @@ serve(async (req) => {
           await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: `llm_${response.status}`, p_retryable: response.status >= 500 || response.status === 429 });
           return json({ error: 'llm_failed', operation_id: operationId }, response.status >= 500 || response.status === 429 ? 502 : 400, origin);
         }
-        const completion = JSON.parse(body) as { choices?: Array<{ message?: { content?: string } }> };
+        const completion = JSON.parse(body) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } };
         rawResponse = completion.choices?.[0]?.message?.content ?? '';
+        console.log(JSON.stringify({
+          event: 'curator_llm_metrics',
+          operation_id: operationId,
+          mode: operationMode,
+          latency_ms: Date.now() - llmStartedAt,
+          prompt_tokens: completion.usage?.prompt_tokens ?? null,
+          completion_tokens: completion.usage?.completion_tokens ?? null,
+          total_tokens: completion.usage?.total_tokens ?? null,
+        }));
         if (!rawResponse) throw new Error('llm_empty_response');
       } catch (error) {
         await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: error instanceof Error ? error.message : 'llm_unavailable', p_retryable: true });
         return json({ error: 'llm_unavailable', operation_id: operationId }, 502, origin);
       } finally {
         clearTimeout(timeout);
+      }
+      const turn = parseSessionResponse(rawResponse, operationMode === 'narrative');
+      if (operationMode === 'narrative' && !turn.response) {
+        await service.rpc('curator_mark_operation_failure', {
+          p_operation_id: operationId,
+          p_error_code: 'narrative_response_empty',
+          p_retryable: true,
+        });
+        return json({ error: 'narrative_response_empty', operation_id: operationId }, 422, origin);
       }
       const persisted = await service.rpc('curator_persist_ai_response', {
         p_operation_id: operationId,
@@ -324,16 +412,26 @@ serve(async (req) => {
       if (persisted.error) {
         return json({ error: 'assistant_persistence_failed', operation_id: operationId }, 500, origin);
       }
+      if (operationMode !== 'narrative' && turn.knowledge) {
+        const previousContext = sessionContextValue(contextData);
+        const merged = mergeKnowledge(previousContext, turn.knowledge);
+        if (merged) {
+          await service
+            .from('curador_sessoes')
+            .update({ contexto_atual: JSON.stringify(merged) })
+            .eq('id', sessionId);
+        }
+      }
     }
 
     if (!rawResponse) return json({ error: 'operation_response_unavailable', operation_id: operationId }, 409, origin);
+    parsed = parseSessionResponse(rawResponse, operationMode === 'narrative');
     const registered = await registerOperationResult(service, operationId, rawResponse);
     if (registered.error) {
       await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: 'biographical_processing_failed', p_retryable: true });
       return json({ error: 'biographical_processing_failed', operation_id: operationId }, 500, origin);
     }
     snapshot = await getOperationSnapshot(service, operationId);
-    parsed = parseSessionResponse(rawResponse);
     return json({
       operation_id: operationId,
       session_id: sessionId,
