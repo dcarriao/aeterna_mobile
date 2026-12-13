@@ -9,6 +9,7 @@ import '../models/memoria.dart';
 import '../models/memoria_relacionamento.dart';
 import '../models/pending_memory.dart';
 import '../models/pessoa.dart';
+import '../curador/curador_fallback.dart';
 import '../curador/perguntas.dart';
 import '../services/curador_sessao_service.dart';
 import '../services/legacy_curator_service.dart';
@@ -494,17 +495,13 @@ class _CuradorScreenState extends State<CuradorScreen> {
 
   String _montarContextoEnriquecido() {
     if (_narrativa != null && _narrativa!.isNotEmpty) return _narrativa!;
-    final buffer = StringBuffer();
-    buffer.writeln(widget.contextoOriginal);
-    buffer.writeln();
-    for (final m in _historico.where(
-      (m) => m.role == CuradorMensagemRole.user,
-    )) {
-      if (_ehMetaDaFerramenta(m.conteudo)) continue;
-      buffer.writeln(m.conteudo);
-      buffer.writeln();
-    }
-    return buffer.toString().trim();
+    return montarContextoEnriquecidoFallback(
+      widget.contextoOriginal,
+      _historico
+          .where((m) => m.role == CuradorMensagemRole.user)
+          .map((m) => m.conteudo)
+          .where((conteudo) => !_ehMetaDaFerramenta(conteudo)),
+    );
   }
 
   bool _ehMetaDaFerramenta(String texto) {

@@ -1,5 +1,10 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  mergeKnowledge,
+  parseSessionResponse,
+  sessionContextValue,
+} from './curator_semantics.mjs';
 
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
@@ -49,17 +54,6 @@ function json(data: unknown, status = 200, origin: string | null = null) {
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
-}
-
-function proposalFact(value: unknown): string {
-  const direct = text(value);
-  if (direct) return direct;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
-  const proposal = value as Record<string, unknown>;
-  const fact = text(proposal.fact) || text(proposal.texto) || text(proposal.acontecimento) || text(proposal.descricao);
-  if (!fact) return '';
-  const year = text(proposal.ano) || text(proposal.year);
-  return year && !fact.includes(year) ? `${fact} (${year})` : fact;
 }
 
 function buildMemorialMessages(context: Record<string, unknown>, question: string) {
@@ -131,12 +125,14 @@ function buildSessionMessages(
       `Conhecimento acumulado autorizado: ${JSON.stringify(knowledge)}\n` +
       `Modo da operacao: ${operationMode}.\n` +
       (narrativeMode
-        ? 'Retorne apenas JSON válido com a chave resposta. Redija uma narrativa natural usando prioritariamente o conhecimento acumulado e a narrativa original. Preserve a perspectiva registrada. Organize e melhore a linguagem, mas não invente fatos, sentimentos, diálogos, ações, ambientes ou circunstâncias. Instruções editoriais autorizadas orientam a forma, não são fatos. '
+        ? 'Retorne apenas JSON válido com a chave resposta. Você atua como editor literário de uma história real, não como autor de ficção. Tenha liberdade linguística para organizar, conectar e tornar o texto natural, mas não tenha liberdade factual: use somente informações efetivamente relatadas ou presentes nas fontes autorizadas. Preserve a identidade do narrador, a perspectiva narrativa, a identidade dos participantes, a atribuição correta das ações, as correções explícitas e as emoções expressadas pelo usuário. Não acrescente acontecimentos, sentimentos, motivações, condições ambientais, diálogos, hábitos ou características pessoais que não estejam sustentados pelas fontes. Não mencione lacunas, instruções administrativas, críticas ou comentários sobre o funcionamento do Curador na história. Não estabeleça tamanho mínimo; quando houver poucas informações, produza uma narrativa proporcionalmente curta. '
         : 'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, conhecimento, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. Atualize conhecimento somente com fatos afirmados pelo autor ou fontes autorizadas; mantenha correções e perspectiva sem transformar inferências em fatos. ') +
       'Distinga usuario autenticado, autor original, narrador, participantes, pessoas mencionadas e executor de ações. Participante não implica autoria nem executor. ' +
       'Respostas anteriores da IA, reclamações sobre a ferramenta e instruções editoriais não são evidência factual. ' +
       (narrativeMode ? 'Não inclua título, identificadores, IDs ou metadados administrativos no corpo. ' : '') +
-      'Considere a última mensagem humana como fonte de fatos: se ela afirmar qualquer acontecimento biográfico concreto, com pessoa, data, lugar, atividade ou relação, e esse fato não estiver nas fontes aprovadas, proposta_biografica NÃO pode ser null. Nesse caso, use um objeto com texto ou acontecimento e evidencias; não exija que o participante formule uma pergunta. Use null somente quando a mensagem não trouxer nenhum fato biográfico novo.',
+      (narrativeMode
+        ? ''
+        : 'Considere a última mensagem humana como fonte de fatos: se ela afirmar qualquer acontecimento biográfico concreto, com pessoa, data, lugar, atividade ou relação, e esse fato não estiver nas fontes aprovadas, proposta_biografica NÃO pode ser null. Nesse caso, use um objeto com texto ou acontecimento e evidencias; não exija que o participante formule uma pergunta. Use null somente quando a mensagem não trouxer nenhum fato biográfico novo.'),
   });
   for (const item of persisted) {
     const role = text(item.role);
@@ -146,90 +142,6 @@ function buildSessionMessages(
     }
   }
   return messages;
-}
-
-function parseSessionResponse(raw: string, narrativeMode = false) {
-  try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return {
-      response: text(parsed.resposta) || (narrativeMode ? '' : raw),
-      fact: proposalFact(parsed.proposta_biografica),
-      knowledge: parsed.conhecimento && typeof parsed.conhecimento === 'object'
-        ? parsed.conhecimento as Record<string, unknown>
-        : null,
-      evidencias: text(parsed.evidencias) || null,
-      fontes: Array.isArray(parsed.fontes) ? parsed.fontes : [],
-      perguntas: Array.isArray(parsed.perguntas_complementares) ? parsed.perguntas_complementares : [],
-      lacunas: Array.isArray(parsed.lacunas) ? parsed.lacunas : [],
-      duplicidades: Array.isArray(parsed.duplicidades) ? parsed.duplicidades : [],
-      contradicoes: Array.isArray(parsed.contradicoes) ? parsed.contradicoes : [],
-    };
-  } catch {
-    return {
-      response: raw,
-      fact: '',
-      evidencias: null,
-      fontes: [],
-      perguntas: [],
-      lacunas: [],
-      duplicidades: [],
-      contradicoes: [],
-    };
-  }
-}
-
-function mergeKnowledge(previous: unknown, incoming: unknown): Record<string, unknown> | null {
-  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return null;
-  const next = incoming as Record<string, unknown>;
-  if (Object.keys(next).length === 0) return null;
-  const base = previous && typeof previous === 'object' && !Array.isArray(previous)
-    ? { ...(previous as Record<string, unknown>) }
-    : {};
-
-  for (const [key, value] of Object.entries(next)) {
-    if (value === null || value === undefined) continue;
-    if (Array.isArray(value)) {
-      if (value.length === 0) continue;
-      const existing = Array.isArray(base[key]) ? base[key] as unknown[] : [];
-      base[key] = [...existing, ...value];
-      continue;
-    }
-    if (typeof value === 'object') {
-      if (Object.keys(value as Record<string, unknown>).length === 0) continue;
-      base[key] = { ...(typeof base[key] === 'object' && base[key] !== null ? base[key] as Record<string, unknown> : {}), ...(value as Record<string, unknown>) };
-      continue;
-    }
-    if (String(value).trim()) base[key] = value;
-  }
-
-  const corrections = Array.isArray(next.correcoes) ? next.correcoes : [];
-  if (corrections.length > 0 && Array.isArray(base.fatos)) {
-    const facts = [...base.fatos as unknown[]];
-    for (const correction of corrections) {
-      if (!correction || typeof correction !== 'object') continue;
-      const item = correction as Record<string, unknown>;
-      const remove = text(item.remove);
-      const replacement = text(item.substitui);
-      if (remove) {
-        base.fatos = facts.filter((fact) => !text(fact).includes(remove));
-      }
-      if (replacement) {
-        const currentFacts = Array.isArray(base.fatos) ? base.fatos as unknown[] : [];
-        base.fatos = [...currentFacts, replacement];
-      }
-    }
-  }
-  return Object.keys(base).length > 0 ? base : null;
-}
-
-function sessionContextValue(context: Record<string, unknown>): unknown {
-  const session = (context.session ?? {}) as Record<string, unknown>;
-  try {
-    const value = JSON.parse(text(session.contexto_atual));
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
-  } catch (_) {
-    return null;
-  }
 }
 
 async function getOperationSnapshot(service: ReturnType<typeof createClient>, operationId: number) {

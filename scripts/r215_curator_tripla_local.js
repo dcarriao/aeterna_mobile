@@ -163,14 +163,14 @@ async function v19(caseData) {
   const result = await ask(v19Messages(caseData, false), 0.2, 900, { type: 'json_object' });
   let parsed = null;
   try { parsed = JSON.parse(result.raw); } catch (_) {}
-  return { ...result, parsed_response: parsed?.resposta || result.raw, parser_accepts_empty: Boolean(parsed?.resposta) };
+  return { ...result, parsed_response: parsed?.resposta || result.raw, has_non_empty_response: Boolean(parsed?.resposta) };
 }
 
 async function fixed(caseData) {
   const result = await ask(v19Messages(caseData, true), 0.2, 900, { type: 'json_object' });
   let parsed = null;
   try { parsed = JSON.parse(result.raw); } catch (_) {}
-  return { ...result, parsed_response: parsed?.resposta || '', parser_accepts_empty: Boolean(parsed?.resposta) };
+  return { ...result, parsed_response: parsed?.resposta || '', has_non_empty_response: Boolean(parsed?.resposta) };
 }
 
 function factsOnly(text) {
