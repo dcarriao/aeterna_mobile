@@ -8,7 +8,7 @@ import '../services/storage_access_service.dart';
 ///
 /// Não usa `cached_network_image` (risco de deps Android). O [ImageCache]
 /// do Flutter já guarda o bitmap redimensionado em memória.
-class RemoteFoto extends StatelessWidget {
+class RemoteFoto extends StatefulWidget {
   const RemoteFoto({
     required this.url,
     this.width,
@@ -100,9 +100,28 @@ class RemoteFoto extends StatelessWidget {
   }
 
   @override
+  State<RemoteFoto> createState() => _RemoteFotoState();
+}
+
+class _RemoteFotoState extends State<RemoteFoto> {
+  late Future<String> _resolvedUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolvedUrl = _resolveUrl();
+  }
+
+  @override
+  void didUpdateWidget(covariant RemoteFoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) _resolvedUrl = _resolveUrl();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return FutureBuilder<String>(
-      future: _resolveUrl(),
+      future: _resolvedUrl,
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return _placeholder();
@@ -115,49 +134,59 @@ class RemoteFoto extends StatelessWidget {
   Future<String> _resolveUrl() async {
     return StorageAccessService(
       PessoaRepository.supabaseClient,
-    ).signedUrl('fotos', url);
+    ).signedUrl('fotos', widget.url, awaitAudit: false);
   }
 
   Widget _buildImage(BuildContext context, String resolvida) {
     final screenW = MediaQuery.sizeOf(context).width;
 
     final logicalW =
-        decodeLogicalWidth ??
-        (width != null && width!.isFinite ? width! : screenW);
+        widget.decodeLogicalWidth ??
+        (widget.width != null && widget.width!.isFinite
+            ? widget.width!
+            : screenW);
     // NUNCA passar cacheWidth E cacheHeight iguais: o decode ESTICA a
     // imagem para o retângulo exato (fotos de perfil ficam achatadas).
     // Decode só pela largura; BoxFit.cover recorta no viewport quadrado.
     final logicalH =
-        (decodeLogicalWidth != null &&
-            decodeLogicalHeight != null &&
-            decodeLogicalWidth == decodeLogicalHeight)
+        (widget.decodeLogicalWidth != null &&
+            widget.decodeLogicalHeight != null &&
+            widget.decodeLogicalWidth == widget.decodeLogicalHeight)
         ? null
-        : decodeLogicalHeight;
+        : widget.decodeLogicalHeight;
 
-    final cw = cachePx(context, logicalW);
-    final ch = cachePx(context, logicalH);
+    final cw = RemoteFoto.cachePx(context, logicalW);
+    final ch = RemoteFoto.cachePx(context, logicalH);
 
     return Image.network(
       resolvida,
-      width: width,
-      height: height,
-      fit: fit,
-      alignment: alignment,
+      width: widget.width,
+      height: widget.height,
+      fit: widget.fit,
+      alignment: widget.alignment,
       cacheWidth: cw,
       cacheHeight: ch,
-      gaplessPlayback: gaplessPlayback,
+      gaplessPlayback: widget.gaplessPlayback,
       filterQuality: FilterQuality.medium,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
         if (wasSynchronouslyLoaded || frame != null) return child;
-        final w = width != null && width!.isFinite ? width : null;
-        final h = height != null && height!.isFinite ? height : null;
+        final w = widget.width != null && widget.width!.isFinite
+            ? widget.width
+            : null;
+        final h = widget.height != null && widget.height!.isFinite
+            ? widget.height
+            : null;
         return _placeholder(width: w, height: h);
       },
       errorBuilder:
-          errorBuilder ??
+          widget.errorBuilder ??
           (context, error, stackTrace) {
-            final w = width != null && width!.isFinite ? width : null;
-            final h = height != null && height!.isFinite ? height : null;
+            final w = widget.width != null && widget.width!.isFinite
+                ? widget.width
+                : null;
+            final h = widget.height != null && widget.height!.isFinite
+                ? widget.height
+                : null;
             return _placeholder(width: w, height: h);
           },
     );
@@ -166,8 +195,8 @@ class RemoteFoto extends StatelessWidget {
   Widget _placeholder({double? width, double? height}) => ColoredBox(
     color: const Color(0xFFF0EAF5),
     child: SizedBox(
-      width: width ?? this.width,
-      height: height ?? this.height,
+      width: width ?? widget.width,
+      height: height ?? widget.height,
       child: const Center(
         child: Icon(Icons.image_outlined, color: Color(0xFF6B4C8A), size: 28),
       ),

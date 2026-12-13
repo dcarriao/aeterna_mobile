@@ -5,18 +5,29 @@ class StorageAccessService {
     this.client, {
     Future<String> Function(String bucket, String path, int expiresIn)? signer,
     String Function()? identityProvider,
+    Future<void> Function(String bucket, String path, int expiresIn)? auditor,
+    void Function(Object error, StackTrace stackTrace)? onAuditError,
   }) : _signer = signer,
-       _identityProvider = identityProvider;
+       _identityProvider = identityProvider,
+       _auditor = auditor,
+       _onAuditError = onAuditError;
 
   final SupabaseClient client;
   final Future<String> Function(String bucket, String path, int expiresIn)?
   _signer;
   final String Function()? _identityProvider;
+  final Future<void> Function(String bucket, String path, int expiresIn)?
+  _auditor;
+  final void Function(Object error, StackTrace stackTrace)? _onAuditError;
   static final Map<String, _CachedSignedUrl> _signedUrls = {};
+  static final Map<String, Future<String>> _inFlightSignatures = {};
+  static final Map<String, Future<void>> _inFlightAudits = {};
   static int _cacheGeneration = 0;
 
   static void clearCache() {
     _signedUrls.clear();
+    _inFlightSignatures.clear();
+    _inFlightAudits.clear();
     _cacheGeneration++;
   }
 
@@ -64,6 +75,7 @@ class StorageAccessService {
     String bucket,
     String path, {
     int expiresIn = 3600,
+    bool awaitAudit = true,
   }) async {
     final reference = resolveReference(path, fallbackBucket: bucket);
     final actualBucket = reference.bucket.isEmpty ? bucket : reference.bucket;
@@ -76,35 +88,87 @@ class StorageAccessService {
       return cached.url;
     }
     final generation = _cacheGeneration;
-    final url = _signer != null
-        ? await _signer(actualBucket, normalized, expiresIn)
-        : await client.storage
-              .from(actualBucket)
-              .createSignedUrl(normalized, expiresIn);
-    try {
-      await client.rpc(
-        'record_storage_event',
-        params: {
-          'p_action': 'url_issued',
-          'p_bucket': actualBucket,
-          'p_path': normalized,
-          'p_metadata': {'ttl_seconds': expiresIn},
-        },
-      );
-    } catch (_) {
-      // Access remains governed by Storage; audit failure must not expose data.
-    }
-    if (generation == _cacheGeneration &&
-        (_identityProvider?.call() ??
-                client.auth.currentUser?.id ??
-                'anonymous') ==
-            identity) {
-      _signedUrls[key] = _CachedSignedUrl(
-        url,
-        DateTime.now().add(Duration(seconds: expiresIn - 10)),
-      );
-    }
+    final flightKey = '$key/$generation';
+    final url = await (_inFlightSignatures[flightKey] ??= _signAndCache(
+      flightKey: flightKey,
+      cacheKey: key,
+      bucket: actualBucket,
+      path: normalized,
+      expiresIn: expiresIn,
+      identity: identity,
+      generation: generation,
+    ));
+    final audit = _inFlightAudits[flightKey] ??= _audit(
+      key: flightKey,
+      bucket: actualBucket,
+      path: normalized,
+      expiresIn: expiresIn,
+    );
+    if (awaitAudit) await audit;
     return url;
+  }
+
+  Future<String> _signAndCache({
+    required String flightKey,
+    required String cacheKey,
+    required String bucket,
+    required String path,
+    required int expiresIn,
+    required String identity,
+    required int generation,
+  }) async {
+    try {
+      final url = _signer != null
+          ? await _signer(bucket, path, expiresIn)
+          : await client.storage.from(bucket).createSignedUrl(path, expiresIn);
+      if (generation == _cacheGeneration &&
+          (_identityProvider?.call() ??
+                  client.auth.currentUser?.id ??
+                  'anonymous') ==
+              identity) {
+        _signedUrls[cacheKey] = _CachedSignedUrl(
+          url,
+          DateTime.now().add(
+            Duration(seconds: expiresIn > 10 ? expiresIn - 10 : 1),
+          ),
+        );
+      }
+      return url;
+    } finally {
+      _inFlightSignatures.remove(flightKey);
+    }
+  }
+
+  Future<void> _audit({
+    required String key,
+    required String bucket,
+    required String path,
+    required int expiresIn,
+  }) async {
+    try {
+      if (_auditor != null) {
+        await _auditor(bucket, path, expiresIn);
+      } else {
+        await client.rpc(
+          'record_storage_event',
+          params: {
+            'p_action': 'url_issued',
+            'p_bucket': bucket,
+            'p_path': path,
+            'p_metadata': {'ttl_seconds': expiresIn},
+          },
+        );
+      }
+    } catch (error, stackTrace) {
+      final onAuditError = _onAuditError;
+      if (onAuditError != null) {
+        onAuditError(error, stackTrace);
+      } else {
+        print('[STORAGE_AUDIT] falha ao registrar acesso: $error');
+      }
+    } finally {
+      _inFlightAudits.remove(key);
+    }
   }
 
   String uploadPath({required String owner, required String fileName}) {
