@@ -26,14 +26,16 @@ function Rpc($jwt,$name,$params) { Json 'Post' "$base/rest/v1/rpc/$name" @{apike
 function Sql($query) { Json 'Post' 'https://api.supabase.com/v1/projects/zfpvfljmnlgsqiqdxmka/database/query' @{Authorization="Bearer $management"} @{query=$query} }
 function Check($name,$passed,$detail) { $results.Add([ordered]@{scenario=$name;passed=[bool]$passed;detail=$detail}) }
 
-$owner=$null;$outsider=$null;$canonicalId=$null;$memorialId=$null;$proposalId=$null;$sessionId=$null;$session2Id=$null;$session3Id=$null;$step='start'
+$owner=$null;$outsider=$null;$canonicalId=$null;$participantId=$null;$memorialId=$null;$proposalId=$null;$sessionId=$null;$session2Id=$null;$session3Id=$null;$step='start'
 try {
   $step='create_owner';$owner=Json 'Post' "$base/functions/v1/auth-identity-bridge" @{apikey=$anon;Authorization="Bearer $anon"} @{email=$ownerEmail;password="R20Proposal!$run";nome='R20 Proposal Owner';sobrenome='Test'}
   $step='create_outsider';$outsider=Json 'Post' "$base/functions/v1/auth-identity-bridge" @{apikey=$anon;Authorization="Bearer $anon"} @{email=$outsiderEmail;password="R20Outsider!$run";nome='R20 Proposal Outsider';sobrenome='Test'}
   $ownerHeaders=@{apikey=$service;Authorization="Bearer $service";Prefer='return=representation'}
   $canonical=@((Invoke-WebRequest -Method Post -Uri "$base/rest/v1/pessoas" -Headers $ownerHeaders -ContentType 'application/json' -Body (@{nome="R20 Synthetic Person $run";sobrenome='Fixture';tipo='humano';situacao='pendente';falecido=$true;criado_por_id=[int]$owner.pessoa_id}|ConvertTo-Json) -UseBasicParsing).Content|ConvertFrom-Json)[0];$canonicalId=[int]$canonical.id
+  $participant=@((Invoke-WebRequest -Method Post -Uri "$base/rest/v1/pessoas" -Headers $ownerHeaders -ContentType 'application/json' -Body (@{nome="R21 Selected Participant $run";sobrenome='Fixture';tipo='humano';situacao='pendente';falecido=$false;criado_por_id=[int]$owner.pessoa_id}|ConvertTo-Json) -UseBasicParsing).Content|ConvertFrom-Json)[0];$participantId=[int]$participant.id
   $memorial=@((Invoke-WebRequest -Method Post -Uri "$base/rest/v1/memoriais" -Headers $ownerHeaders -ContentType 'application/json' -Body (@{nome=$canonical.nome+' '+$canonical.sobrenome;parentesco='Pessoa sintética';usuario_id=[int]$owner.pessoa_id;biografia=''}|ConvertTo-Json) -UseBasicParsing).Content|ConvertFrom-Json)[0];$memorialId=[int]$memorial.id
   Invoke-WebRequest -Method Post -Uri "$base/rest/v1/memorial_pessoas" -Headers $ownerHeaders -ContentType 'application/json' -Body (@{memorial_id=$memorialId;pessoa_id=$canonicalId;papel='homenageado'}|ConvertTo-Json) -UseBasicParsing|Out-Null
+  Invoke-WebRequest -Method Post -Uri "$base/rest/v1/memorial_pessoas" -Headers $ownerHeaders -ContentType 'application/json' -Body (@{memorial_id=$memorialId;pessoa_id=$participantId;papel='participante'}|ConvertTo-Json) -UseBasicParsing|Out-Null
   $ownerJwt=$owner.access_token;$outsiderJwt=$outsider.access_token
   $step='create_session';$sessionId=[int](Rpc $ownerJwt 'curador_criar_sessao' @{p_titulo="R20 proposal $run";p_contexto_inicial='';p_data_evento=$null;p_pessoas='[]';p_memoria_id=$null;p_memorial_id=$memorialId})
   $fact="A pessoa homenageada construiu uma pequena oficina de madeira no quintal em 1987 e ensinou esse ofício aos sobrinhos; este é um fato novo, explícito e exclusivo desta fixture $run."
@@ -50,10 +52,21 @@ try {
   Check 'third_party_approval_blocked' ($blocked -and $pending.status -eq 'pendente') "blocked=$blocked;state=$($pending.status)"
   $approved=Rpc $ownerJwt 'aprovar_proposta_biografia' @{p_proposta_id=$proposalId}
   Check 'owner_approval' ($approved.status -eq 'aprovada' -and [int]$approved.avaliado_por -eq [int]$owner.pessoa_id) "state=$($approved.status);reviewer=$($approved.avaliado_por)"
+  $beforePublish=@(Invoke-RestMethod -Method Get -Uri "$base/rest/v1/memoriais?select=biografia&id=eq.$memorialId" -Headers @{apikey=$service;Authorization="Bearer $service"})[0]
+  Check 'approval_does_not_publish' ([string]::IsNullOrWhiteSpace($beforePublish.biografia)) "biografia_before_publish=$($beforePublish.biografia)"
+  $published=Rpc $ownerJwt 'publicar_proposta_biografia' @{p_proposta_id=$proposalId}
+  $afterPublish=@(Invoke-RestMethod -Method Get -Uri "$base/rest/v1/memoriais?select=biografia&id=eq.$memorialId" -Headers @{apikey=$service;Authorization="Bearer $service"})[0]
+  $versionSummary=Sql "select count(*)::int as versions from public.memorial_biography_versions where memorial_id=$memorialId and proposta_id=$proposalId;"
+  Check 'owner_published_narrative_version' ($published.publicada_em -ne $null -and $afterPublish.biografia -match 'oficina|1987' -and [int]$versionSummary.versions -eq 1) "published=$($published.publicada_em);versions=$($versionSummary.versions)"
   $session2Id=[int](Rpc $ownerJwt 'curador_criar_sessao' @{p_titulo="R20 proposal followup $run";p_contexto_inicial='';p_data_evento=$null;p_pessoas='[]';p_memoria_id=$null;p_memorial_id=$memorialId})
   $context=Rpc $ownerJwt 'curator_sessao_contexto' @{p_sessao_id=$session2Id};$knowledge=@($context.memorial_context.conhecimento_biografico_aprovado)
   $approvedMatches=@($knowledge|Where-Object {$_.id -eq $proposalId -and $_.texto -match 'oficina|1987'})
   Check 'approved_knowledge_in_new_session' ($knowledge.Count -ge 1 -and $approvedMatches.Count -eq 1) "knowledge_count=$($knowledge.Count);proposal_id=$proposalId;knowledge=$($knowledge|ConvertTo-Json -Compress)"
+  $qualityId=[int](Rpc $ownerJwt 'curador_criar_sessao' @{p_titulo="R21 quality $run";p_contexto_inicial='';p_data_evento=$null;p_pessoas='[]';p_memoria_id=$null;p_memorial_id=$memorialId})
+  $selected=Json 'Post' "$base/functions/v1/curator-ai" @{apikey=$anon;Authorization="Bearer $ownerJwt"} @{session_id=$qualityId;operation_key="selected-$run";content="A pessoa selecionada foi $($participant.nome), que estava comigo nesse momento.";model='gpt-4o-mini';max_tokens=700}
+  Check 'curator_uses_selected_participant' ($selected.response -notmatch '(?i)quem (estava|participou)|quais pessoas') "response=$($selected.response)"
+  $critica=Json 'Post' "$base/functions/v1/curator-ai" @{apikey=$anon;Authorization="Bearer $ownerJwt"} @{session_id=$qualityId;operation_key="critica-$run";content='As perguntas da ferramenta estão repetitivas e não gostei da interface; isso é uma crítica ao Curador, não um fato da memória.';model='gpt-4o-mini';max_tokens=700}
+  Check 'curator_excludes_tool_criticism_from_proposal' ($critica.proposal_id -eq $null) "proposal_id=$($critica.proposal_id);response=$($critica.response)"
   $session3Id=[int](Rpc $ownerJwt 'curador_criar_sessao' @{p_titulo="R20 concurrency $run";p_contexto_inicial='';p_data_evento=$null;p_pessoas='[]';p_memoria_id=$null;p_memorial_id=$memorialId})
   $concurrentBody=@{session_id=$session3Id;operation_key="concurrent-$run";content="Fato concorrente inédito da fixture ${run}: a pessoa homenageada restaurou um relógio antigo em 1991.";model='gpt-4o-mini';max_tokens=500}|ConvertTo-Json
   $job={param($url,$key,$jwt,$body) try { Invoke-WebRequest -Method Post -Uri $url -Headers @{apikey=$key;Authorization="Bearer $jwt"} -ContentType 'application/json' -Body $body -UseBasicParsing | Select-Object StatusCode,Content } catch { [ordered]@{StatusCode=[int]$_.Exception.Response.StatusCode;Content='request_failed'} }}
@@ -66,7 +79,7 @@ try {
   $result=[ordered]@{run=$run;memorial_id=$memorialId;proposal_id=$proposalId;results=$results;error="fixture_failure_step_${step}:$detail";cleanup='pending'}
 } finally {
   try {
-    $cleanup="delete from public.auth_identity_migration_events where pessoa_id in(select id from public.pessoas where email in('$ownerEmail','$outsiderEmail')); delete from public.memorial_biography_proposals where memorial_id=$memorialId; delete from public.curador_sessoes where memorial_id=$memorialId; delete from public.memorial_pessoas where memorial_id=$memorialId; delete from public.memoriais where id=$memorialId; delete from public.pessoas where id=$canonicalId or email in('$ownerEmail','$outsiderEmail');"
+    $cleanup="delete from public.auth_identity_migration_events where pessoa_id in(select id from public.pessoas where email in('$ownerEmail','$outsiderEmail')); delete from public.memorial_biography_proposals where memorial_id=$memorialId; delete from public.curador_sessoes where memorial_id=$memorialId; delete from public.memorial_pessoas where memorial_id=$memorialId; delete from public.memoriais where id=$memorialId; delete from public.pessoas where id in($canonicalId,$participantId) or email in('$ownerEmail','$outsiderEmail');"
     Sql $cleanup|Out-Null
     foreach($email in @($ownerEmail,$outsiderEmail)){$users=Sql "select id from auth.users where email='$email'";foreach($user in @($users)){try{Invoke-RestMethod -Method Delete -Uri "$base/auth/v1/admin/users/$($user.id)" -Headers @{apikey=$service;Authorization="Bearer $service"}|Out-Null}catch{}}}
     $result.cleanup='fixture memorial, proposal, sessions, people and Auth identities removed'

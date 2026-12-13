@@ -24,7 +24,8 @@ class MemorialDetalheScreen extends StatefulWidget {
   State<MemorialDetalheScreen> createState() => _MemorialDetalheScreenState();
 }
 
-class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with SingleTickerProviderStateMixin {
+class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
+    with SingleTickerProviderStateMixin {
   // S.9.4d (Item 8) — pessoa humana vinculada: permite definir relações
   // familiares de quem só existe no memorial (jamais pets).
   Pessoa? _pessoaVinculada;
@@ -101,10 +102,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
   String _meuNomeCurador = '';
 
   static Map<String, String> _msgBoasVindas(String nomeMemorial) => {
-        'role': 'assistant',
-        'content':
-            'Olá, sou o Curador de Memórias de $nomeMemorial. Estou aqui para preservar seu legado, contar suas histórias e responder perguntas sobre sua vida e seus valores. Sobre o que você gostaria de lembrar hoje?',
-      };
+    'role': 'assistant',
+    'content':
+        'Olá, sou o Curador de Memórias de $nomeMemorial. Estou aqui para preservar seu legado, contar suas histórias e responder perguntas sobre sua vida e seus valores. Sobre o que você gostaria de lembrar hoje?',
+  };
 
   @override
   void initState() {
@@ -132,8 +133,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
 
     List<Map<String, String>> historico = const [];
     if (memorialId != null && _service.isConfigured) {
-      historico =
-          await _service.carregarConversaCuradorMemorial(memorialId);
+      historico = await _service.carregarConversaCuradorMemorial(memorialId);
     }
 
     if (!mounted) return;
@@ -172,31 +172,44 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
     try {
       // 1. Listar todas as contribuições
       final contribs = await _service.listarContribuicoes(widget.memorial.id!);
-      final propostas = await _service.listarPropostasBiografia(widget.memorial.id!);
-      final biografia = await _service.obterBiografiaMemorial(widget.memorial.id!);
+      final propostas = await _service.listarPropostasBiografia(
+        widget.memorial.id!,
+      );
+      final biografia = await _service.obterBiografiaMemorial(
+        widget.memorial.id!,
+      );
 
       // 2. Listar memórias oficiais e cruzar os vínculos
       final todasMemorias = await _service.listarMemorias();
-      final memoriaIdsAssociadas =
-          await _service.listarIdsMemoriasDoMemorial(widget.memorial.id!);
+      final memoriaIdsAssociadas = await _service.listarIdsMemoriasDoMemorial(
+        widget.memorial.id!,
+      );
       final vinculos = await PessoaRepository.listarVinculos();
-      
+
       // Buscar pessoas com mesmo nome para cruzamento resiliente
       final pessoas = await PessoaRepository.listar();
       final pessoasComMesmoNome = pessoas
-          .where((p) => p.nome.trim().toLowerCase() == widget.memorial.nome.trim().toLowerCase())
+          .where(
+            (p) =>
+                p.nome.trim().toLowerCase() ==
+                widget.memorial.nome.trim().toLowerCase(),
+          )
           .map((p) => p.id)
           .toSet();
 
-      final vinculados = await PessoaRepository.obterPessoasDoMemorial(widget.memorial.id!);
+      final vinculados = await PessoaRepository.obterPessoasDoMemorial(
+        widget.memorial.id!,
+      );
 
       final oficiais = todasMemorias.where((m) {
         if (m.id == null) return false;
         final pessoasIds = vinculos[m.id];
         if (pessoasIds == null) return false;
-        
-        final matchesName = pessoasIds.any((id) => pessoasComMesmoNome.contains(id));
-        
+
+        final matchesName = pessoasIds.any(
+          (id) => pessoasComMesmoNome.contains(id),
+        );
+
         return memoriaIdsAssociadas.contains(m.id) || matchesName;
       }).toList();
 
@@ -211,7 +224,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
       }
       final colaboradores = _souDono
           ? await PessoaRepository.listarColaboradoresDoConteudo(
-              'memorial', widget.memorial.id!)
+              'memorial',
+              widget.memorial.id!,
+            )
           : <Colaborador>[];
 
       if (mounted) {
@@ -258,13 +273,19 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         avaliadoPor: SupabaseService.usuarioId,
       );
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(aprovado ? 'Contribuição aprovada com sucesso.' : 'Contribuição rejeitada.')),
+        SnackBar(
+          content: Text(
+            aprovado
+                ? 'Contribuição aprovada com sucesso.'
+                : 'Contribuição rejeitada.',
+          ),
+        ),
       );
       _carregarDados();
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao moderar: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Erro ao moderar: $e')));
     }
   }
 
@@ -273,16 +294,27 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
-        title: const Text('Excluir Memorial', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.bold)),
-        content: const Text('Tem certeza que deseja excluir permanentemente este memorial e todas as suas contribuições? Esta ação não pode ser desfeita.'),
+        title: const Text(
+          'Excluir Memorial',
+          style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.bold),
+        ),
+        content: const Text(
+          'Tem certeza que deseja excluir permanentemente este memorial e todas as suas contribuições? Esta ação não pode ser desfeita.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar', style: TextStyle(color: Color(0xFF9B949D))),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: Color(0xFF9B949D)),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Excluir', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Excluir',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -295,9 +327,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
           Navigator.of(context).pop(true);
         }
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao excluir memorial: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao excluir memorial: $e')));
       }
     }
   }
@@ -339,7 +371,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         };
         final idsFinais = <int>{...resultado, ...preservar}.toList();
         await PessoaRepository.atualizarPessoasDoMemorial(
-            widget.memorial.id!, idsFinais);
+          widget.memorial.id!,
+          idsFinais,
+        );
         // Garante direito de VISUALIZAÇÃO via conteudo_colaboradores
         // (memorial_pessoas sozinho falhava para alguns convidados).
         for (final pid in resultado) {
@@ -358,7 +392,11 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Compartilhamento do memorial atualizado com sucesso! Seus convidados agora podem ver e enviar lembranças.')),
+            const SnackBar(
+              content: Text(
+                'Compartilhamento do memorial atualizado com sucesso! Seus convidados agora podem ver e enviar lembranças.',
+              ),
+            ),
           );
         }
         _carregarDados();
@@ -407,7 +445,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
-        title: const Text('Editar biografia', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Editar biografia',
+          style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.bold),
+        ),
         content: TextField(
           controller: controller,
           maxLines: 8,
@@ -416,7 +457,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancelar', style: TextStyle(color: Color(0xFF9B949D))),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: Color(0xFF9B949D)),
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
@@ -429,7 +473,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
 
     if (novoTexto != null && novoTexto.isNotEmpty && mounted) {
       try {
-        await _service.atualizarBiografiaMemorial(widget.memorial.id!, novoTexto);
+        await _service.atualizarBiografiaMemorial(
+          widget.memorial.id!,
+          novoTexto,
+        );
         if (mounted) {
           setState(() => _biografiaAtual = novoTexto);
           ScaffoldMessenger.of(context).showSnackBar(
@@ -462,7 +509,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
             child: const Text('Enviar proposta'),
@@ -485,9 +535,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao enviar proposta: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao enviar proposta: $e')));
       }
     }
   }
@@ -506,9 +556,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
       await _carregarDados();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao avaliar proposta: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao avaliar proposta: $e')));
       }
     }
   }
@@ -525,7 +575,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
           decoration: const InputDecoration(border: OutlineInputBorder()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
             child: const Text('Enviar'),
@@ -539,7 +592,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
 
   Future<void> _editarProposta(MemorialBiographyProposal proposta) async {
     if (!_souDono) return;
-    final texto = await _pedirTexto('Editar proposta', proposta.biografiaProposta);
+    final texto = await _pedirTexto(
+      'Editar proposta',
+      proposta.biografiaProposta,
+    );
     if (texto == null || texto.isEmpty) return;
     await _service.editarPropostaBiografia(proposta.id, texto);
     await _carregarDados();
@@ -582,6 +638,25 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
     }
   }
 
+  Future<void> _publicarProposta(MemorialBiographyProposal proposta) async {
+    if (!_souDono || proposta.status != 'aprovada') return;
+    try {
+      await _service.publicarPropostaBiografia(proposta.id);
+      await _carregarDados();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Nova versão publicada na biografia.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao publicar narrativa: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _abrirNovaContribuicao() async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -593,6 +668,32 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
     );
     if (result == true) {
       _carregarDados();
+    }
+  }
+
+  Future<void> _abrirNovaMemoriaDoMemorial() async {
+    final memoria = await Navigator.of(context).push<Memoria>(
+      MaterialPageRoute(
+        builder: (_) => NovaMemoriaScreen(
+          participantesIniciais: _pessoasVinculadas,
+          onSalvar: (rascunho) =>
+              SupabaseService.instance.salvarMemoriaComFoto(rascunho),
+        ),
+      ),
+    );
+    if (memoria?.id == null) return;
+    try {
+      await _service.associarMemoriaAoMemorial(
+        memoriaId: memoria!.id!,
+        memorialId: widget.memorial.id!,
+      );
+      await _carregarDados();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Memória salva, mas não foi vinculada: $e')),
+        );
+      }
     }
   }
 
@@ -628,17 +729,16 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         historias.add('Memória "${m.titulo}": ${m.contexto}');
       }
       for (final c in _contribuicoes.where((c) => c.aprovado)) {
-        historias.add('Lembrança de ${c.usuarioContribuidorNome}: ${c.texto ?? ''}');
+        historias.add(
+          'Lembrança de ${c.usuarioContribuidorNome}: ${c.texto ?? ''}',
+        );
       }
 
       // Modelo recebe TODO o histórico persistido (sem a 1ª boas-vindas).
       final historicoParaModelo = _historicoCompleto
           .where((m) => m['role'] == 'user' || m['role'] == 'assistant')
           .skip(1)
-          .map((m) => {
-                'role': m['role']!,
-                'content': m['content']!,
-              })
+          .map((m) => {'role': m['role']!, 'content': m['content']!})
           .toList();
 
       final resultado = await LegacyCuratorService.instance.conversarMemorial(
@@ -651,7 +751,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         mensagem: texto,
       );
 
-      if (resultado?.propostaBiografica != null && !_souDono) {
+      // O proprietario tambem recebe a proposta pendente e decide se ela
+      // entra na biografia vigente; responder como dono nao publica sozinho.
+      if (resultado?.propostaBiografica != null) {
         await _service.criarPropostaBiografia(
           memorialId: widget.memorial.id!,
           biografia: resultado!.propostaBiografica!,
@@ -723,11 +825,14 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
     return Scaffold(
       backgroundColor: AppColors.fundo,
       appBar: AppBar(
-        title: Text(widget.memorial.nome,
-            style: const TextStyle(
-                color: AppColors.roxo,
-                fontSize: 20,
-                fontWeight: FontWeight.w800)),
+        title: Text(
+          widget.memorial.nome,
+          style: const TextStyle(
+            color: AppColors.roxo,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         backgroundColor: AppColors.fundo,
         elevation: 0,
         iconTheme: const IconThemeData(color: AppColors.roxo),
@@ -741,7 +846,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
             ),
           if (_souDono) ...[
             IconButton(
-              icon: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.roxo),
+              icon: const Icon(
+                Icons.admin_panel_settings_outlined,
+                color: AppColors.roxo,
+              ),
               onPressed: _gerenciarColaboradores,
               tooltip: 'Gerenciar Colaboradores',
             ),
@@ -766,7 +874,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
               children: [
                 // Header do Memorial com Resumo Rápido
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
+                  ),
                   color: AppColors.fundo,
                   child: Row(
                     children: [
@@ -779,7 +890,8 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                           border: Border.all(color: AppColors.borda, width: 2),
                         ),
                         clipBehavior: Clip.antiAlias,
-                        child: widget.memorial.fotoUrl != null &&
+                        child:
+                            widget.memorial.fotoUrl != null &&
                                 widget.memorial.fotoUrl!.isNotEmpty
                             ? RemoteFoto.avatar(
                                 url: widget.memorial.fotoUrl!,
@@ -790,8 +902,11 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                                   size: 32,
                                 ),
                               )
-                            : const Icon(Icons.favorite_outline,
-                                color: AppColors.roxo, size: 32),
+                            : const Icon(
+                                Icons.favorite_outline,
+                                color: AppColors.roxo,
+                                size: 32,
+                              ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -801,28 +916,35 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                             Text(
                               widget.memorial.nome,
                               style: const TextStyle(
-                                  color: AppColors.roxo,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900),
+                                color: AppColors.roxo,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
                             Text(
                               widget.memorial.parentesco,
                               style: const TextStyle(
-                                  color: AppColors.dourado,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold),
+                                color: AppColors.dourado,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                const Icon(Icons.favorite, size: 14, color: AppColors.dourado),
+                                const Icon(
+                                  Icons.favorite,
+                                  size: 14,
+                                  color: AppColors.dourado,
+                                ),
                                 const SizedBox(width: 6),
                                 Text(
                                   '${_formatarData(widget.memorial.dataNascimento)} - ${_formatarData(widget.memorial.dataFalecimento)}',
                                   style: const TextStyle(
-                                      color: Color(0xFF7A7280),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600),
+                                    color: Color(0xFF7A7280),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ],
                             ),
@@ -839,8 +961,14 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                   indicatorColor: AppColors.dourado,
                   labelColor: AppColors.roxo,
                   unselectedLabelColor: const Color(0xFF9B949D),
-                  labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-                  unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+                  labelStyle: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                  unselectedLabelStyle: const TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: 13,
+                  ),
                   tabs: [
                     const Tab(text: 'Biografia'),
                     const Tab(text: 'Lembranças'),
@@ -857,14 +985,21 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                                 color: Colors.redAccent,
                                 shape: BoxShape.circle,
                               ),
-                              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                              constraints: const BoxConstraints(
+                                minWidth: 16,
+                                minHeight: 16,
+                              ),
                               child: Text(
                                 '$_countPendentes',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                          ]
+                          ],
                         ],
                       ),
                     ),
@@ -913,7 +1048,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
               SizedBox(width: 8),
               Text(
                 'Propostas para revisar',
-                style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  color: AppColors.roxo,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ),
@@ -942,8 +1080,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: () => _avaliarProposta(proposta, true),
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.roxo),
-                  child: const Text('Aprovar'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.roxo,
+                  ),
+                  child: const Text('Aprovar fato'),
                 ),
               ],
             ),
@@ -970,15 +1110,24 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         children: [
           const Text(
             'Minhas propostas',
-            style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800),
+            style: TextStyle(
+              color: AppColors.roxo,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 10),
           for (final proposta in minhas) ...[
-            Text(proposta.biografiaProposta, style: const TextStyle(height: 1.4)),
+            Text(
+              proposta.biografiaProposta,
+              style: const TextStyle(height: 1.4),
+            ),
             const SizedBox(height: 4),
             Text(
               proposta.status,
-              style: const TextStyle(color: AppColors.dourado, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: AppColors.dourado,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             if (proposta.status == 'esclarecimento_solicitado')
               Align(
@@ -1012,16 +1161,33 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
         children: [
           const Text(
             'Enriquecimentos aprovados',
-            style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800),
+            style: TextStyle(
+              color: AppColors.roxo,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 10),
           for (final proposta in aprovadas) ...[
-            Text(proposta.biografiaProposta, style: const TextStyle(height: 1.4)),
+            Text(
+              proposta.biografiaProposta,
+              style: const TextStyle(height: 1.4),
+            ),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => _reverterProposta(proposta),
-                child: const Text('Reverter este enriquecimento'),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  if (_souDono && proposta.publicadaEm == null)
+                    FilledButton.tonal(
+                      onPressed: () => _publicarProposta(proposta),
+                      child: const Text('Publicar na biografia'),
+                    ),
+                  if (proposta.publicadaEm != null)
+                    TextButton(
+                      onPressed: () => _reverterProposta(proposta),
+                      child: const Text('Reverter este enriquecimento'),
+                    ),
+                ],
               ),
             ),
             if (proposta != aprovadas.last) const Divider(height: 22),
@@ -1033,9 +1199,11 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
 
   Widget _buildAbaBiografia() {
     final sharedPessoas = _todasPessoas
-        .where((p) =>
-            _pessoasVinculadas.contains(p.id) &&
-            !_idsExcluirDoCompartilhamento.contains(p.id))
+        .where(
+          (p) =>
+              _pessoasVinculadas.contains(p.id) &&
+              !_idsExcluirDoCompartilhamento.contains(p.id),
+        )
         .toList();
     final colaboradoresVisiveis = _colaboradores
         .where((c) => !_idsExcluirDoCompartilhamento.contains(c.usuarioId))
@@ -1056,20 +1224,29 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
             children: [
               Row(
                 children: [
-                  const Icon(Icons.auto_stories_outlined, color: AppColors.dourado, size: 20),
+                  const Icon(
+                    Icons.auto_stories_outlined,
+                    color: AppColors.dourado,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
                       'Sua História de Vida',
                       style: TextStyle(
-                          color: AppColors.roxo,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800),
+                        color: AppColors.roxo,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   if (_possoEditar)
                     IconButton(
-                      icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.roxo),
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: AppColors.roxo,
+                      ),
                       tooltip: 'Editar biografia',
                       onPressed: _editarBiografia,
                     ),
@@ -1079,10 +1256,11 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
               Text(
                 _biografiaAtual,
                 style: const TextStyle(
-                    color: AppColors.roxo,
-                    fontSize: 14,
-                    height: 1.6,
-                    fontWeight: FontWeight.w500),
+                  color: AppColors.roxo,
+                  fontSize: 14,
+                  height: 1.6,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ),
@@ -1095,11 +1273,13 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
             label: const Text('Propor enriquecimento da biografia'),
           ),
         ],
-        if (_souDono && _propostasBiografia.any((p) => p.status == 'pendente')) ...[
+        if (_souDono &&
+            _propostasBiografia.any((p) => p.status == 'pendente')) ...[
           const SizedBox(height: 20),
           _buildPropostasBiografiaPendentes(),
         ],
-        if (_souDono && _propostasBiografia.any((p) => p.status == 'aprovada')) ...[
+        if (_souDono &&
+            _propostasBiografia.any((p) => p.status == 'aprovada')) ...[
           const SizedBox(height: 20),
           _buildPropostasBiografiaAprovadas(),
         ],
@@ -1124,14 +1304,19 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.groups_outlined, color: AppColors.dourado, size: 20),
+                    Icon(
+                      Icons.groups_outlined,
+                      color: AppColors.dourado,
+                      size: 20,
+                    ),
                     SizedBox(width: 8),
                     Text(
                       'Colaboradores',
                       style: TextStyle(
-                          color: AppColors.roxo,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800),
+                        color: AppColors.roxo,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ],
                 ),
@@ -1143,11 +1328,19 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                     return Chip(
                       avatar: const CircleAvatar(
                         backgroundColor: Color(0xFFF0EAF5),
-                        child: Icon(Icons.person, size: 12, color: AppColors.roxo),
+                        child: Icon(
+                          Icons.person,
+                          size: 12,
+                          color: AppColors.roxo,
+                        ),
                       ),
                       label: Text(
                         '${col.nome} · ${col.papel.rotulo}',
-                        style: const TextStyle(fontSize: 12, color: AppColors.roxo, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.roxo,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       backgroundColor: Colors.white,
                       side: const BorderSide(color: AppColors.borda),
@@ -1172,14 +1365,19 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.people_outline, color: AppColors.dourado, size: 20),
+                    Icon(
+                      Icons.people_outline,
+                      color: AppColors.dourado,
+                      size: 20,
+                    ),
                     SizedBox(width: 8),
                     Text(
                       'Compartilhado com',
                       style: TextStyle(
-                          color: AppColors.roxo,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800),
+                        color: AppColors.roxo,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ],
                 ),
@@ -1195,7 +1393,11 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                             ? MemoryImage(p.fotoBytes!)
                             : null,
                         child: p.fotoBytes == null
-                            ? const Icon(Icons.person, size: 12, color: AppColors.roxo)
+                            ? const Icon(
+                                Icons.person,
+                                size: 12,
+                                color: AppColors.roxo,
+                              )
                             : null,
                       ),
                       label: Text(
@@ -1205,7 +1407,11 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                               ? '${p.nome} ($rotulo)'
                               : p.nome;
                         }(),
-                        style: const TextStyle(fontSize: 12, color: AppColors.roxo, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.roxo,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       backgroundColor: Colors.white,
                       side: const BorderSide(color: AppColors.borda),
@@ -1225,7 +1431,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
     if (!_souDono || widget.memorial.id == null) return;
 
     final memorias = await _service.listarMemorias();
-    final atuais = await _service.listarIdsMemoriasDoMemorial(widget.memorial.id!);
+    final atuais = await _service.listarIdsMemoriasDoMemorial(
+      widget.memorial.id!,
+    );
     if (!mounted) return;
 
     final selecionadas = atuais.intersection(
@@ -1248,8 +1456,16 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                           .map(
                             (m) => CheckboxListTile(
                               value: selecionadas.contains(m.id),
-                              title: Text(m.titulo.isEmpty ? 'Sem título' : m.titulo),
-                              subtitle: Text(m.criadaEm.toLocal().toString().split(' ').first),
+                              title: Text(
+                                m.titulo.isEmpty ? 'Sem título' : m.titulo,
+                              ),
+                              subtitle: Text(
+                                m.criadaEm
+                                    .toLocal()
+                                    .toString()
+                                    .split(' ')
+                                    .first,
+                              ),
                               onChanged: (marcada) {
                                 setDialogState(() {
                                   if (marcada == true) {
@@ -1300,7 +1516,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
 
   Widget _buildAbaLembrancas(List<Contribuicao> aprovadas) {
     if (_carregandoLembrancas) {
-      return const Center(child: CircularProgressIndicator(color: AppColors.roxo));
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.roxo),
+      );
     }
 
     final totalItens = _memoriasOficiais.length + aprovadas.length;
@@ -1312,23 +1530,46 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.timeline_outlined, size: 48, color: AppColors.borda),
+              const Icon(
+                Icons.timeline_outlined,
+                size: 48,
+                color: AppColors.borda,
+              ),
               const SizedBox(height: 16),
               const Text(
                 'Nenhuma recordação ainda',
-                style: TextStyle(color: AppColors.roxo, fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: AppColors.roxo,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 8),
               const Text(
                 'Seja o primeiro a enviar uma lembrança ou vincule memórias oficiais a este ente querido.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF7A7280), fontSize: 13, height: 1.4),
+                style: TextStyle(
+                  color: Color(0xFF7A7280),
+                  fontSize: 13,
+                  height: 1.4,
+                ),
               ),
               if (_possoContribuir) ...[
                 const SizedBox(height: 24),
                 FilledButton.icon(
+                  onPressed: _abrirNovaMemoriaDoMemorial,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.roxo,
+                  ),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Criar lembrança'),
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
                   onPressed: _abrirNovaContribuicao,
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.roxo),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.roxo,
+                  ),
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Enviar Contribuição'),
                 ),
@@ -1342,27 +1583,31 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
     // Unificar e ordenar cronologicamente por data de criação descrescente
     final listaUnificada = <_ItemTimeline>[];
     for (final m in _memoriasOficiais) {
-      listaUnificada.add(_ItemTimeline(
-        titulo: m.titulo,
-        autor: 'Proprietário',
-        relacao: widget.memorial.parentesco,
-        conteudo: m.contexto,
-        fotoUrl: m.fotoUrl,
-        criadoEm: m.criadaEm,
-        isOficial: true,
-      ));
+      listaUnificada.add(
+        _ItemTimeline(
+          titulo: m.titulo,
+          autor: 'Proprietário',
+          relacao: widget.memorial.parentesco,
+          conteudo: m.contexto,
+          fotoUrl: m.fotoUrl,
+          criadoEm: m.criadaEm,
+          isOficial: true,
+        ),
+      );
     }
     for (final c in aprovadas) {
-      listaUnificada.add(_ItemTimeline(
-        titulo: 'Homenagem',
-        autor: c.usuarioContribuidorNome,
-        relacao: '',
-        conteudo: c.texto ?? '',
-        fotoUrl: c.tipoContribuicao == 'foto' ? c.arquivoUrl : null,
-        videoUrl: c.tipoContribuicao == 'video' ? c.arquivoUrl : null,
-        criadoEm: c.createdAt,
-        isOficial: false,
-      ));
+      listaUnificada.add(
+        _ItemTimeline(
+          titulo: 'Homenagem',
+          autor: c.usuarioContribuidorNome,
+          relacao: '',
+          conteudo: c.texto ?? '',
+          fotoUrl: c.tipoContribuicao == 'foto' ? c.arquivoUrl : null,
+          videoUrl: c.tipoContribuicao == 'video' ? c.arquivoUrl : null,
+          criadoEm: c.createdAt,
+          isOficial: false,
+        ),
+      );
     }
 
     listaUnificada.sort((a, b) => b.criadoEm.compareTo(a.criadoEm));
@@ -1375,12 +1620,15 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
               backgroundColor: AppColors.roxo,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add_comment_outlined, size: 18),
-              label: const Text('Contribuir', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: const Text(
+                'Contribuir',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             )
           : null,
       body: ListView.builder(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 80),
-        itemCount: listaUnificada.length + (_souDono ? 1 : 0),
+        itemCount: listaUnificada.length + 1 + (_souDono ? 1 : 0),
         itemBuilder: (context, index) {
           if (_souDono && index == 0) {
             return Padding(
@@ -1392,7 +1640,18 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
               ),
             );
           }
-          final item = listaUnificada[index - (_souDono ? 1 : 0)];
+          final offset = _souDono ? 1 : 0;
+          if (index == offset) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: OutlinedButton.icon(
+                onPressed: _abrirNovaMemoriaDoMemorial,
+                icon: const Icon(Icons.add),
+                label: const Text('Criar lembrança'),
+              ),
+            );
+          }
+          final item = listaUnificada[index - offset - 1];
           return _buildCardTimeline(item);
         },
       ),
@@ -1416,11 +1675,15 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
             child: Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: item.isOficial ? const Color(0xFFF0EAF5) : const Color(0xFFEAF5EF),
+                  backgroundColor: item.isOficial
+                      ? const Color(0xFFF0EAF5)
+                      : const Color(0xFFEAF5EF),
                   radius: 18,
                   child: Icon(
                     item.isOficial ? Icons.star_border : Icons.people_outline,
-                    color: item.isOficial ? AppColors.roxo : AppColors.verdeApoio,
+                    color: item.isOficial
+                        ? AppColors.roxo
+                        : AppColors.verdeApoio,
                     size: 18,
                   ),
                 ),
@@ -1433,14 +1696,31 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                         children: [
                           Text(
                             item.autor,
-                            style: const TextStyle(color: AppColors.roxo, fontSize: 14, fontWeight: FontWeight.w800),
+                            style: const TextStyle(
+                              color: AppColors.roxo,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                           if (item.isOficial) ...[
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(color: const Color(0x1AD4A84F), borderRadius: BorderRadius.circular(4)),
-                              child: const Text('Oficial', style: TextStyle(color: AppColors.dourado, fontSize: 9, fontWeight: FontWeight.bold)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0x1AD4A84F),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'Oficial',
+                                style: TextStyle(
+                                  color: AppColors.dourado,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           ],
                         ],
@@ -1448,14 +1728,21 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                       if (item.relacao.isNotEmpty)
                         Text(
                           item.relacao,
-                          style: const TextStyle(color: Color(0xFF9B949D), fontSize: 11, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            color: Color(0xFF9B949D),
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                     ],
                   ),
                 ),
                 Text(
                   _formatarData(item.criadoEm),
-                  style: const TextStyle(color: Color(0xFF9B949D), fontSize: 11),
+                  style: const TextStyle(
+                    color: Color(0xFF9B949D),
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
@@ -1463,10 +1750,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
 
           // Foto anexada (se houver)
           if (item.fotoUrl != null && item.fotoUrl!.isNotEmpty) ...[
-            RemoteFoto.card(
-              url: item.fotoUrl!,
-              height: 200,
-            ),
+            RemoteFoto.card(url: item.fotoUrl!, height: 200),
             const SizedBox(height: 12),
           ],
 
@@ -1479,13 +1763,22 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                 if (item.isOficial) ...[
                   Text(
                     item.titulo,
-                    style: const TextStyle(color: AppColors.roxo, fontSize: 15, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      color: AppColors.roxo,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 6),
                 ],
                 Text(
                   item.conteudo,
-                  style: const TextStyle(color: AppColors.roxo, fontSize: 13, height: 1.5, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    color: AppColors.roxo,
+                    fontSize: 13,
+                    height: 1.5,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
@@ -1509,7 +1802,11 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
               Text(
                 'Apenas o dono pode moderar contribuições.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.roxo, fontSize: 15, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: AppColors.roxo,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -1526,11 +1823,19 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.check_circle_outline, size: 48, color: AppColors.verdeApoio),
+              Icon(
+                Icons.check_circle_outline,
+                size: 48,
+                color: AppColors.verdeApoio,
+              ),
               const SizedBox(height: 16),
               Text(
                 'Tudo sob controle',
-                style: TextStyle(color: AppColors.roxo, fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: AppColors.roxo,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1569,35 +1874,49 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                       children: [
                         Text(
                           c.usuarioContribuidorNome,
-                          style: const TextStyle(color: AppColors.roxo, fontSize: 15, fontWeight: FontWeight.w800),
+                          style: const TextStyle(
+                            color: AppColors.roxo,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         Text(
                           c.usuarioContribuidorEmail,
-                          style: const TextStyle(color: AppColors.dourado, fontSize: 12, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            color: AppColors.dourado,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   Text(
                     _formatarData(c.createdAt),
-                    style: const TextStyle(color: Color(0xFF9B949D), fontSize: 11),
+                    style: const TextStyle(
+                      color: Color(0xFF9B949D),
+                      fontSize: 11,
+                    ),
                   ),
                 ],
               ),
               const Divider(height: 20),
-              if (c.tipoContribuicao == 'foto' && c.arquivoUrl != null && c.arquivoUrl!.isNotEmpty) ...[
+              if (c.tipoContribuicao == 'foto' &&
+                  c.arquivoUrl != null &&
+                  c.arquivoUrl!.isNotEmpty) ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: RemoteFoto.card(
-                    url: c.arquivoUrl!,
-                    height: 150,
-                  ),
+                  child: RemoteFoto.card(url: c.arquivoUrl!, height: 150),
                 ),
                 const SizedBox(height: 10),
               ],
               Text(
                 c.texto ?? '',
-                style: const TextStyle(color: AppColors.roxo, fontSize: 13, height: 1.5),
+                style: const TextStyle(
+                  color: AppColors.roxo,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: 16),
               // Theme global: minimumSize Size.fromHeight(54) = largura
@@ -1617,7 +1936,8 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                         minimumSize: const Size(0, 40),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       icon: const Icon(Icons.close, size: 16),
                       label: const Text('Rejeitar'),
@@ -1630,7 +1950,8 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                         minimumSize: const Size(0, 40),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       icon: const Icon(Icons.check, size: 16),
                       label: const Text('Aprovar'),
@@ -1670,14 +1991,21 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                 alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: isMe ? AppColors.roxo : Colors.white,
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(16),
                       topRight: const Radius.circular(16),
-                      bottomLeft: isMe ? const Radius.circular(16) : Radius.zero,
-                      bottomRight: isMe ? Radius.zero : const Radius.circular(16),
+                      bottomLeft: isMe
+                          ? const Radius.circular(16)
+                          : Radius.zero,
+                      bottomRight: isMe
+                          ? Radius.zero
+                          : const Radius.circular(16),
                     ),
                     border: isMe ? null : Border.all(color: AppColors.borda),
                     boxShadow: [
@@ -1727,7 +2055,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
             child: SizedBox(
               width: 24,
               height: 24,
-              child: CircularProgressIndicator(color: AppColors.roxo, strokeWidth: 2),
+              child: CircularProgressIndicator(
+                color: AppColors.roxo,
+                strokeWidth: 2,
+              ),
             ),
           ),
         ],
@@ -1753,7 +2084,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen> with Sing
                     onSubmitted: (_) => _enviarMensagemChat(),
                     decoration: const InputDecoration(
                       hintText: 'Pergunte algo sobre seu legado...',
-                      contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
                       border: InputBorder.none,
                       filled: false,
                     ),
@@ -1811,7 +2145,8 @@ class _NovaContribuicaoScreen extends StatefulWidget {
   final int usuarioDonoId;
 
   @override
-  State<_NovaContribuicaoScreen> createState() => _NovaContribuicaoScreenState();
+  State<_NovaContribuicaoScreen> createState() =>
+      _NovaContribuicaoScreenState();
 }
 
 class _NovaContribuicaoScreenState extends State<_NovaContribuicaoScreen> {
@@ -1886,7 +2221,9 @@ class _NovaContribuicaoScreenState extends State<_NovaContribuicaoScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Sua lembrança foi enviada para moderação e aparecerá após a aprovação do proprietário!'),
+            content: Text(
+              'Sua lembrança foi enviada para moderação e aparecerá após a aprovação do proprietário!',
+            ),
             duration: Duration(seconds: 4),
           ),
         );
@@ -1907,7 +2244,10 @@ class _NovaContribuicaoScreenState extends State<_NovaContribuicaoScreen> {
     return Scaffold(
       backgroundColor: AppColors.fundo,
       appBar: AppBar(
-        title: const Text('Nova Homenagem', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Nova Homenagem',
+          style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: AppColors.fundo,
         elevation: 0,
         iconTheme: const IconThemeData(color: AppColors.roxo),
@@ -1917,7 +2257,9 @@ class _NovaContribuicaoScreenState extends State<_NovaContribuicaoScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: _enviando
-                ? const Center(child: CircularProgressIndicator(color: AppColors.roxo))
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.roxo),
+                  )
                 : Form(
                     key: _formKey,
                     child: ListView(
@@ -1925,19 +2267,31 @@ class _NovaContribuicaoScreenState extends State<_NovaContribuicaoScreen> {
                       children: [
                         const Text(
                           'Envie uma Recordação',
-                          style: TextStyle(color: AppColors.roxo, fontSize: 24, fontWeight: FontWeight.w800),
+                          style: TextStyle(
+                            color: AppColors.roxo,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         const Text(
                           'Compartilhe uma história, foto ou mensagem de carinho para fazer parte deste espaço de homenagem.',
-                          style: TextStyle(color: Color(0xFF7A7280), fontSize: 13, height: 1.4),
+                          style: TextStyle(
+                            color: Color(0xFF7A7280),
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           _meuNome.isNotEmpty
                               ? 'Enviando como $_meuNome (${PessoaRepository.usuarioEmail ?? ''})'
                               : 'Carregando sua identidade...',
-                          style: const TextStyle(color: AppColors.dourado, fontSize: 12, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            color: AppColors.dourado,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         const SizedBox(height: 24),
 
@@ -1947,15 +2301,25 @@ class _NovaContribuicaoScreenState extends State<_NovaContribuicaoScreen> {
                           textCapitalization: TextCapitalization.sentences,
                           decoration: const InputDecoration(
                             labelText: 'Sua História ou Mensagem',
-                            hintText: 'Escreva com carinho aquela lembrança inesquecível...',
+                            hintText:
+                                'Escreva com carinho aquela lembrança inesquecível...',
                             alignLabelWithHint: true,
                           ),
-                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Por favor, escreva sua história.' : null,
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'Por favor, escreva sua história.'
+                              : null,
                         ),
                         const SizedBox(height: 20),
 
                         // Anexo de Foto
-                        const Text('Anexar uma Imagem (Opcional):', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.bold, fontSize: 13)),
+                        const Text(
+                          'Anexar uma Imagem (Opcional):',
+                          style: TextStyle(
+                            color: AppColors.roxo,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         InkWell(
                           onTap: _capturarFoto,
@@ -1979,9 +2343,20 @@ class _NovaContribuicaoScreenState extends State<_NovaContribuicaoScreen> {
                                 : const Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(Icons.add_photo_alternate_outlined, color: AppColors.dourado, size: 40),
+                                      Icon(
+                                        Icons.add_photo_alternate_outlined,
+                                        color: AppColors.dourado,
+                                        size: 40,
+                                      ),
                                       SizedBox(height: 8),
-                                      Text('Selecionar Foto da Galeria', style: TextStyle(color: AppColors.roxo, fontSize: 13, fontWeight: FontWeight.w600)),
+                                      Text(
+                                        'Selecionar Foto da Galeria',
+                                        style: TextStyle(
+                                          color: AppColors.roxo,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                     ],
                                   ),
                           ),
@@ -1994,9 +2369,17 @@ class _NovaContribuicaoScreenState extends State<_NovaContribuicaoScreen> {
                             backgroundColor: AppColors.roxo,
                             foregroundColor: Colors.white,
                             minimumSize: const Size.fromHeight(54),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
-                          child: const Text('Enviar para Moderação', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          child: const Text(
+                            'Enviar para Moderação',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -2062,8 +2445,9 @@ class _GerenciarColaboradoresSheetState
               papel: PapelColaborador.leitor,
             ),
           );
-          final jaTinhaPermissao =
-              widget.colaboradoresAtuais.any((c) => c.usuarioId == f.usuarioId);
+          final jaTinhaPermissao = widget.colaboradoresAtuais.any(
+            (c) => c.usuarioId == f.usuarioId,
+          );
           _papeis[f.usuarioId] = jaTinhaPermissao ? atual.papel : null;
         }
         _carregando = false;
@@ -2076,8 +2460,9 @@ class _GerenciarColaboradoresSheetState
     try {
       for (final f in _familiares) {
         final papel = _papeis[f.usuarioId];
-        final jaTinhaPermissao =
-            widget.colaboradoresAtuais.any((c) => c.usuarioId == f.usuarioId);
+        final jaTinhaPermissao = widget.colaboradoresAtuais.any(
+          (c) => c.usuarioId == f.usuarioId,
+        );
 
         if (papel == null && jaTinhaPermissao) {
           await PessoaRepository.removerPermissaoConteudo(
@@ -2128,16 +2513,18 @@ class _GerenciarColaboradoresSheetState
         setState(() => _enviandoConvite = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Convite enviado! Quando aceito, o papel escolhido será concedido automaticamente.'),
+            content: Text(
+              'Convite enviado! Quando aceito, o papel escolhido será concedido automaticamente.',
+            ),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         setState(() => _enviandoConvite = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao enviar convite: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao enviar convite: $e')));
       }
     }
   }
@@ -2169,12 +2556,18 @@ class _GerenciarColaboradoresSheetState
                 padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
                 child: Text(
                   'Gerenciar Colaboradores',
-                  style: TextStyle(color: AppColors.roxo, fontSize: 18, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    color: AppColors.roxo,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               Expanded(
                 child: _carregando
-                    ? const Center(child: CircularProgressIndicator(color: AppColors.roxo))
+                    ? const Center(
+                        child: CircularProgressIndicator(color: AppColors.roxo),
+                      )
                     : ListView(
                         controller: scrollController,
                         padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
@@ -2182,7 +2575,11 @@ class _GerenciarColaboradoresSheetState
                           if (_familiares.isEmpty)
                             const Text(
                               'Você ainda não tem familiares vinculados. Convide alguém pelo e-mail abaixo.',
-                              style: TextStyle(color: Color(0xFF7A7280), fontSize: 13, height: 1.4),
+                              style: TextStyle(
+                                color: Color(0xFF7A7280),
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
                             )
                           else
                             ..._familiares.map((f) {
@@ -2193,26 +2590,40 @@ class _GerenciarColaboradoresSheetState
                                     Expanded(
                                       child: Text(
                                         f.nome,
-                                        style: const TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w700, fontSize: 14),
+                                        style: const TextStyle(
+                                          color: AppColors.roxo,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                        ),
                                       ),
                                     ),
                                     DropdownButton<PapelColaborador?>(
                                       value: _papeis[f.usuarioId],
-                                      hint: const Text('Nenhum acesso', style: TextStyle(fontSize: 13)),
+                                      hint: const Text(
+                                        'Nenhum acesso',
+                                        style: TextStyle(fontSize: 13),
+                                      ),
                                       items: [
-                                        const DropdownMenuItem<PapelColaborador?>(
+                                        const DropdownMenuItem<
+                                          PapelColaborador?
+                                        >(
                                           value: null,
                                           child: Text('Nenhum acesso'),
                                         ),
                                         ...PapelColaborador.values.map(
-                                          (p) => DropdownMenuItem<PapelColaborador?>(
-                                            value: p,
-                                            child: Text(p.rotulo),
-                                          ),
+                                          (p) =>
+                                              DropdownMenuItem<
+                                                PapelColaborador?
+                                              >(
+                                                value: p,
+                                                child: Text(p.rotulo),
+                                              ),
                                         ),
                                       ],
                                       onChanged: (valor) {
-                                        setState(() => _papeis[f.usuarioId] = valor);
+                                        setState(
+                                          () => _papeis[f.usuarioId] = valor,
+                                        );
                                       },
                                     ),
                                   ],
@@ -2222,7 +2633,11 @@ class _GerenciarColaboradoresSheetState
                           const Divider(height: 32),
                           const Text(
                             'Convidar por e-mail',
-                            style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800, fontSize: 14),
+                            style: TextStyle(
+                              color: AppColors.roxo,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           TextField(
@@ -2238,17 +2653,28 @@ class _GerenciarColaboradoresSheetState
                             value: _papelConvite,
                             isExpanded: true,
                             items: PapelColaborador.values
-                                .map((p) => DropdownMenuItem(value: p, child: Text('${p.rotulo} — ${p.descricao}')))
+                                .map(
+                                  (p) => DropdownMenuItem(
+                                    value: p,
+                                    child: Text('${p.rotulo} — ${p.descricao}'),
+                                  ),
+                                )
                                 .toList(),
                             onChanged: (valor) {
-                              if (valor != null) setState(() => _papelConvite = valor);
+                              if (valor != null)
+                                setState(() => _papelConvite = valor);
                             },
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
                             onPressed: _enviandoConvite ? null : _enviarConvite,
                             icon: _enviandoConvite
-                                ? const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                                ? const SizedBox.square(
+                                    dimension: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
                                 : const Icon(Icons.mail_outline, size: 16),
                             label: const Text('Enviar convite'),
                           ),
@@ -2265,7 +2691,13 @@ class _GerenciarColaboradoresSheetState
                     minimumSize: const Size.fromHeight(50),
                   ),
                   child: _salvando
-                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
                       : const Text('Salvar permissões'),
                 ),
               ),

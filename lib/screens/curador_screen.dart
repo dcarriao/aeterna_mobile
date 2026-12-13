@@ -125,7 +125,8 @@ class _CuradorScreenState extends State<CuradorScreen> {
     _controller.addListener(() {
       if (mounted) setState(() {});
     });
-    _iniciouConversa = widget.pendingMemory == null && widget.detectedMoment == null;
+    _iniciouConversa =
+        widget.pendingMemory == null && widget.detectedMoment == null;
 
     if (widget.sessaoParaRetomar != null) {
       _retomarSessao();
@@ -207,7 +208,9 @@ class _CuradorScreenState extends State<CuradorScreen> {
       if (mounted) {
         setState(() => _carregandoPergunta = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Não foi possível iniciar a sessão do Curador.')),
+          const SnackBar(
+            content: Text('Não foi possível iniciar a sessão do Curador.'),
+          ),
         );
       }
       return;
@@ -226,13 +229,15 @@ class _CuradorScreenState extends State<CuradorScreen> {
         conteudo: widget.contextoOriginal,
         tipo: CuradorMensagemTipo.inicial,
       );
-      _historico.add(CuradorMensagem(
-        sessaoId: sessaoId,
-        role: CuradorMensagemRole.user,
-        conteudo: widget.contextoOriginal,
-        ordem: 1,
-        tipo: CuradorMensagemTipo.inicial,
-      ));
+      _historico.add(
+        CuradorMensagem(
+          sessaoId: sessaoId,
+          role: CuradorMensagemRole.user,
+          conteudo: widget.contextoOriginal,
+          ordem: 1,
+          tipo: CuradorMensagemTipo.inicial,
+        ),
+      );
     }
 
     await _gerarProximaPergunta();
@@ -248,8 +253,10 @@ class _CuradorScreenState extends State<CuradorScreen> {
         orElse: () => todasMemorias.first,
       );
 
-      final contribs = await _supabaseService
-          .listarContribuicoesDaMemoria(id, apenasAprovadas: true);
+      final contribs = await _supabaseService.listarContribuicoesDaMemoria(
+        id,
+        apenasAprovadas: true,
+      );
       _contribuicoesAprovadasCount = contribs.length;
 
       final ids = await PessoaRepository.obterPessoasDaMemoria(id);
@@ -284,11 +291,13 @@ class _CuradorScreenState extends State<CuradorScreen> {
       categoria: widget.categoria ?? _categoriaCarregada,
       pessoas: widget.pessoas ?? _pessoasCarregadas ?? const [],
       historico: _historico
-          .map((m) => CuradorMensagemDTO(
-                role: m.role.valor,
-                conteudo: m.conteudo,
-                tipo: m.tipo?.name,
-              ))
+          .map(
+            (m) => CuradorMensagemDTO(
+              role: m.role.valor,
+              conteudo: m.conteudo,
+              tipo: m.tipo?.name,
+            ),
+          )
           .toList(),
     );
 
@@ -297,8 +306,8 @@ class _CuradorScreenState extends State<CuradorScreen> {
       // mesmo se a OpenAI falhar.
       final perguntas = const MotorPerguntas().selecionar(
         widget.contextoOriginal,
-        temPessoas: (widget.pessoas ?? _pessoasCarregadas ?? const [])
-            .isNotEmpty,
+        temPessoas:
+            (widget.pessoas ?? _pessoasCarregadas ?? const []).isNotEmpty,
         temData: widget.dataMemoria != null,
       );
       final fallback = widget.complementoMemoriaId != null
@@ -327,15 +336,17 @@ class _CuradorScreenState extends State<CuradorScreen> {
     if (!mounted) return;
     final ordem = _historico.length + 1;
     setState(() {
-      _historico.add(CuradorMensagem(
-        sessaoId: sessaoId,
-        role: CuradorMensagemRole.assistant,
-        conteudo: pergunta,
-        ordem: ordem,
-        tipo: encerrar
-            ? CuradorMensagemTipo.finalizacao
-            : CuradorMensagemTipo.pergunta,
-      ));
+      _historico.add(
+        CuradorMensagem(
+          sessaoId: sessaoId,
+          role: CuradorMensagemRole.assistant,
+          conteudo: pergunta,
+          ordem: ordem,
+          tipo: encerrar
+              ? CuradorMensagemTipo.finalizacao
+              : CuradorMensagemTipo.pergunta,
+        ),
+      );
       _perguntaAtual = pergunta;
       _deveEncerrar = encerrar;
       _carregandoPergunta = false;
@@ -386,8 +397,9 @@ class _CuradorScreenState extends State<CuradorScreen> {
     if (RegExp(r'^(tchau|adeus|até logo|ate logo)\b').hasMatch(t)) {
       return true;
     }
-    if (RegExp(r'\b(pode encerrar|pode terminar|encerrar|terminar)\b')
-        .hasMatch(t)) {
+    if (RegExp(
+      r'\b(pode encerrar|pode terminar|encerrar|terminar)\b',
+    ).hasMatch(t)) {
       return true;
     }
     return false;
@@ -448,12 +460,17 @@ class _CuradorScreenState extends State<CuradorScreen> {
   Future<void> _carregarAnalise() async {
     final contextoCompleto = widget.contextoOriginal;
     final respostas = <String, String>{};
-    for (final m in _historico.where((m) => m.role == CuradorMensagemRole.user)) {
+    for (final m in _historico.where(
+      (m) => m.role == CuradorMensagemRole.user,
+    )) {
+      if (_ehMetaDaFerramenta(m.conteudo)) continue;
       respostas[m.ordem.toString()] = m.conteudo;
     }
     if (_legacyService.isConfigured) {
-      final resultado =
-          await _legacyService.analisarLegado(contextoCompleto, respostas);
+      final resultado = await _legacyService.analisarLegado(
+        contextoCompleto,
+        respostas,
+      );
       if (resultado != null && mounted) {
         setState(() => _analiseLegado = resultado);
         return;
@@ -461,15 +478,20 @@ class _CuradorScreenState extends State<CuradorScreen> {
     }
     if (mounted) {
       setState(() {
-        _analiseLegado = const MotorPerguntas()
-            .analisarLegado(contextoCompleto, respostas);
+        _analiseLegado = const MotorPerguntas().analisarLegado(
+          contextoCompleto,
+          respostas,
+        );
       });
     }
   }
 
   Future<void> _carregarNarrativa() async {
     final respostas = <String, String>{};
-    for (final m in _historico.where((m) => m.role == CuradorMensagemRole.user)) {
+    for (final m in _historico.where(
+      (m) => m.role == CuradorMensagemRole.user,
+    )) {
+      if (_ehMetaDaFerramenta(m.conteudo)) continue;
       respostas[m.ordem.toString()] = m.conteudo;
     }
     if (_legacyService.isConfigured && respostas.isNotEmpty) {
@@ -485,8 +507,10 @@ class _CuradorScreenState extends State<CuradorScreen> {
     }
     if (mounted) {
       setState(() {
-        _narrativa = const MotorPerguntas()
-            .montarNarrativa(widget.contextoOriginal, respostas);
+        _narrativa = const MotorPerguntas().montarNarrativa(
+          widget.contextoOriginal,
+          respostas,
+        );
       });
     }
   }
@@ -496,11 +520,32 @@ class _CuradorScreenState extends State<CuradorScreen> {
     final buffer = StringBuffer();
     buffer.writeln(widget.contextoOriginal);
     buffer.writeln();
-    for (final m in _historico.where((m) => m.role == CuradorMensagemRole.user)) {
+    for (final m in _historico.where(
+      (m) => m.role == CuradorMensagemRole.user,
+    )) {
+      if (_ehMetaDaFerramenta(m.conteudo)) continue;
       buffer.writeln(m.conteudo);
       buffer.writeln();
     }
     return buffer.toString().trim();
+  }
+
+  bool _ehMetaDaFerramenta(String texto) {
+    final t = texto.trim().toLowerCase();
+    if (t.isEmpty) return true;
+    final critica = RegExp(
+      r'(não gostei|nao gostei|pare de perguntar|perguntas? demais|muitas perguntas|pergunta repetida|curador|inteligência artificial|inteligencia artificial|\bia\b|ferramenta|interface|aplicativo|\bapp\b)',
+    ).hasMatch(t);
+    final instrucao = RegExp(
+      r'^(ignore|não coloque|nao coloque|não mencione|nao mencione|escreva|resuma|edite|corrija)\b',
+    ).hasMatch(t);
+    return critica &&
+        (t.contains('pergunta') ||
+            t.contains('curador') ||
+            t.contains('ferramenta') ||
+            t.contains('inteligência') ||
+            t.contains('app') ||
+            instrucao);
   }
 
   Future<void> _salvar() async {
@@ -527,12 +572,9 @@ class _CuradorScreenState extends State<CuradorScreen> {
     }
 
     if (!mounted) return;
-    Navigator.of(context).pop(
-      CuradorResultado(
-        contextoEnriquecido: contexto,
-        sessaoId: _sessaoId,
-      ),
-    );
+    Navigator.of(
+      context,
+    ).pop(CuradorResultado(contextoEnriquecido: contexto, sessaoId: _sessaoId));
   }
 
   Future<void> _persistirMemoriaProativa(String contexto) async {
@@ -569,23 +611,27 @@ class _CuradorScreenState extends State<CuradorScreen> {
       final momento = widget.detectedMoment;
       if (momento != null) {
         for (final f in momento.fotos) {
-          await MediaSuggestionService.instance
-              .registrarAssetComoUtilizado(f.id);
+          await MediaSuggestionService.instance.registrarAssetComoUtilizado(
+            f.id,
+          );
         }
         for (final v in momento.videos) {
-          await MediaSuggestionService.instance
-              .registrarAssetComoUtilizado(v.id);
+          await MediaSuggestionService.instance.registrarAssetComoUtilizado(
+            v.id,
+          );
         }
       }
       final pending = widget.pendingMemory;
       if (pending != null) {
         for (final f in pending.fotos) {
-          await MediaSuggestionService.instance
-              .registrarAssetComoUtilizado(f.id);
+          await MediaSuggestionService.instance.registrarAssetComoUtilizado(
+            f.id,
+          );
         }
         for (final v in pending.videos) {
-          await MediaSuggestionService.instance
-              .registrarAssetComoUtilizado(v.id);
+          await MediaSuggestionService.instance.registrarAssetComoUtilizado(
+            v.id,
+          );
         }
       }
 
@@ -621,13 +667,8 @@ class _CuradorScreenState extends State<CuradorScreen> {
       setState(() => _salvando = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'Não foi possível salvar a memória: $e',
-          ),
-          action: SnackBarAction(
-            label: 'Tentar novamente',
-            onPressed: _salvar,
-          ),
+          content: Text('Não foi possível salvar a memória: $e'),
+          action: SnackBarAction(label: 'Tentar novamente', onPressed: _salvar),
         ),
       );
     }
@@ -669,12 +710,12 @@ class _CuradorScreenState extends State<CuradorScreen> {
             child: !_iniciouConversa
                 ? _buildTelaProposta()
                 : _carregandoPergunta && _perguntaAtual.isEmpty
-                    ? const _CarregandoCurador()
-                    : _concluiu
-                        ? _buildPreview()
-                        : _solicitandoFinalizacao
-                            ? _buildTelaFinalizacao()
-                            : _buildPergunta(),
+                ? const _CarregandoCurador()
+                : _concluiu
+                ? _buildPreview()
+                : _solicitandoFinalizacao
+                ? _buildTelaFinalizacao()
+                : _buildPergunta(),
           ),
         ),
       ),
@@ -687,10 +728,12 @@ class _CuradorScreenState extends State<CuradorScreen> {
 
     final capaBytes = pending?.capa ?? momento?.capa;
     final qntFotos = pending?.quantidadeFotos ?? momento?.quantidadeFotos ?? 0;
-    final qntVideos = pending?.quantidadeVideos ?? momento?.quantidadeVideos ?? 0;
+    final qntVideos =
+        pending?.quantidadeVideos ?? momento?.quantidadeVideos ?? 0;
     final dataRef = pending?.data ?? momento?.inicio;
 
-    final desc = '${qntVideos > 0 ? 'Vídeo' : 'Foto'} registrado em ${_formatarDataHora(dataRef)}';
+    final desc =
+        '${qntVideos > 0 ? 'Vídeo' : 'Foto'} registrado em ${_formatarDataHora(dataRef)}';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
@@ -746,11 +789,7 @@ class _CuradorScreenState extends State<CuradorScreen> {
         const Text(
           'Vamos conversar sobre isso. Posso te fazer algumas perguntas?',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Color(0xFF7A7280),
-            fontSize: 14,
-            height: 1.4,
-          ),
+          style: TextStyle(color: Color(0xFF7A7280), fontSize: 14, height: 1.4),
         ),
         const SizedBox(height: 48),
         Row(
@@ -766,8 +805,10 @@ class _CuradorScreenState extends State<CuradorScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text('Agora não',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                child: const Text(
+                  'Agora não',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
               ),
             ),
             const SizedBox(width: 16),
@@ -782,8 +823,10 @@ class _CuradorScreenState extends State<CuradorScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text('Começar',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                child: const Text(
+                  'Começar',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
               ),
             ),
           ],
@@ -811,10 +854,7 @@ class _CuradorScreenState extends State<CuradorScreen> {
         const SizedBox(height: 6),
         const Text(
           'Vamos conversar sobre o que você viveu. Responda como preferir — eu me adapto ao que você disser.',
-          style: TextStyle(
-            color: AppColors.textoSuave,
-            fontSize: 15,
-          ),
+          style: TextStyle(color: AppColors.textoSuave, fontSize: 15),
         ),
         const SizedBox(height: 20),
         _buildHistoricoResumido(),
@@ -843,8 +883,11 @@ class _CuradorScreenState extends State<CuradorScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.format_quote_outlined,
-                  size: 24, color: AppColors.dourado),
+              const Icon(
+                Icons.format_quote_outlined,
+                size: 24,
+                color: AppColors.dourado,
+              ),
               const SizedBox(height: 12),
               Text(
                 _perguntaAtual,
@@ -948,7 +991,11 @@ class _CuradorScreenState extends State<CuradorScreen> {
         children: [
           Row(
             children: const [
-              Icon(Icons.history_toggle_off, size: 14, color: AppColors.dourado),
+              Icon(
+                Icons.history_toggle_off,
+                size: 14,
+                color: AppColors.dourado,
+              ),
               SizedBox(width: 6),
               Text(
                 'Lembro que você tem uma história parecida',
@@ -973,8 +1020,11 @@ class _CuradorScreenState extends State<CuradorScreen> {
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(
                 children: [
-                  const Icon(Icons.timeline_outlined,
-                      size: 12, color: AppColors.dourado),
+                  const Icon(
+                    Icons.timeline_outlined,
+                    size: 12,
+                    color: AppColors.dourado,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -1036,7 +1086,11 @@ class _CuradorScreenState extends State<CuradorScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          ...respostas.reversed.take(3).toList().reversed.map(
+          ...respostas.reversed
+              .take(3)
+              .toList()
+              .reversed
+              .map(
                 (m) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text(
@@ -1059,7 +1113,11 @@ class _CuradorScreenState extends State<CuradorScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
       children: [
-        const Icon(Icons.check_circle_outline, size: 56, color: AppColors.verdeApoio),
+        const Icon(
+          Icons.check_circle_outline,
+          size: 56,
+          color: AppColors.verdeApoio,
+        ),
         const SizedBox(height: 16),
         const Text(
           'Acho que já conseguimos preservar muito bem essa lembrança.',
@@ -1075,11 +1133,7 @@ class _CuradorScreenState extends State<CuradorScreen> {
         const Text(
           'Gostaria de acrescentar mais algum detalhe?',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Color(0xFF7A7280),
-            fontSize: 15,
-            height: 1.4,
-          ),
+          style: TextStyle(color: Color(0xFF7A7280), fontSize: 15, height: 1.4),
         ),
         const SizedBox(height: 32),
         Row(
@@ -1198,31 +1252,33 @@ class _CuradorScreenState extends State<CuradorScreen> {
               children: respostas
                   .asMap()
                   .entries
-                  .map((entry) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Resposta ${entry.key + 1}',
-                              style: const TextStyle(
-                                color: AppColors.roxo,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
+                  .map(
+                    (entry) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Resposta ${entry.key + 1}',
+                            style: const TextStyle(
+                              color: AppColors.roxo,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              entry.value.conteudo,
-                              style: const TextStyle(
-                                color: Color(0xFF625B67),
-                                fontSize: 14,
-                                height: 1.4,
-                              ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            entry.value.conteudo,
+                            style: const TextStyle(
+                              color: Color(0xFF625B67),
+                              fontSize: 14,
+                              height: 1.4,
                             ),
-                          ],
-                        ),
-                      ))
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
                   .toList(),
             ),
           ),
@@ -1280,27 +1336,57 @@ class _CuradorScreenState extends State<CuradorScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (analise.valores.isNotEmpty) ...[
-          const Text('Valores',
-              style: TextStyle(
-                  color: AppColors.roxo, fontSize: 13, fontWeight: FontWeight.w700)),
+          const Text(
+            'Valores',
+            style: TextStyle(
+              color: AppColors.roxo,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 6),
-          ...analise.valores.map((v) => _buildLinhaAnalise(Icons.check_circle_outline, v, AppColors.verdeApoio)),
+          ...analise.valores.map(
+            (v) => _buildLinhaAnalise(
+              Icons.check_circle_outline,
+              v,
+              AppColors.verdeApoio,
+            ),
+          ),
           const SizedBox(height: 12),
         ],
         if (analise.caracteristicas.isNotEmpty) ...[
-          const Text('Características',
-              style: TextStyle(
-                  color: AppColors.roxo, fontSize: 13, fontWeight: FontWeight.w700)),
+          const Text(
+            'Características',
+            style: TextStyle(
+              color: AppColors.roxo,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 6),
-          ...analise.caracteristicas.map((c) => _buildLinhaAnalise(Icons.person_outline, c, AppColors.dourado)),
+          ...analise.caracteristicas.map(
+            (c) =>
+                _buildLinhaAnalise(Icons.person_outline, c, AppColors.dourado),
+          ),
           const SizedBox(height: 12),
         ],
         if (analise.aprendizados.isNotEmpty) ...[
-          const Text('Aprendizados',
-              style: TextStyle(
-                  color: AppColors.roxo, fontSize: 13, fontWeight: FontWeight.w700)),
+          const Text(
+            'Aprendizados',
+            style: TextStyle(
+              color: AppColors.roxo,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 6),
-          ...analise.aprendizados.map((a) => _buildLinhaAnalise(Icons.format_quote_outlined, a, AppColors.verdeApoio)),
+          ...analise.aprendizados.map(
+            (a) => _buildLinhaAnalise(
+              Icons.format_quote_outlined,
+              a,
+              AppColors.verdeApoio,
+            ),
+          ),
         ],
       ],
     );
@@ -1320,7 +1406,11 @@ class _CuradorScreenState extends State<CuradorScreen> {
           Expanded(
             child: Text(
               texto,
-              style: const TextStyle(color: Color(0xFF625B67), fontSize: 14, height: 1.4),
+              style: const TextStyle(
+                color: Color(0xFF625B67),
+                fontSize: 14,
+                height: 1.4,
+              ),
             ),
           ),
         ],
@@ -1333,18 +1423,22 @@ class _CuradorScreenState extends State<CuradorScreen> {
     final hoje = DateTime.now();
     final ontem = hoje.subtract(const Duration(days: 1));
     String diaStr;
-    if (date.year == hoje.year && date.month == hoje.month && date.day == hoje.day) {
+    if (date.year == hoje.year &&
+        date.month == hoje.month &&
+        date.day == hoje.day) {
       diaStr = 'hoje';
     } else if (date.year == ontem.year &&
         date.month == ontem.month &&
         date.day == ontem.day) {
       diaStr = 'ontem';
     } else {
-      diaStr = '${date.day.toString().padLeft(2, '0')}/'
+      diaStr =
+          '${date.day.toString().padLeft(2, '0')}/'
           '${date.month.toString().padLeft(2, '0')}/'
           '${date.year}';
     }
-    final horaStr = '${date.hour.toString().padLeft(2, '0')}:'
+    final horaStr =
+        '${date.hour.toString().padLeft(2, '0')}:'
         '${date.minute.toString().padLeft(2, '0')}';
     return '$diaStr às $horaStr';
   }

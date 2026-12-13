@@ -225,10 +225,7 @@ class SupabaseService {
     if (!isConfigured) return;
     await _client.rpc(
       'associar_memoria_memorial',
-      params: {
-        'p_memoria_id': memoriaId,
-        'p_memorial_id': memorialId,
-      },
+      params: {'p_memoria_id': memoriaId, 'p_memorial_id': memorialId},
     );
   }
 
@@ -239,10 +236,7 @@ class SupabaseService {
     if (!isConfigured) return;
     await _client.rpc(
       'desassociar_memoria_memorial',
-      params: {
-        'p_memoria_id': memoriaId,
-        'p_memorial_id': memorialId,
-      },
+      params: {'p_memoria_id': memoriaId, 'p_memorial_id': memorialId},
     );
   }
 
@@ -463,17 +457,53 @@ class SupabaseService {
     required Uint8List bytes,
     String? nomeArquivo,
   }) async {
-    await _uploadComQuota(caminho: caminho, bytes: bytes, contentType: _contentType(nomeArquivo), upsert: false);
+    await _uploadComQuota(
+      caminho: caminho,
+      bytes: bytes,
+      contentType: _contentType(nomeArquivo),
+      upsert: false,
+    );
   }
 
-  Future<void> _uploadComQuota({required String caminho, required Uint8List bytes, required String contentType, bool upsert = false}) async {
-    final reservation = await _client.rpc('billing_reserve_storage', params: {'p_idempotency_key': 'storage:$caminho', 'p_bucket_id': _bucketFotos, 'p_object_path': caminho, 'p_reserved_bytes': bytes.length});
+  Future<void> _uploadComQuota({
+    required String caminho,
+    required Uint8List bytes,
+    required String contentType,
+    bool upsert = false,
+  }) async {
+    final reservation = await _client.rpc(
+      'billing_reserve_storage',
+      params: {
+        'p_idempotency_key': 'storage:$caminho',
+        'p_bucket_id': _bucketFotos,
+        'p_object_path': caminho,
+        'p_reserved_bytes': bytes.length,
+      },
+    );
     final reservationId = (reservation['id'] as num).toInt();
     try {
-      await _client.storage.from(_bucketFotos).uploadBinary(caminho, bytes, fileOptions: FileOptions(contentType: contentType, upsert: upsert));
-      await _client.rpc('billing_confirm_storage', params: {'p_reservation_id': reservationId, 'p_actual_bytes': bytes.length, 'p_content_type': contentType});
+      await _client.storage
+          .from(_bucketFotos)
+          .uploadBinary(
+            caminho,
+            bytes,
+            fileOptions: FileOptions(contentType: contentType, upsert: upsert),
+          );
+      await _client.rpc(
+        'billing_confirm_storage',
+        params: {
+          'p_reservation_id': reservationId,
+          'p_actual_bytes': bytes.length,
+          'p_content_type': contentType,
+        },
+      );
     } catch (_) {
-      try { await _client.rpc('billing_release_storage', params: {'p_reservation_id': reservationId}); } catch (_) {}
+      try {
+        await _client.rpc(
+          'billing_release_storage',
+          params: {'p_reservation_id': reservationId},
+        );
+      } catch (_) {}
       rethrow;
     }
   }
@@ -761,10 +791,10 @@ class SupabaseService {
     final path = StorageAccessService.normalizePath(caminho);
     if (path.isEmpty) return;
     await _client.storage.from(_bucketFotos).remove([path]);
-    await _client.rpc('billing_delete_storage', params: {
-      'p_bucket_id': _bucketFotos,
-      'p_object_path': path,
-    });
+    await _client.rpc(
+      'billing_delete_storage',
+      params: {'p_bucket_id': _bucketFotos, 'p_object_path': path},
+    );
   }
 
   static const _colunasContribuicao =
@@ -933,7 +963,12 @@ class SupabaseService {
         'contrib_video_${agora.millisecondsSinceEpoch}.mp4',
       );
       try {
-         await _uploadComQuota(caminho: caminhoStorage, bytes: bytes, contentType: 'video/mp4', upsert: true);
+        await _uploadComQuota(
+          caminho: caminhoStorage,
+          bytes: bytes,
+          contentType: 'video/mp4',
+          upsert: true,
+        );
       } on StorageException catch (e) {
         final code = e.statusCode ?? '';
         if (code == '413' ||
@@ -954,7 +989,11 @@ class SupabaseService {
         agora,
         'contrib_audio_${agora.millisecondsSinceEpoch}.m4a',
       );
-      await _uploadComQuota(caminho: caminhoStorage, bytes: contribuicao.audioBytes!, contentType: 'audio/m4a');
+      await _uploadComQuota(
+        caminho: caminhoStorage,
+        bytes: contribuicao.audioBytes!,
+        contentType: 'audio/m4a',
+      );
       audioPublicUrl = StorageAccessService.normalizePath(caminhoStorage);
     }
 
@@ -1052,6 +1091,13 @@ class SupabaseService {
   Future<void> aprovarPropostaBiografia(int propostaId) async {
     await _client.rpc(
       'aprovar_proposta_biografia',
+      params: {'p_proposta_id': propostaId},
+    );
+  }
+
+  Future<void> publicarPropostaBiografia(int propostaId) async {
+    await _client.rpc(
+      'publicar_proposta_biografia',
       params: {'p_proposta_id': propostaId},
     );
   }

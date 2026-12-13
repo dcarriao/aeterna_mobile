@@ -9,9 +9,13 @@
 import 'package:flutter/material.dart';
 
 import '../models/pessoa.dart';
+import '../services/pessoa_timeline_service.dart';
+import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pessoa_avatar.dart';
+import 'memorial_detalhe_screen.dart';
 import 'nova_pet_screen.dart';
+import 'novo_memorial_screen.dart';
 import 'pessoa_detalhe_screen.dart';
 
 class PetsScreen extends StatefulWidget {
@@ -29,8 +33,8 @@ class PetsScreen extends StatefulWidget {
 }
 
 class _PetsScreenState extends State<PetsScreen> {
-  List<Pessoa> _pets     = [];
-  bool         _carregando = true;
+  List<Pessoa> _pets = [];
+  bool _carregando = true;
 
   @override
   void initState() {
@@ -60,22 +64,81 @@ class _PetsScreenState extends State<PetsScreen> {
   }
 
   Future<void> _adicionarPet() async {
-    final criado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const NovaPetScreen()),
-    );
+    final criado = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const NovaPetScreen()));
     if (criado == true && mounted) _carregar();
   }
 
-  void _abrirDetalhe(Pessoa pet) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => PessoaDetalheScreen(
-          pessoa: pet,
-          onAbrirMemoria: widget.onAbrirMemoria,
-          titulosMemorias: widget.titulosMemorias,
-        ),
-      ),
-    ).then((_) => _carregar());
+  Future<void> _abrirDetalhe(Pessoa pet) async {
+    if (pet.falecido) {
+      try {
+        final resumo = await PessoaTimelineService.instance
+            .obterMemorialDaPessoaObrigatorio(pet.id);
+        if (!mounted) return;
+        if (resumo != null) {
+          final memorial = await SupabaseService.instance.obterMemorialPorId(
+            resumo.id,
+          );
+          if (!mounted || memorial == null) return;
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => MemorialDetalheScreen(memorial: memorial),
+            ),
+          );
+          if (mounted) _carregar();
+          return;
+        }
+        final criar = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Pet falecido'),
+            content: const Text(
+              'Este pet ainda não possui Memorial. Deseja criar um agora?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Agora não'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Criar Memorial'),
+              ),
+            ],
+          ),
+        );
+        if (criar == true && mounted) {
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) =>
+                  NovoMemorialScreen(pessoaParaVincular: pet, modoPet: true),
+            ),
+          );
+          if (mounted) _carregar();
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Não foi possível verificar o Memorial.'),
+            ),
+          );
+        }
+      }
+      return;
+    }
+    Navigator.of(context)
+        .push<void>(
+          MaterialPageRoute(
+            builder: (_) => PessoaDetalheScreen(
+              pessoa: pet,
+              onAbrirMemoria: widget.onAbrirMemoria,
+              titulosMemorias: widget.titulosMemorias,
+            ),
+          ),
+        )
+        .then((_) => _carregar());
   }
 
   @override
@@ -97,7 +160,9 @@ class _PetsScreenState extends State<PetsScreen> {
               child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 12),
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                   child: FilledButton.icon(
                     onPressed: _adicionarPet,
                     style: FilledButton.styleFrom(
@@ -121,44 +186,43 @@ class _PetsScreenState extends State<PetsScreen> {
             child: _carregando
                 ? const Center(child: CircularProgressIndicator())
                 : _pets.isEmpty
-                    ? _EstadoVazio(onAdicionar: _adicionarPet)
-                    : ListView(
-                        padding:
-                            const EdgeInsets.fromLTRB(20, 16, 20, 40),
-                        children: [
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 16, left: 4),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Meus Pets',
-                                  style: TextStyle(
-                                    color: AppColors.roxo,
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                SizedBox(height: 6),
-                                Text(
-                                  'Companheiros que também fazem parte da sua história.',
-                                  style: TextStyle(
-                                    color: AppColors.textoSuave,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                              ],
+                ? _EstadoVazio(onAdicionar: _adicionarPet)
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 16, left: 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Meus Pets',
+                              style: TextStyle(
+                                color: AppColors.roxo,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          ),
-                          for (var i = 0; i < _pets.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 12),
-                            _PetCard(
-                              pet: _pets[i],
-                              onTap: () => _abrirDetalhe(_pets[i]),
+                            SizedBox(height: 6),
+                            Text(
+                              'Companheiros que também fazem parte da sua história.',
+                              style: TextStyle(
+                                color: AppColors.textoSuave,
+                                fontSize: 15,
+                              ),
                             ),
                           ],
-                        ],
+                        ),
                       ),
+                      for (var i = 0; i < _pets.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 12),
+                        _PetCard(
+                          pet: _pets[i],
+                          onTap: () => _abrirDetalhe(_pets[i]),
+                        ),
+                      ],
+                    ],
+                  ),
           ),
         ),
       ),
@@ -173,7 +237,7 @@ class _PetsScreenState extends State<PetsScreen> {
 class _PetCard extends StatelessWidget {
   const _PetCard({required this.pet, required this.onTap});
 
-  final Pessoa      pet;
+  final Pessoa pet;
   final VoidCallback onTap;
 
   @override
@@ -227,18 +291,23 @@ class _PetCard extends StatelessWidget {
                       Row(
                         children: [
                           if (pet.falecido)
-                            _Chip(texto: 'In memoriam',
-                                cor: const Color(0xFF9B949D)),
+                            _Chip(
+                              texto: 'In memoriam',
+                              cor: const Color(0xFF9B949D),
+                            ),
                           if (!pet.falecido)
                             // S.9.3.1 — "Gato • Siamês" quando informado
                             _Chip(
-                                texto: pet.especieRacaLabel ?? 'Pet',
-                                cor: AppColors.dourado),
+                              texto: pet.especieRacaLabel ?? 'Pet',
+                              cor: AppColors.dourado,
+                            ),
                           if (pet.dataNascimento != null) ...[
                             const SizedBox(width: 8),
-                            Icon(Icons.cake_outlined,
-                                size: 13,
-                                color: Colors.grey.shade400),
+                            Icon(
+                              Icons.cake_outlined,
+                              size: 13,
+                              color: Colors.grey.shade400,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               '${pet.dataNascimento!.day.toString().padLeft(2, '0')}/'
@@ -269,7 +338,7 @@ class _PetCard extends StatelessWidget {
 class _Chip extends StatelessWidget {
   const _Chip({required this.texto, required this.cor});
   final String texto;
-  final Color  cor;
+  final Color cor;
 
   @override
   Widget build(BuildContext context) {
@@ -281,11 +350,7 @@ class _Chip extends StatelessWidget {
       ),
       child: Text(
         texto,
-        style: TextStyle(
-          color: cor,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
+        style: TextStyle(color: cor, fontSize: 11, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -313,8 +378,7 @@ class _EstadoVazio extends StatelessWidget {
               color: Color(0x26D4A84F),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.pets,
-                size: 32, color: AppColors.dourado),
+            child: const Icon(Icons.pets, size: 32, color: AppColors.dourado),
           ),
           const SizedBox(height: 20),
           const Text(
@@ -332,7 +396,10 @@ class _EstadoVazio extends StatelessWidget {
             'fotos e preservar seu legado.',
             textAlign: TextAlign.center,
             style: TextStyle(
-                color: Color(0xFF746D78), fontSize: 14, height: 1.5),
+              color: Color(0xFF746D78),
+              fontSize: 14,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
@@ -342,8 +409,7 @@ class _EstadoVazio extends StatelessWidget {
               foregroundColor: Colors.white,
               minimumSize: const Size(0, 46),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),

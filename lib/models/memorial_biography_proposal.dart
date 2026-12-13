@@ -17,6 +17,7 @@ class MemorialBiographyProposal {
     this.contradicoes = const [],
     this.esclarecimento,
     this.respostaEsclarecimento,
+    this.publicadaEm,
   });
 
   final int id;
@@ -36,6 +37,7 @@ class MemorialBiographyProposal {
   final List<String> contradicoes;
   final String? esclarecimento;
   final String? respostaEsclarecimento;
+  final DateTime? publicadaEm;
 
   factory MemorialBiographyProposal.fromMap(Map<String, dynamic> map) {
     final pessoa = map['pessoas'] as Map<String, dynamic>?;
@@ -59,6 +61,9 @@ class MemorialBiographyProposal {
       contradicoes: _strings(map['contradicoes']),
       esclarecimento: map['esclarecimento'] as String?,
       respostaEsclarecimento: map['resposta_esclarecimento'] as String?,
+      publicadaEm: map['publicada_em'] != null
+          ? DateTime.tryParse('${map['publicada_em']}')
+          : null,
     );
   }
 

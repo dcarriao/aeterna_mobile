@@ -5,12 +5,15 @@ import '../models/pessoa_linha_tempo.dart';
 import '../models/pessoa_relacionamento.dart';
 import '../services/pessoa_relacionamento_service.dart';
 import '../services/pessoa_timeline_service.dart';
+import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pessoa_avatar.dart';
 import 'convites_screen.dart';
 import 'grafo_familia_screen.dart';
 import 'nova_pessoa_screen.dart';
+import 'novo_memorial_screen.dart';
 import 'pessoa_detalhe_screen.dart';
+import 'memorial_detalhe_screen.dart';
 import 'pets_screen.dart'; // S.9.3
 
 class PessoasScreen extends StatefulWidget {
@@ -29,6 +32,7 @@ class PessoasScreen extends StatefulWidget {
 
 class _PessoasScreenState extends State<PessoasScreen> {
   List<Pessoa> _pessoas = [];
+
   /// Contagem de memórias PUBLICADAS (`memorias.usuario_id`) — não aparições.
   Map<int, int> _memoriasPublicadas = {};
   bool _carregando = true;
@@ -47,7 +51,9 @@ class _PessoasScreenState extends State<PessoasScreen> {
 
   Future<void> _carregarSugestoes() async {
     final sug = await PessoaTimelineService.instance.obterSugestoes();
-    final vivas = await PessoaTimelineService.instance.obterPessoasRecentes(limite: 10);
+    final vivas = await PessoaTimelineService.instance.obterPessoasRecentes(
+      limite: 10,
+    );
     if (mounted) {
       setState(() {
         _sugestoes = sug;
@@ -81,8 +87,9 @@ class _PessoasScreenState extends State<PessoasScreen> {
       // paraleliza sem alterar nenhuma regra funcional.
       final resultados = await Future.wait([
         PessoaRepository.listar(),
-        PessoaRelacionamentoService.instance
-            .listarRelacionamentos(PessoaRepository.usuarioId),
+        PessoaRelacionamentoService.instance.listarRelacionamentos(
+          PessoaRepository.usuarioId,
+        ),
       ]);
       final pessoas = resultados[0] as List<Pessoa>;
       final rels = resultados[1] as List<OutraPessoaNaFamilia>;
@@ -93,16 +100,15 @@ class _PessoasScreenState extends State<PessoasScreen> {
       // S.9.3: exclui o próprio usuário E pets (pets têm seção própria)
       // S.9.3.2 — FALECIDO com memorial vive no memorial, não na lista.
       final filtradas = pessoas
-          .where((p) =>
-               p.id != PessoaRepository.usuarioId &&
-               !p.isPet &&
-               !p.falecido)
+          .where((p) => p.id != PessoaRepository.usuarioId && !p.isPet)
           .toList();
       // Ownership: só memórias que a pessoa PUBLICOU (não participações).
       final counts = await PessoaRepository.contarMemoriasPublicadas(
-          filtradas.map((p) => p.id));
+        filtradas.map((p) => p.id),
+      );
       print(
-          '[PessoasScreen] _carregar() recebeu ${pessoas.length} pessoas. mounted=$mounted');
+        '[PessoasScreen] _carregar() recebeu ${pessoas.length} pessoas. mounted=$mounted',
+      );
       if (mounted) {
         setState(() {
           _pessoas = filtradas;
@@ -119,32 +125,91 @@ class _PessoasScreenState extends State<PessoasScreen> {
 
   Future<void> _adicionarPessoa() async {
     print('[PessoasScreen] _adicionarPessoa -> abrindo NovaPessoaScreen');
-    final criada = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const NovaPessoaScreen()),
-    );
+    final criada = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const NovaPessoaScreen()));
     print(
-        '[PessoasScreen] _adicionarPessoa -> retornou criada=$criada mounted=$mounted');
+      '[PessoasScreen] _adicionarPessoa -> retornou criada=$criada mounted=$mounted',
+    );
     if (criada == true && mounted) _carregar();
   }
 
-  void _abrirDetalhe(Pessoa pessoa) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => PessoaDetalheScreen(
-          pessoa: pessoa,
-          onAbrirMemoria: widget.onAbrirMemoria,
-          titulosMemorias: widget.titulosMemorias,
-        ),
-      ),
-    ).then((_) => _carregar());
+  Future<void> _abrirDetalhe(Pessoa pessoa) async {
+    if (pessoa.falecido) {
+      try {
+        final resumo = await PessoaTimelineService.instance
+            .obterMemorialDaPessoaObrigatorio(pessoa.id);
+        if (!mounted) return;
+        if (resumo != null) {
+          final memorial = await SupabaseService.instance.obterMemorialPorId(
+            resumo.id,
+          );
+          if (!mounted || memorial == null) return;
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => MemorialDetalheScreen(memorial: memorial),
+            ),
+          );
+          if (mounted) _carregar();
+          return;
+        }
+        final criar = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Pessoa falecida'),
+            content: const Text(
+              'Esta pessoa ainda não possui Memorial. Deseja criar um agora?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Agora não'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Criar Memorial'),
+              ),
+            ],
+          ),
+        );
+        if (criar == true && mounted) {
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => NovoMemorialScreen(pessoaParaVincular: pessoa),
+            ),
+          );
+          if (mounted) _carregar();
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Não foi possível verificar o Memorial.'),
+            ),
+          );
+        }
+      }
+      return;
+    }
+    Navigator.of(context)
+        .push<void>(
+          MaterialPageRoute(
+            builder: (_) => PessoaDetalheScreen(
+              pessoa: pessoa,
+              onAbrirMemoria: widget.onAbrirMemoria,
+              titulosMemorias: widget.titulosMemorias,
+            ),
+          ),
+        )
+        .then((_) => _carregar());
   }
 
   int _contarMemorias(int id) => _memoriasPublicadas[id] ?? 0;
 
   void _abrirConvites() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const ConvitesScreen()),
-    ).then((_) => _carregar());
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => const ConvitesScreen()))
+        .then((_) => _carregar());
   }
 
   void _abrirGrafoFamilia() {
@@ -190,8 +255,11 @@ class _PessoasScreenState extends State<PessoasScreen> {
                 color: const Color(0xFFF0EAF5),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(Icons.diversity_3,
-                  color: AppColors.dourado, size: 20),
+              child: const Icon(
+                Icons.diversity_3,
+                color: AppColors.dourado,
+                size: 20,
+              ),
             ),
           ),
           // S.9.3 — Acesso à seção de Pets
@@ -205,8 +273,7 @@ class _PessoasScreenState extends State<PessoasScreen> {
                 color: const Color(0xFFF0EAF5),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(Icons.pets,
-                  color: AppColors.dourado, size: 20),
+              child: const Icon(Icons.pets, color: AppColors.dourado, size: 20),
             ),
           ),
           IconButton(
@@ -219,8 +286,11 @@ class _PessoasScreenState extends State<PessoasScreen> {
                 color: const Color(0xFFF0EAF5),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(Icons.mail_outline,
-                  color: AppColors.roxo, size: 20),
+              child: const Icon(
+                Icons.mail_outline,
+                color: AppColors.roxo,
+                size: 20,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -234,7 +304,10 @@ class _PessoasScreenState extends State<PessoasScreen> {
               ),
               child: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                   child: FilledButton.icon(
                     onPressed: _adicionarPessoa,
                     style: FilledButton.styleFrom(
@@ -258,61 +331,61 @@ class _PessoasScreenState extends State<PessoasScreen> {
             child: _carregando
                 ? const Center(child: CircularProgressIndicator())
                 : _pessoas.isEmpty && _sugestoes.isEmpty
-                    ? _EstadoVazio(onAdicionar: _adicionarPessoa)
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
-                        children: [
-                          // ── HEADER ──
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 12, left: 4),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Pessoas importantes',
-                                  style: TextStyle(
-                                    color: AppColors.roxo,
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                SizedBox(height: 6),
-                                Text(
-                                  'As pessoas que fazem parte da sua história.',
-                                  style: TextStyle(
-                                    color: AppColors.textoSuave,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          // ── SPRINT H — DESCOBERTA AUTOMÁTICA ──
-                          if (_sugestoes.isNotEmpty)
-                            ..._sugestoes.map((s) => _buildCardSugestao(s)),
-                          if (_sugestoes.isNotEmpty) const SizedBox(height: 16),
-
-                          // ── LISTA DE PESSOAS CADASTRADAS ──
-                          if (_pessoas.isNotEmpty) ...[
-                            for (var i = 0; i < _pessoas.length; i++) ...[
-                              if (i > 0) const SizedBox(height: 12),
-                              Builder(
-                                builder: (_) {
-                                  final pessoa = _pessoas[i];
-                                  return _PessoaCard(
-                                    pessoa: pessoa,
-                                    // Só rótulo do grafo da sessão — NUNCA pessoas.parentesco (criador).
-                                    relacaoLabel: _parentescoMap[pessoa.id] ?? '',
-                                    totalMemorias: _contarMemorias(pessoa.id),
-                                    onTap: () => _abrirDetalhe(pessoa),
-                                  );
-                                },
+                ? _EstadoVazio(onAdicionar: _adicionarPessoa)
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                    children: [
+                      // ── HEADER ──
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12, left: 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Pessoas importantes',
+                              style: TextStyle(
+                                color: AppColors.roxo,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
                               ),
-                            ],
+                            ),
+                            SizedBox(height: 6),
+                            Text(
+                              'As pessoas que fazem parte da sua história.',
+                              style: TextStyle(
+                                color: AppColors.textoSuave,
+                                fontSize: 15,
+                              ),
+                            ),
                           ],
-                        ],
+                        ),
                       ),
+
+                      // ── SPRINT H — DESCOBERTA AUTOMÁTICA ──
+                      if (_sugestoes.isNotEmpty)
+                        ..._sugestoes.map((s) => _buildCardSugestao(s)),
+                      if (_sugestoes.isNotEmpty) const SizedBox(height: 16),
+
+                      // ── LISTA DE PESSOAS CADASTRADAS ──
+                      if (_pessoas.isNotEmpty) ...[
+                        for (var i = 0; i < _pessoas.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 12),
+                          Builder(
+                            builder: (_) {
+                              final pessoa = _pessoas[i];
+                              return _PessoaCard(
+                                pessoa: pessoa,
+                                // Só rótulo do grafo da sessão — NUNCA pessoas.parentesco (criador).
+                                relacaoLabel: _parentescoMap[pessoa.id] ?? '',
+                                totalMemorias: _contarMemorias(pessoa.id),
+                                onTap: () => _abrirDetalhe(pessoa),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ],
+                  ),
           ),
         ),
       ),
@@ -326,7 +399,10 @@ class _PessoasScreenState extends State<PessoasScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFFF9F6F0),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.dourado.withValues(alpha: 0.4), width: 1.4),
+        border: Border.all(
+          color: AppColors.dourado.withValues(alpha: 0.4),
+          width: 1.4,
+        ),
       ),
       child: Row(
         children: [
@@ -433,6 +509,18 @@ class _PessoaCard extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
+                      if (pessoa.falecido)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Text(
+                            'In memoriam',
+                            style: TextStyle(
+                              color: Colors.black87,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 4),
                       Row(
                         children: [
@@ -440,8 +528,11 @@ class _PessoaCard extends StatelessWidget {
                             _ParentescoChip(parentesco: relacaoLabel),
                             const SizedBox(width: 10),
                           ],
-                          Icon(Icons.auto_stories_outlined,
-                              size: 13, color: Colors.grey.shade400),
+                          Icon(
+                            Icons.auto_stories_outlined,
+                            size: 13,
+                            color: Colors.grey.shade400,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             '$totalMemorias ${totalMemorias == 1 ? 'memória' : 'memórias'}',
@@ -509,8 +600,11 @@ class _EstadoVazio extends StatelessWidget {
               color: Color(0x26D4A84F),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.people_outline,
-                size: 32, color: AppColors.dourado),
+            child: const Icon(
+              Icons.people_outline,
+              size: 32,
+              color: AppColors.dourado,
+            ),
           ),
           const SizedBox(height: 20),
           const Text(
@@ -527,8 +621,11 @@ class _EstadoVazio extends StatelessWidget {
             'Cadastre familiares e pessoas importantes para conectar '
             'memórias e preservar relações.',
             textAlign: TextAlign.center,
-            style:
-                TextStyle(color: Color(0xFF746D78), fontSize: 14, height: 1.5),
+            style: TextStyle(
+              color: Color(0xFF746D78),
+              fontSize: 14,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(

@@ -450,6 +450,25 @@ class PessoaRepository {
     }
   }
 
+  /// Identidades disponíveis para participar de uma memória.
+  /// Diferente de [listar], não depende de já existir relacionamento: a
+  /// política de `pessoas` autoriza os registros criados pelo usuário,
+  /// contatos pendentes e relações formais.
+  static Future<List<Pessoa>> listarPessoasParaMemoria() async {
+    if (!isConfigured) return const [];
+    final rows = await _supabase
+        .from('pessoas')
+        .select(
+          'id, nome, sobrenome, email, telefone, tipo, especie, raca, '
+          'data_nascimento, foto_perfil, situacao, falecido, created_at, '
+          'criado_por_id',
+        )
+        .neq('situacao', 'inativo')
+        .order('nome')
+        .order('sobrenome');
+    return rows.map((row) => Pessoa.fromMap(row)).toList();
+  }
+
   static Future<int?> salvar(Pessoa pessoa, {bool isUpdate = false}) async {
     if (!isConfigured) return null;
 

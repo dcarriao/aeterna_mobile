@@ -18,8 +18,10 @@ class PessoaTimelineService {
   /// Retorna a linha do tempo de uma pessoa (eventos de memória, foto,
   /// vídeo e contribuição aprovados). Ordenado do mais recente para o
   /// mais antigo.
-  Future<List<PessoaTimelineEvento>> obterLinhaDoTempo(int pessoaId,
-      {int limite = 200}) async {
+  Future<List<PessoaTimelineEvento>> obterLinhaDoTempo(
+    int pessoaId, {
+    int limite = 200,
+  }) async {
     if (!PessoaRepository.isConfigured) return const [];
     try {
       return _obterLinhaDoTempoImpl(pessoaId, limite);
@@ -30,7 +32,8 @@ class PessoaTimelineService {
   }
 
   Future<List<PessoaTimelineEvento>> _obterLinhaDoTempoImpl(
-    int pessoaId, int limite,
+    int pessoaId,
+    int limite,
   ) async {
     try {
       final rows = await PessoaRepository.supabaseClient
@@ -73,7 +76,8 @@ class PessoaTimelineService {
         );
       }
       return PessoaEstatisticas.fromMap(
-          (rows.first as Map).cast<String, dynamic>());
+        (rows.first as Map).cast<String, dynamic>(),
+      );
     } catch (e) {
       print('[PessoaTimelineService] obterEstatisticas ERRO: $e');
       return const PessoaEstatisticas(
@@ -87,16 +91,14 @@ class PessoaTimelineService {
   }
 
   /// Pessoas com maior "última interação" — alimenta a Home.
-  Future<List<PessoaVivaResumo>> obterPessoasRecentes({
-    int limite = 8,
-  }) async {
+  Future<List<PessoaVivaResumo>> obterPessoasRecentes({int limite = 8}) async {
     if (!PessoaRepository.isConfigured) return const [];
     try {
       final rows = await PessoaRepository.supabaseClient
-          .rpc('pessoas_recentes', params: {
-        'usuario': PessoaRepository.usuarioId,
-        'limite': limite,
-      })
+          .rpc(
+            'pessoas_recentes',
+            params: {'usuario': PessoaRepository.usuarioId, 'limite': limite},
+          )
           .select('*');
       return rows
           .cast<Map<String, dynamic>>()
@@ -114,10 +116,10 @@ class PessoaTimelineService {
     if (!PessoaRepository.isConfigured) return const [];
     try {
       final rows = await PessoaRepository.supabaseClient
-          .rpc('pessoas_sugeridas', params: {
-        'usuario': PessoaRepository.usuarioId,
-        'limite': limite,
-      })
+          .rpc(
+            'pessoas_sugeridas',
+            params: {'usuario': PessoaRepository.usuarioId, 'limite': limite},
+          )
           .select('*');
       return rows
           .cast<Map<String, dynamic>>()
@@ -137,8 +139,13 @@ class PessoaTimelineService {
   /// publicam.)
   Future<PessoaEstatisticas> obterEstatisticasPublicadas(int pessoaId) async {
     if (!PessoaRepository.isConfigured) {
-      return const PessoaEstatisticas(totalMemorias: 0, totalFotos: 0,
-          totalVideos: 0, totalContribuicoes: 0, erroParcial: true);
+      return const PessoaEstatisticas(
+        totalMemorias: 0,
+        totalFotos: 0,
+        totalVideos: 0,
+        totalContribuicoes: 0,
+        erroParcial: true,
+      );
     }
     // S.9.4c — cada contagem isolada em seu próprio try/catch: se UMA
     // consulta falhar (coluna ausente numa tabela, RLS, etc.) as demais
@@ -156,7 +163,8 @@ class PessoaTimelineService {
       totalMemorias = mems.length;
       for (final m in mems) {
         final d = DateTime.tryParse(
-            '${m['data_evento'] ?? m['data_criacao'] ?? ''}');
+          '${m['data_evento'] ?? m['data_criacao'] ?? ''}',
+        );
         if (d == null) continue;
         if (primeira == null || d.isBefore(primeira)) primeira = d;
         if (ultima == null || d.isAfter(ultima)) ultima = d;
@@ -169,7 +177,9 @@ class PessoaTimelineService {
     int totalFotos = 0;
     try {
       final fotos = await db
-          .from('fotos').select('id').eq('usuario_id', pessoaId);
+          .from('fotos')
+          .select('id')
+          .eq('usuario_id', pessoaId);
       totalFotos = fotos.length;
     } catch (e) {
       print('[PessoaTimeline] estatisticasPublicadas fotos ERRO: $e');
@@ -179,7 +189,9 @@ class PessoaTimelineService {
     int totalVideos = 0;
     try {
       final videos = await db
-          .from('videos').select('id').eq('usuario_id', pessoaId);
+          .from('videos')
+          .select('id')
+          .eq('usuario_id', pessoaId);
       totalVideos = videos.length;
     } catch (e) {
       print('[PessoaTimeline] estatisticasPublicadas videos ERRO: $e');
@@ -213,7 +225,8 @@ class PessoaTimelineService {
   /// S.9.4b — linha do tempo do humano: memórias que ELE publicou
   /// (o RLS limita às que o usuário atual pode ver).
   Future<List<PessoaTimelineEvento>> obterLinhaDoTempoPublicada(
-      int pessoaId) async {
+    int pessoaId,
+  ) async {
     if (!PessoaRepository.isConfigured) return const [];
     try {
       final rows = await PessoaRepository.supabaseClient
@@ -228,8 +241,10 @@ class PessoaTimelineService {
             tipo: PessoaTimelineTipo.memoria,
             conteudoId: (r['id'] as num).toInt(),
             titulo: (r['titulo'] as String?) ?? 'Memória',
-            data: DateTime.tryParse(
-                    '${r['data_evento'] ?? r['data_criacao'] ?? ''}') ??
+            data:
+                DateTime.tryParse(
+                  '${r['data_evento'] ?? r['data_criacao'] ?? ''}',
+                ) ??
                 DateTime.now(),
           ),
       ];
@@ -274,8 +289,9 @@ class PessoaTimelineService {
             if (f['caminho_arquivo'] != null)
               (f['id'] as num).toInt():
                   PessoaRepository.resolverUrlFoto(
-                          f['caminho_arquivo'] as String?) ??
-                      f['caminho_arquivo'] as String,
+                    f['caminho_arquivo'] as String?,
+                  ) ??
+                  f['caminho_arquivo'] as String,
         };
         for (final v in vinculosFoto) {
           final mid = (v['memoria_id'] as num).toInt();
@@ -301,8 +317,9 @@ class PessoaTimelineService {
             if (v['caminho_arquivo'] != null)
               (v['id'] as num).toInt():
                   PessoaRepository.resolverUrlFoto(
-                          v['caminho_arquivo'] as String?) ??
-                      v['caminho_arquivo'] as String,
+                    v['caminho_arquivo'] as String?,
+                  ) ??
+                  v['caminho_arquivo'] as String,
         };
         for (final v in vinculosVid) {
           final mid = (v['memoria_id'] as num).toInt();
@@ -316,12 +333,7 @@ class PessoaTimelineService {
     }
 
     return [
-      for (final e in eventos)
-        _comMidia(
-          e,
-          fotoPorMemoria,
-          videoPorMemoria,
-        ),
+      for (final e in eventos) _comMidia(e, fotoPorMemoria, videoPorMemoria),
     ];
   }
 
@@ -359,11 +371,24 @@ class PessoaTimelineService {
           .limit(1);
       if (rows.isEmpty) return null;
       return MemorialResumo.fromMap(
-          (rows.first as Map).cast<String, dynamic>());
+        (rows.first as Map).cast<String, dynamic>(),
+      );
     } catch (e) {
       print('[PessoaTimelineService] obterMemorialDaPessoa ERRO: $e');
       return null;
     }
+  }
+
+  /// Variante para fluxos em que null significa comprovadamente sem Memorial.
+  /// Erros de consulta sobem para que a UI nao ofereca criacao indevidamente.
+  Future<MemorialResumo?> obterMemorialDaPessoaObrigatorio(int pessoaId) async {
+    if (!PessoaRepository.isConfigured) return null;
+    final rows = await PessoaRepository.supabaseClient
+        .rpc('memorial_da_pessoa', params: {'pessoa_id': pessoaId})
+        .select('*')
+        .limit(1);
+    if (rows.isEmpty) return null;
+    return MemorialResumo.fromMap((rows.first as Map).cast<String, dynamic>());
   }
 
   /// Sprint L — calcula há quantos anos a pessoa `pessoaReferenciaId`
@@ -376,7 +401,8 @@ class PessoaTimelineService {
   Future<({int? anos, DateTime? dataMaisAntiga})> calcularAniversario(
     int pessoaReferenciaId,
   ) async {
-    if (!PessoaRepository.isConfigured) return (anos: null, dataMaisAntiga: null);
+    if (!PessoaRepository.isConfigured)
+      return (anos: null, dataMaisAntiga: null);
     final eventos = await _obterLinhaDoTempoImpl(pessoaReferenciaId, 200);
     if (eventos.isEmpty) return (anos: null, dataMaisAntiga: null);
     // Filtra só memórias e contribuições.
@@ -387,7 +413,8 @@ class PessoaTimelineService {
     // O RPC ordena por data_ordem DESC. Pegamos a ÚLTIMA (mais antiga).
     final maisAntiga = relevantes.last.data;
     final hoje = DateTime.now();
-    final mesmoDia = maisAntiga.year == hoje.year &&
+    final mesmoDia =
+        maisAntiga.year == hoje.year &&
         maisAntiga.month == hoje.month &&
         maisAntiga.day == hoje.day;
     if (!mesmoDia) return (anos: null, dataMaisAntiga: maisAntiga);
@@ -395,4 +422,3 @@ class PessoaTimelineService {
     return (anos: anos, dataMaisAntiga: maisAntiga);
   }
 }
-
