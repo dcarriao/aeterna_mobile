@@ -1,8 +1,7 @@
 # R21.6 - Recuperação funcional consolidada
 
 Data: 2026-12-14
-Branch: `experiment/r215-curator-v19-regularization`
-Base de integração: Mobile `master` `95eb4ec`, Edge `curator-ai` V20
+Branch de integração: Mobile `master` `0081635`, Edge `curator-ai` V20
 
 ## Estado da execução
 
@@ -70,7 +69,7 @@ try {
   .\scripts\r216_curator_model_comparison.ps1 --list-models
   .\scripts\r216_curator_model_comparison.ps1 `
     --fixture .\scripts\fixtures\r216_curator_complete_conversations.json `
-    --models gpt-4o-mini,gpt-4o,gpt-4.1-mini `
+    --models gpt-5.4-mini,gpt-5.4 `
     --repeats 1 `
     --prices .\scripts\fixtures\r216_openai_standard_prices.json
 }
@@ -83,12 +82,24 @@ finally {
 A escolha definitiva de modelo permanece pendente da execução e aprovação do
 proprietário. Nenhum modelo de produção foi substituído.
 
-Para oito cenários e três modelos com `--repeats 1`, a previsão é `24` chamadas
-pagas. O resultado contém `total_calls`, `total_cost_usd` e resumo por modelo;
-o custo final depende dos tokens retornados pela API. Com aproximação local de
-4 caracteres por token e o limite de `900` tokens de saída, o teto estimado é:
-`gpt-4o-mini` `$0.0045`, `gpt-4o` `$0.0751`, `gpt-4.1-mini` `$0.0120`, total
-aproximado de `$0.0916`.
+Para oito cenários e dois modelos com `--repeats 1`, a previsão é `16` chamadas
+pagas no modo narrativo, `8` por modelo. No modo `--interactive`, cada turno de
+usuário é uma chamada de atualização de conhecimento e há uma chamada final por
+cenário, totalizando `48` chamadas, `24` por modelo. O resultado contém
+`expected_calls`, `actual_calls`, `total_cost_usd` e resumo por modelo.
+
+Os preços Standard registrados em
+`scripts/fixtures/r216_openai_standard_prices.json` são `gpt-5.4-mini`
+`$0.75/$4.50` e `gpt-5.4` `$2.50/$15.00` por 1M tokens de entrada/saída.
+Com aproximação local de 4 caracteres por token e o limite de `900` tokens de
+saída, o teto estimado do modo narrativo é aproximadamente `$0.0333` para
+`gpt-5.4-mini`, `$0.1110` para `gpt-5.4` e `$0.1443` no total. O custo real
+depende dos tokens retornados pela API. No modo interativo, a estimativa
+equivalente é aproximadamente `$0.1000`, `$0.3335` e `$0.4335` no total.
+
+O harness usa `max_completion_tokens` e omite `temperature` para a família
+GPT-5. Modelos legados, quando solicitados explicitamente, usam o perfil
+compatível com `max_tokens` e `temperature`.
 
 ## Etapa 3: enriquecimento biográfico
 
