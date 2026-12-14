@@ -41,8 +41,8 @@ class _NovaPessoaScreenState extends State<NovaPessoaScreen> {
       (widget.pessoa?.tipo ?? 'humano') == 'humano' &&
       (_emailValido || _foneValido);
 
-  /// S.9.4 — executa o convite após salvar a pessoa. NUNCA afirma envio
-  /// pelo WhatsApp (o usuário confirma manualmente lá).
+  /// O convite por WhatsApp é sempre manual: o app registra o convite
+  /// direcionado à pessoa canônica e abre o compartilhamento para confirmação.
   Future<void> _processarConvite(int? pessoaId) async {
     final email = _emailController.text.trim().toLowerCase();
     final nome = _nomeController.text.trim();
@@ -56,6 +56,15 @@ class _NovaPessoaScreenState extends State<NovaPessoaScreen> {
       try {
         convite = await PessoaRepository.enviarConviteFamiliar(
             email: email, pessoaId: pessoaId);
+      } catch (e) {
+        _avisoConvite('Não foi possível registrar o convite: $e');
+        return;
+      }
+    }
+
+    if (!_emailValido && pessoaId != null) {
+      try {
+        convite = await PessoaRepository.enviarConviteManual(pessoaId: pessoaId);
       } catch (e) {
         _avisoConvite('Não foi possível registrar o convite: $e');
         return;
@@ -76,7 +85,7 @@ class _NovaPessoaScreenState extends State<NovaPessoaScreen> {
         _avisoConvite(_emailValido
             ? 'Convite registrado. Confirme o envio no WhatsApp.'
             : 'WhatsApp aberto — confirme o envio por lá. '
-              '(Sem e-mail, o convite não fica registrado no app.)');
+               'O convite foi registrado. Confirme o envio por lá.');
       } catch (_) {
         _avisoConvite(_emailValido
             ? 'Convite registrado por e-mail; não foi possível abrir o WhatsApp.'

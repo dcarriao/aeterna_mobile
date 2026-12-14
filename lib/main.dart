@@ -190,12 +190,13 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
   }
 
   Future<void> _processarLinkCompartilhamento(Uri uri) async {
-    print('[DeepLink] Recebido deep link: $uri');
     if (uri.scheme == 'aeterna' && uri.host == 'convite') {
       _pendingInviteToken = uri.queryParameters['token'];
+      print('[DeepLink] Convite recebido token_present=${_pendingInviteToken?.isNotEmpty == true}');
       _abrirConvitesSeAutenticado();
       return;
     }
+    print('[DeepLink] Link recebido scheme=${uri.scheme} host=${uri.host}');
     if (uri.scheme == 'aeterna' && uri.host == 'share') {
       final imagePath = uri.queryParameters['image'];
       if (imagePath != null && imagePath.isNotEmpty) {

@@ -2006,6 +2006,65 @@ class PessoaRepository {
     return data is Map ? Map<String, dynamic>.from(data) : null;
   }
 
+  static Future<Map<String, dynamic>?> enviarConviteManual({
+    required int pessoaId,
+    String? tipoConteudoAlvo,
+    int? conteudoIdAlvo,
+    PapelColaborador? papelSugerido,
+  }) async {
+    if (!isConfigured) throw Exception('SUPABASE_ANON_KEY não configurada.');
+    final data = await _supabase.rpc(
+      'criar_convite_familiar_transacional',
+      params: {
+        'p_email_destino': null,
+        'p_pessoa_id': pessoaId,
+        'p_tipo_conteudo_alvo': tipoConteudoAlvo,
+        'p_conteudo_id_alvo': conteudoIdAlvo,
+        'p_papel_sugerido': papelSugerido?.valor,
+      },
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : null;
+  }
+
+  static Future<Map<String, dynamic>> resolverConviteFamiliar(
+    String token,
+  ) async {
+    final data = await _supabase.rpc(
+      'resolver_convite_familiar_autenticado',
+      params: {'p_token': token},
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  static Future<Map<String, dynamic>> solicitarConfirmacaoIdentidadeConvite(
+    int conviteId,
+  ) async {
+    final data = await _supabase.rpc(
+      'solicitar_confirmacao_identidade_convite',
+      params: {'p_convite_id': conviteId},
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  static Future<List<Map<String, dynamic>>>
+      listarConfirmacoesIdentidadeConvite() async {
+    final data = await _supabase.rpc('listar_confirmacoes_identidade_convite');
+    return (data as List)
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
+  static Future<Map<String, dynamic>> confirmarIdentidadeConvite(
+    int solicitacaoId,
+  ) async {
+    final data = await _supabase.rpc(
+      'confirmar_identidade_convite',
+      params: {'p_solicitacao_id': solicitacaoId},
+    );
+    return Map<String, dynamic>.from(data as Map);
+  }
+
   /// Convites PENDENTES endereçados ao e-mail do usuário logado.
   static Future<List<ConviteFamiliar>> listarConvitesRecebidos() async {
     if (!isConfigured || usuarioEmail == null || usuarioEmail!.isEmpty) {
@@ -2088,6 +2147,16 @@ class PessoaRepository {
       'recusar_convite_familiar_transacional',
       params: {'p_convite_id': conviteId},
     );
+  }
+
+  static Future<Map<String, dynamic>> revogarConviteFamiliar(
+    int conviteId,
+  ) async {
+    final data = await _supabase.rpc(
+      'revogar_convite_familiar_transacional',
+      params: {'p_convite_id': conviteId},
+    );
+    return Map<String, dynamic>.from(data as Map);
   }
 
   /// Familiares (contas reais) vinculados bilateralmente ao usuário logado.

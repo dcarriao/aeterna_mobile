@@ -25,6 +25,10 @@ class _ConvitesScreenState extends State<ConvitesScreen>
   bool _carregando = true;
   final _emailController = TextEditingController();
   bool _enviando = false;
+  Map<String, dynamic>? _resolucaoToken;
+  String? _erroToken;
+  bool _solicitacaoCriada = false;
+  List<Map<String, dynamic>> _confirmacoes = [];
 
   @override
   void initState() {
@@ -42,20 +46,79 @@ class _ConvitesScreenState extends State<ConvitesScreen>
 
   Future<void> _carregar() async {
     setState(() => _carregando = true);
+    if (widget.token != null && widget.token!.isNotEmpty) {
+      try {
+        _resolucaoToken = await PessoaRepository.resolverConviteFamiliar(
+          widget.token!,
+        );
+        _erroToken = null;
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _erroToken =
+                'Este convite não está disponível para a conta autenticada.';
+            _carregando = false;
+          });
+        }
+        return;
+      }
+    }
     final recebidos = await PessoaRepository.listarConvitesRecebidos();
     final enviados = await PessoaRepository.listarConvitesEnviados();
+    final confirmacoes = await PessoaRepository.listarConfirmacoesIdentidadeConvite();
+    final conviteId = (_resolucaoToken?['convite_id'] as num?)?.toInt();
+    final recebidosDoToken = conviteId == null
+        ? recebidos
+        : recebidos.where((convite) => convite.id == conviteId).toList();
     if (mounted) {
       setState(() {
-        _recebidos = recebidos;
+        _recebidos = widget.token == null ? recebidos : recebidosDoToken;
         _enviados = enviados;
+        _confirmacoes = confirmacoes;
         _carregando = false;
       });
-      if (widget.token != null &&
-          !recebidos.any((convite) => convite.token == widget.token)) {
+    }
+  }
+
+  Future<void> _confirmarIdentidade(Map<String, dynamic> confirmacao) async {
+    final id = (confirmacao['id'] as num?)?.toInt();
+    if (id == null) return;
+    try {
+      await PessoaRepository.confirmarIdentidadeConvite(id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Identidade confirmada com sucesso.')),
+        );
+        _carregar();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível confirmar esta identidade.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _solicitarConfirmacao() async {
+    final conviteId = (_resolucaoToken?['convite_id'] as num?)?.toInt();
+    if (conviteId == null) return;
+    try {
+      await PessoaRepository.solicitarConfirmacaoIdentidadeConvite(conviteId);
+      if (mounted) {
+        setState(() => _solicitacaoCriada = true);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('O convite não está disponível para esta conta.'),
+            content: Text(
+              'Solicitação enviada. O responsável precisa confirmar sua identidade.',
+            ),
           ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível solicitar a confirmação.')),
         );
       }
     }
@@ -88,6 +151,20 @@ class _ConvitesScreenState extends State<ConvitesScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Erro ao recusar convite: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _revogar(ConviteFamiliar convite) async {
+    if (convite.id == null) return;
+    try {
+      await PessoaRepository.revogarConviteFamiliar(convite.id!);
+      if (mounted) _carregar();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível revogar o convite.')),
         );
       }
     }
@@ -128,6 +205,8 @@ class _ConvitesScreenState extends State<ConvitesScreen>
         return 'Aceito';
       case 'recusado':
         return 'Recusado';
+      case 'revogado':
+        return 'Revogado';
       case 'expirado':
         return 'Expirado';
       default:
@@ -140,6 +219,7 @@ class _ConvitesScreenState extends State<ConvitesScreen>
       case 'aceito':
         return AppColors.verdeApoio;
       case 'recusado':
+      case 'revogado':
         return Colors.redAccent;
       default:
         return AppColors.dourado;
@@ -187,6 +267,54 @@ class _ConvitesScreenState extends State<ConvitesScreen>
   }
 
   Widget _buildAbaRecebidos() {
+    if (_erroToken != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            _erroToken!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.roxo, fontSize: 15),
+          ),
+        ),
+      );
+    }
+    if (_resolucaoToken?['status'] == 'identidade_pendente') {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.verified_user_outlined,
+                  size: 48, color: AppColors.dourado),
+              const SizedBox(height: 16),
+              const Text(
+                'Este convite precisa de confirmação de identidade.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: AppColors.roxo,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'A posse do link não vincula sua conta automaticamente. O responsável pelo cadastro deverá confirmar a solicitação.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF7A7280), height: 1.4),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: _solicitacaoCriada ? null : _solicitarConfirmacao,
+                child: Text(_solicitacaoCriada
+                    ? 'Solicitação enviada'
+                    : 'Solicitar confirmação'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (_recebidos.isEmpty) {
       return const Center(
         child: Padding(
@@ -277,7 +405,7 @@ class _ConvitesScreenState extends State<ConvitesScreen>
         ),
         const SizedBox(height: 6),
         const Text(
-          'Envie um convite por e-mail. Quando a pessoa aceitar, ela passa a '
+          'Envie um convite por e-mail ou compartilhe um convite manual pelo WhatsApp. Quando a pessoa aceitar, ela passa a '
           'ver você e você passa a vê-la — sem depender de e-mail digitado errado.',
           style: TextStyle(color: Color(0xFF7A7280), fontSize: 13, height: 1.4),
         ),
@@ -309,11 +437,42 @@ class _ConvitesScreenState extends State<ConvitesScreen>
         ),
         const SizedBox(height: 24),
         if (_enviados.isEmpty)
+           const Text(
+             'Você ainda não enviou nenhum convite.',
+             style: TextStyle(color: Color(0xFF7A7280), fontSize: 13),
+          ),
+        if (_confirmacoes.isNotEmpty) ...[
           const Text(
-            'Você ainda não enviou nenhum convite.',
-            style: TextStyle(color: Color(0xFF7A7280), fontSize: 13),
-          )
-        else ...[
+            'Confirmações de identidade',
+            style: TextStyle(color: AppColors.roxo, fontSize: 14, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          ..._confirmacoes.map((confirmacao) => Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borda),
+                ),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Uma pessoa solicitou confirmação para este convite.',
+                        style: TextStyle(color: AppColors.roxo, fontSize: 13),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _confirmarIdentidade(confirmacao),
+                      child: const Text('Confirmar'),
+                    ),
+                  ],
+                ),
+              )),
+          const SizedBox(height: 10),
+        ],
+        if (_enviados.isNotEmpty) ...[
           const Text(
             'Convites enviados',
             style: TextStyle(color: AppColors.roxo, fontSize: 14, fontWeight: FontWeight.w800),
@@ -336,7 +495,13 @@ class _ConvitesScreenState extends State<ConvitesScreen>
                       style: const TextStyle(color: AppColors.roxo, fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                   ),
-                  Container(
+                   if (c.pendente)
+                     IconButton(
+                       tooltip: 'Revogar convite',
+                       onPressed: () => _revogar(c),
+                       icon: const Icon(Icons.block, color: Colors.redAccent, size: 20),
+                     ),
+                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: _corStatus(c.status).withValues(alpha: 0.15),
