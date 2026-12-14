@@ -395,6 +395,23 @@ class PessoaRelacionamentoService {
     return data is Map ? Map<String, dynamic>.from(data) : null;
   }
 
+  Future<Map<String, dynamic>?> obterMapaFamiliarExpansao({
+    int? pessoaReferenciaId,
+    String direcao = 'ambas',
+    int profundidade = 2,
+  }) async {
+    final data = await PessoaRepository.supabaseClient.rpc(
+      'obter_mapa_familiar_expansao',
+      params: {
+        'p_pessoa_referencia_id': pessoaReferenciaId,
+        'p_direcao': direcao,
+        'p_profundidade': profundidade,
+        'p_limite': 100,
+      },
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : null;
+  }
+
   /// "Quem é minha esposa/irmão/pai?" — consulta direta do grafo
   /// para um tipo. Útil para a Home ("Hoje faz X anos que você
   /// registrou a primeira memória com Alice") e para o
