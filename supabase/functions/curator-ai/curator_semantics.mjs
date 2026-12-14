@@ -97,3 +97,57 @@ export function sessionContextValue(context) {
     return null;
   }
 }
+
+function normalized(value) {
+  return text(value).toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
+}
+
+function hasRelevantKnowledge(value, original) {
+  if (typeof value === 'string') {
+    const candidate = normalized(value);
+    return candidate.length > 0 && !normalized(original).includes(candidate);
+  }
+  if (Array.isArray(value)) return value.some((item) => hasRelevantKnowledge(item, original));
+  if (!value || typeof value !== 'object') return false;
+  return Object.entries(value).some(([key, item]) => {
+    if (key === 'perspectiva' || key === 'perspectiva_narrativa' || key === 'correcoes' || key === 'instrucoes_editoriais') return false;
+    return hasRelevantKnowledge(item, original);
+  });
+}
+
+function perspectiveNeedsTransformation(original, perspective) {
+  const value = normalized(perspective);
+  if (!value || value === 'nao_informada') return false;
+  const firstPerson = /\b(eu|meu|minha|meus|minhas|comigo|me)\b/u.test(normalized(original));
+  if (value.includes('primeira')) return !firstPerson;
+  if (value.includes('terceira')) return firstPerson;
+  return true;
+}
+
+export function preservableOriginalNarrative(context, persisted = []) {
+  const session = context?.session && typeof context.session === 'object' ? context.session : {};
+  const original = text(session.contexto_inicial);
+  if (!original) return null;
+
+  const semantic = context?.memorial_context?.contrato_semantico;
+  const contrato = semantic && typeof semantic === 'object' ? semantic : {};
+  if (text(contrato.instrucoes_editoriais)) return null;
+  if (Array.isArray(contrato.correcoes_factuais) && contrato.correcoes_factuais.length > 0) return null;
+  if (perspectiveNeedsTransformation(original, contrato.perspectiva_narrativa)) return null;
+
+  let currentKnowledge = {};
+  try {
+    const parsed = JSON.parse(text(session.contexto_atual));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) currentKnowledge = parsed;
+  } catch (_) {}
+  if (hasRelevantKnowledge(currentKnowledge, original)) return null;
+
+  const extraHumanMessage = persisted.some((item) => {
+    if (text(item?.role) !== 'user') return false;
+    const content = text(item?.conteudo);
+    return content.length > 0 && content !== '[GERAR_NARRATIVA]' && normalized(content) !== normalized(original);
+  });
+  if (extraHumanMessage) return null;
+
+  return original;
+}

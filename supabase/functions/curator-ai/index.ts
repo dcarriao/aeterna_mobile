@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
   mergeKnowledge,
   parseSessionResponse,
+  preservableOriginalNarrative,
   sessionContextValue,
 } from './curator_semantics.mjs';
 
@@ -266,46 +267,54 @@ serve(async (req) => {
       const persistedMessages = Array.isArray(contextData.messages)
         ? contextData.messages as Array<Record<string, unknown>>
         : [];
-      const apiKey = Deno.env.get('OPENAI_API_KEY');
-      if (!apiKey) return json({ error: 'service unavailable' }, 503, origin);
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 25_000);
-      const llmStartedAt = Date.now();
-      try {
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-          body: JSON.stringify({
-            model: typeof payload.model === 'string' ? payload.model : 'gpt-4o-mini',
-            messages: buildSessionMessages(contextData, persistedMessages, operationMode),
-            response_format: { type: 'json_object' },
-            temperature: 0.2,
-            max_tokens: typeof payload.max_tokens === 'number' ? payload.max_tokens : 900,
-          }),
-          signal: controller.signal,
-        });
-        const body = await response.text();
-        if (!response.ok) {
-          await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: `llm_${response.status}`, p_retryable: response.status >= 500 || response.status === 429 });
-          return json({ error: 'llm_failed', operation_id: operationId }, response.status >= 500 || response.status === 429 ? 502 : 400, origin);
+      const preservedNarrative = operationMode === 'narrative'
+        ? preservableOriginalNarrative(contextData, persistedMessages)
+        : null;
+      if (preservedNarrative) {
+        rawResponse = JSON.stringify({ resposta: preservedNarrative });
+      }
+      if (!rawResponse) {
+        const apiKey = Deno.env.get('OPENAI_API_KEY');
+        if (!apiKey) return json({ error: 'service unavailable' }, 503, origin);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25_000);
+        const llmStartedAt = Date.now();
+        try {
+          const response = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+            body: JSON.stringify({
+              model: typeof payload.model === 'string' ? payload.model : 'gpt-4o-mini',
+              messages: buildSessionMessages(contextData, persistedMessages, operationMode),
+              response_format: { type: 'json_object' },
+              temperature: 0.2,
+              max_tokens: typeof payload.max_tokens === 'number' ? payload.max_tokens : 900,
+            }),
+            signal: controller.signal,
+          });
+          const body = await response.text();
+          if (!response.ok) {
+            await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: `llm_${response.status}`, p_retryable: response.status >= 500 || response.status === 429 });
+            return json({ error: 'llm_failed', operation_id: operationId }, response.status >= 500 || response.status === 429 ? 502 : 400, origin);
+          }
+          const completion = JSON.parse(body) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } };
+          rawResponse = completion.choices?.[0]?.message?.content ?? '';
+          console.log(JSON.stringify({
+            event: 'curator_llm_metrics',
+            operation_id: operationId,
+            mode: operationMode,
+            latency_ms: Date.now() - llmStartedAt,
+            prompt_tokens: completion.usage?.prompt_tokens ?? null,
+            completion_tokens: completion.usage?.completion_tokens ?? null,
+            total_tokens: completion.usage?.total_tokens ?? null,
+          }));
+          if (!rawResponse) throw new Error('llm_empty_response');
+        } catch (error) {
+          await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: error instanceof Error ? error.message : 'llm_unavailable', p_retryable: true });
+          return json({ error: 'llm_unavailable', operation_id: operationId }, 502, origin);
+        } finally {
+          clearTimeout(timeout);
         }
-        const completion = JSON.parse(body) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } };
-        rawResponse = completion.choices?.[0]?.message?.content ?? '';
-        console.log(JSON.stringify({
-          event: 'curator_llm_metrics',
-          operation_id: operationId,
-          mode: operationMode,
-          latency_ms: Date.now() - llmStartedAt,
-          prompt_tokens: completion.usage?.prompt_tokens ?? null,
-          completion_tokens: completion.usage?.completion_tokens ?? null,
-          total_tokens: completion.usage?.total_tokens ?? null,
-        }));
-        if (!rawResponse) throw new Error('llm_empty_response');
-      } catch (error) {
-        await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: error instanceof Error ? error.message : 'llm_unavailable', p_retryable: true });
-        return json({ error: 'llm_unavailable', operation_id: operationId }, 502, origin);
-      } finally {
-        clearTimeout(timeout);
       }
       const turn = parseSessionResponse(rawResponse, operationMode === 'narrative');
       if (operationMode === 'narrative' && !turn.response) {
