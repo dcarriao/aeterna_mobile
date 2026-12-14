@@ -17,7 +17,7 @@ class LegacyCuratorService {
 
   static const _model = String.fromEnvironment(
     'OPENAI_MODEL',
-    defaultValue: 'gpt-4o-mini',
+    defaultValue: 'gpt-5.4',
   );
 
   bool get isConfigured =>

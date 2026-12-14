@@ -7,6 +7,8 @@ import {
   sessionContextValue,
 } from './curator_semantics.mjs';
 
+const CURATOR_MODEL = 'gpt-5.4';
+const DEFAULT_MAX_COMPLETION_TOKENS = 900;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
 const requests = new Map<string, { started: number; count: number }>();
@@ -53,6 +55,13 @@ function json(data: unknown, status = 200, origin: string | null = null) {
   });
 }
 
+const SEMANTIC_CONTRACT =
+  'Antes de responder, classifique cada mensagem humana pelo papel que ela exerce no contexto: fato do acontecimento, informação complementar, característica pessoal ou física, hábito, acontecimento pontual, sentimento expressado, opinião, hipótese, pergunta, pergunta retórica, ironia, sarcasmo, correção factual, crítica à ferramenta, instrução editorial ou informação desconhecida. ' +
+  'Somente afirmações factuais do autor, fontes autorizadas e correções factuais explicitamente confirmadas podem entrar em conhecimento ou narrativa. Perguntas, perguntas retóricas, ironias, sarcasmos, críticas, instruções e desconhecimento não são fatos. Não trate uma resposta irônica como afirmação literal, não transforme uma crítica ao Curador em acontecimento e não transforme o desconhecimento do Curador em esquecimento do autor. Uma correção factual explícita substitui o fato anterior; uma dúvida ou hipótese mantém a incerteza. Se uma ambiguidade puder mudar significativamente a história, peça esclarecimento objetivo em vez de escolher uma interpretação. Não atribua sentimentos, intenções, motivações, hábitos, presença física ou ações que não estejam sustentados pelas fontes. ';
+
+const CONVERSATION_CONTRACT =
+  'Atue como um interlocutor interessado em compreender e preservar a história, não como um questionário mecânico. Cada pergunta deve ter finalidade contextual relevante. Não repita informações já respondidas ou disponíveis nos dados estruturados, não desvie para acontecimentos futuros sem relação, não faça perguntas apenas para prolongar a conversa e respeite uma manifestação de encerramento. Quando já houver informação suficiente, responda ou produza a narrativa sem insistir em novas perguntas. ';
+
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
@@ -73,12 +82,13 @@ function buildMemorialMessages(context: Record<string, unknown>, question: strin
     `Memórias formalmente associadas e autorizadas: ${JSON.stringify(memories)}`,
     `Contribuições aprovadas: ${JSON.stringify(contributions)}`,
     `Enriquecimentos aprovados: ${JSON.stringify(enrichments)}`,
+    `Conhecimento biográfico aprovado pelo proprietário: ${JSON.stringify(context.conhecimento_biografico_aprovado ?? [])}`,
     `Histórico da conversa (continuidade; não é fonte aprovada isoladamente): ${JSON.stringify(history)}`,
   ].join('\n');
   return [
     {
       role: 'system',
-      content: `Você é o Curador de Memórias da aEterna. Fale sobre a pessoa homenageada, nunca como se fosse ela. Use os relacionamentos confirmados e demais fontes autorizadas, não apenas a biografia. Não invente parentesco, nomes ou fatos. Se a lista de participantes já tiver pessoas, não pergunte novamente quem participou nem peça os nomes dessas pessoas. Se houver conflito, informe o conflito e peça esclarecimento. Não trate respostas da IA como evidência. Reclamações sobre a ferramenta, críticas às perguntas, instruções editoriais e comentários sobre a interface não são fatos da memória e nunca devem entrar na narrativa ou em uma proposta biográfica. Responda em português brasileiro. ${
+      content: `Você é o Curador de Memórias da aEterna. Fale sobre a pessoa homenageada, nunca como se fosse ela. Use os relacionamentos confirmados e demais fontes autorizadas, não apenas a biografia. Não invente parentesco, nomes ou fatos. Se a lista de participantes já tiver pessoas, não pergunte novamente quem participou nem peça os nomes dessas pessoas. Se houver conflito, informe o conflito e peça esclarecimento. Não trate respostas da IA como evidência. ${SEMANTIC_CONTRACT}${CONVERSATION_CONTRACT}Responda em português brasileiro. ${
         'Quando o formato JSON for solicitado, retorne apenas JSON válido com resposta, perguntas_complementares, lacunas, duplicidades, contradicoes, proposta_biografica, evidencias e fontes.'
       }`,
     },
@@ -93,7 +103,7 @@ function buildHistoryExtractionMessages(
 ) {
   const approved = buildMemorialMessages(context, '');
   approved[0].content =
-    'Você é um extrator de conhecimento biográfico. Considere somente fatos afirmados pela mensagem humana fornecida. Ignore perguntas e respostas da IA como evidência. Não invente nem corrija o relato. Se a mensagem contiver um fato biográfico concreto que não esteja nas fontes aprovadas, marque should_propose=true e copie o fato em fact como um pequeno trecho factual. Retorne apenas JSON com as chaves should_propose (boolean), fact (string ou null), evidencias (string ou null), duplicidades (array), contradicoes (array).';
+    `Você é um extrator de conhecimento biográfico. ${SEMANTIC_CONTRACT}Considere somente fatos afirmados pela mensagem humana fornecida. Ignore perguntas e respostas da IA como evidência. Não invente nem corrija o relato. Se a mensagem contiver um fato biográfico concreto que não esteja nas fontes aprovadas, marque should_propose=true e copie o fato em fact como um pequeno trecho factual. Retorne apenas JSON com as chaves should_propose (boolean), fact (string ou null), evidencias (string ou null), duplicidades (array), contradicoes (array).`;
   approved.push({
     role: 'user',
     content: `Mensagem histórica humana para processar: ${JSON.stringify(source)}`,
@@ -109,25 +119,27 @@ function buildSessionMessages(
   const memorialContext = (context.memorial_context ?? {}) as Record<string, unknown>;
   const semantic = (memorialContext.contrato_semantico ?? {}) as Record<string, unknown>;
   const session = (context.session ?? {}) as Record<string, unknown>;
-  let knowledge: Record<string, unknown> = {};
-  try {
-    const parsedContext = JSON.parse(text(session.contexto_atual));
-    if (parsedContext && typeof parsedContext === 'object' && !Array.isArray(parsedContext)) {
-      knowledge = parsedContext as Record<string, unknown>;
-    }
-  } catch (_) {}
+  const initialContext = text(session.contexto_inicial);
+  const knowledge = sessionContextValue(context) ?? {};
+  const approvedKnowledge = Array.isArray(memorialContext.conhecimento_biografico_aprovado)
+    ? memorialContext.conhecimento_biografico_aprovado
+    : [];
   const messages = buildMemorialMessages(memorialContext, '');
   messages.pop();
   const narrativeMode = operationMode === 'narrative';
   messages.push({
     role: 'system',
     content:
+      'Nesta sessão, preserve o narrador e a perspectiva do contexto inicial e das mensagens humanas. Se o relato estiver em primeira pessoa, escreva em primeira pessoa usando eu/nós e não substitua o narrador por "a pessoa homenageada" ou "o autor". Se estiver em terceira pessoa, mantenha a terceira pessoa. Não confunda pessoa homenageada, autor original, narrador, participante e executor de ações.\n' +
       `Contrato semantico estruturado: ${JSON.stringify(semantic)}\n` +
-      `Conhecimento acumulado autorizado: ${JSON.stringify(knowledge)}\n` +
+      `Contexto estruturado extraído da conversa; confirme-o contra as mensagens humanas: ${JSON.stringify(knowledge)}\n` +
+      `Conhecimento biográfico aprovado pelo proprietário: ${JSON.stringify(approvedKnowledge)}\n` +
+      `${SEMANTIC_CONTRACT}\n` +
+      `${CONVERSATION_CONTRACT}\n` +
       `Modo da operacao: ${operationMode}.\n` +
       (narrativeMode
-        ? 'Retorne apenas JSON válido com a chave resposta. Você atua como editor literário de uma história real, não como autor de ficção. Tenha liberdade linguística para organizar, conectar e tornar o texto natural, mas não tenha liberdade factual: use somente informações efetivamente relatadas ou presentes nas fontes autorizadas. Preserve a identidade do narrador, a perspectiva narrativa, a identidade dos participantes, a atribuição correta das ações, as correções explícitas e as emoções expressadas pelo usuário. Não acrescente acontecimentos, sentimentos, motivações, condições ambientais, diálogos, hábitos ou características pessoais que não estejam sustentados pelas fontes. Não mencione lacunas, instruções administrativas, críticas ou comentários sobre o funcionamento do Curador na história. Não estabeleça tamanho mínimo; quando houver poucas informações, produza uma narrativa proporcionalmente curta. '
-        : 'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, conhecimento, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. Atualize conhecimento somente com fatos afirmados pelo autor ou fontes autorizadas; mantenha correções e perspectiva sem transformar inferências em fatos. ') +
+        ? 'Retorne apenas JSON válido com a chave resposta. Você atua como editor literário de uma história real, não como autor de ficção. Tenha liberdade linguística para organizar, conectar e tornar o texto natural, mas não tenha liberdade factual: use somente informações efetivamente relatadas ou presentes nas fontes autorizadas. Preserve a identidade do narrador, a perspectiva narrativa, a identidade dos participantes, a atribuição correta das ações, as correções explícitas e as emoções expressadas pelo usuário. Não acrescente acontecimentos, sentimentos, motivações, condições ambientais, diálogos, hábitos ou características pessoais que não estejam sustentados pelas fontes. Uma correção factual explícita substitui o valor anterior: não repita o valor corrigido como se ainda fosse verdadeiro nem o inclua na narrativa final, salvo se a própria história exigir explicar a correção. Não mencione lacunas, instruções administrativas, críticas ou comentários sobre o funcionamento do Curador na história. Não estabeleça tamanho mínimo; quando houver poucas informações, produza uma narrativa proporcionalmente curta. '
+         : 'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, conhecimento, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. Atualize conhecimento somente com fatos afirmados pelo autor ou fontes autorizadas; mantenha correções e perspectiva sem transformar inferências em fatos. ') +
       'Distinga usuario autenticado, autor original, narrador, participantes, pessoas mencionadas e executor de ações. Participante não implica autoria nem executor. ' +
       'Respostas anteriores da IA, reclamações sobre a ferramenta e instruções editoriais não são evidência factual. ' +
       (narrativeMode ? 'Não inclua título, identificadores, IDs ou metadados administrativos no corpo. ' : '') +
@@ -135,6 +147,12 @@ function buildSessionMessages(
         ? ''
         : 'Considere a última mensagem humana como fonte de fatos: se ela afirmar qualquer acontecimento biográfico concreto, com pessoa, data, lugar, atividade ou relação, e esse fato não estiver nas fontes aprovadas, proposta_biografica NÃO pode ser null. Nesse caso, use um objeto com texto ou acontecimento e evidencias; não exija que o participante formule uma pergunta. Use null somente quando a mensagem não trouxer nenhum fato biográfico novo.'),
   });
+  if (initialContext) {
+    messages.push({
+      role: 'user',
+      content: `Contexto inicial fornecido pelo autor: ${initialContext}`,
+    });
+  }
   for (const item of persisted) {
     const role = text(item.role);
     const content = text(item.conteudo);
@@ -145,7 +163,7 @@ function buildSessionMessages(
   return messages;
 }
 
-async function getOperationSnapshot(service: ReturnType<typeof createClient>, operationId: number) {
+async function getOperationSnapshot(service: any, operationId: number) {
   const { data: operation, error: operationError } = await service
     .from('curador_operacoes')
     .select('id,sessao_id,memorial_id,participante_id,chave_idempotencia,estado,tentativa,erro_codigo')
@@ -161,7 +179,7 @@ async function getOperationSnapshot(service: ReturnType<typeof createClient>, op
 }
 
 async function registerOperationResult(
-  service: ReturnType<typeof createClient>,
+  service: any,
   operationId: number,
   rawResponse: string,
 ) {
@@ -284,11 +302,10 @@ serve(async (req) => {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
             body: JSON.stringify({
-              model: typeof payload.model === 'string' ? payload.model : 'gpt-4o-mini',
+              model: CURATOR_MODEL,
               messages: buildSessionMessages(contextData, persistedMessages, operationMode),
               response_format: { type: 'json_object' },
-              temperature: 0.2,
-              max_tokens: typeof payload.max_tokens === 'number' ? payload.max_tokens : 900,
+              max_completion_tokens: DEFAULT_MAX_COMPLETION_TOKENS,
             }),
             signal: controller.signal,
           });
@@ -364,10 +381,6 @@ serve(async (req) => {
       proposal_id: registered.data?.proposal_id ?? null,
     }, 200, origin);
   }
-  if (typeof payload.model !== 'string') {
-    return json({ error: 'invalid chat completion payload' }, 400, origin);
-  }
-
   const action = text(payload.action);
   const contextMode = text(payload.context_mode);
   let requestedMemorialId: number | null = null;
@@ -399,7 +412,7 @@ serve(async (req) => {
       }
       payload.messages = buildHistoryExtractionMessages(context, source as Record<string, unknown>);
       payload.response_format = { type: 'json_object' };
-      payload.max_tokens = 300;
+      payload.max_completion_tokens = 300;
     } else {
       const question = text(payload.question);
       if (!question) return json({ error: 'question_required' }, 400, origin);
@@ -416,6 +429,12 @@ serve(async (req) => {
   delete payload.question;
   delete payload.action;
   delete payload.source_key;
+  payload.model = CURATOR_MODEL;
+  payload.max_completion_tokens = typeof payload.max_completion_tokens === 'number'
+    ? Math.min(Math.max(Math.floor(payload.max_completion_tokens), 1), DEFAULT_MAX_COMPLETION_TOKENS)
+    : DEFAULT_MAX_COMPLETION_TOKENS;
+  delete payload.max_tokens;
+  delete payload.temperature;
 
   const apiKey = Deno.env.get('OPENAI_API_KEY');
   if (!apiKey) return json({ error: 'service unavailable' }, 503, origin);
