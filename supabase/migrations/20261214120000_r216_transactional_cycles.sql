@@ -292,7 +292,13 @@ begin
   trecho := trim(proposta.trecho_aplicado);
   pos := strpos(atual, trecho);
   if pos = 0 then raise exception 'applied_text_not_found'; end if;
-  removido := nullif(trim(substring(atual from 1 for pos - 1) || ' ' || substring(atual from pos + length(trecho))), '');
+  removido := nullif(
+    btrim(
+      substring(atual from 1 for pos - 1) || ' ' || substring(atual from pos + length(trecho)),
+      E' \n\r\t'
+    ),
+    ''
+  );
   select coalesce(max(v.versao), 0) + 1
     into nova_versao
   from public.memorial_biography_versions v
