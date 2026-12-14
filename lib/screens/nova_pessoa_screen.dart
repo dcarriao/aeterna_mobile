@@ -20,10 +20,6 @@ class NovaPessoaScreen extends StatefulWidget {
   State<NovaPessoaScreen> createState() => _NovaPessoaScreenState();
 }
 
-/// S.9.4 — URL oficial de cadastro enviada no convite.
-/// TODO(Darlan): confirmar/ajustar a URL pública oficial.
-const String kUrlConviteAeterna = 'https://aeternalegado.com.br';
-
 class _NovaPessoaScreenState extends State<NovaPessoaScreen> {
   // S.9.4 — Convite ao cadastrar/reutilizar pessoa humana.
   bool _convidar = false;
@@ -50,6 +46,7 @@ class _NovaPessoaScreenState extends State<NovaPessoaScreen> {
   Future<void> _processarConvite(int? pessoaId) async {
     final email = _emailController.text.trim().toLowerCase();
     final nome = _nomeController.text.trim();
+    Map<String, dynamic>? convite;
 
     if (_emailValido) {
       if (await PessoaRepository.convitePendenteParaEmail(email)) {
@@ -57,7 +54,7 @@ class _NovaPessoaScreenState extends State<NovaPessoaScreen> {
         return;
       }
       try {
-        await PessoaRepository.enviarConviteFamiliar(
+        convite = await PessoaRepository.enviarConviteFamiliar(
             email: email, pessoaId: pessoaId);
       } catch (e) {
         _avisoConvite('Não foi possível registrar o convite: $e');
@@ -71,8 +68,8 @@ class _NovaPessoaScreenState extends State<NovaPessoaScreen> {
       final msg = Uri.encodeComponent(
           'Oi, $nome! Estou guardando as memórias da nossa família na '
           'aEterna e criei um espaço para você. '
-          '${_emailValido ? 'Cadastre-se com o e-mail $email em ' : 'Cadastre-se em '}'
-          '$kUrlConviteAeterna');
+          '${_emailValido ? 'Abra este convite com o e-mail $email: ' : 'Cadastre-se pelo convite: '}'
+          '${convite?['link'] ?? 'aeterna://convite'}');
       final uri = Uri.parse('https://wa.me/$fone?text=$msg');
       try {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -86,7 +83,9 @@ class _NovaPessoaScreenState extends State<NovaPessoaScreen> {
             : 'Não foi possível abrir o WhatsApp.');
       }
     } else if (_emailValido) {
-      _avisoConvite('Convite registrado para $email. Compartilhe o link de ativação com a pessoa.');
+      _avisoConvite(
+        'Convite registrado para $email. Compartilhe o link do convite com a pessoa.',
+      );
     }
   }
 

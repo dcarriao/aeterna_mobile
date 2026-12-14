@@ -20,6 +20,7 @@ import 'nova_memoria_screen.dart';
 import 'nova_pessoa_screen.dart';
 import 'nova_pet_screen.dart';
 import 'novo_memorial_screen.dart';
+import 'possiveis_relacionamentos_screen.dart';
 import '../widgets/content_report_dialog.dart';
 import '../services/community_service.dart';
 
@@ -55,6 +56,7 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     totalMemorias: 0, totalFotos: 0, totalVideos: 0, totalContribuicoes: 0);
   List<PessoaTimelineEvento> _eventos = const [];
   MemorialResumo? _memorialVinculado;
+  String _statusMemorial = 'desconhecido';
 
   // Sprint L — Família (grafo pessoa-pessoa)
   List<OutraPessoaNaFamilia> _familia = const [];
@@ -117,6 +119,8 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
           : PessoaTimelineService.instance
               .obterLinhaDoTempoPublicada(widget.pessoa.id),
       PessoaTimelineService.instance.obterMemorialDaPessoa(widget.pessoa.id),
+      PessoaTimelineService.instance
+          .obterStatusMemorialDaPessoa(widget.pessoa.id),
       PessoaRelacionamentoService.instance
           .listarRelacionamentos(widget.pessoa.id),
       // S.9.3.2 — minha relação com esta pessoa (badge sob o nome)
@@ -125,8 +129,9 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     final stats = resultados[0] as PessoaEstatisticas;
     final eventos = resultados[1] as List<PessoaTimelineEvento>;
     final memorial = resultados[2] as MemorialResumo?;
-    final familia = resultados[3] as List<OutraPessoaNaFamilia>;
-    final minhasRelacoes = resultados[4] as Map<int, String>;
+    final statusMemorial = resultados[3] as Map<String, dynamic>?;
+    final familia = resultados[4] as List<OutraPessoaNaFamilia>;
+    final minhasRelacoes = resultados[5] as Map<int, String>;
     _minhaRelacao = minhasRelacoes[widget.pessoa.id];
     print('[PERF] tela=PerfilPessoa pronta_em_ms=${sw.elapsedMilliseconds}');
     if (mounted) {
@@ -134,6 +139,8 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
         _stats = stats;
         _eventos = eventos;
         _memorialVinculado = memorial;
+        _statusMemorial = statusMemorial?['status'] as String? ??
+            (memorial == null ? 'desconhecido' : 'acessivel');
         _familia = familia;
         _carregandoEventos = false;
         _carregandoFamilia = false;
@@ -286,6 +293,18 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
             onPressed: _editar,
             icon: const Icon(Icons.edit_outlined),
           ),
+          if (!pessoa.isPet && (pessoa.falecido || pessoa.situacao != 'ativo'))
+            IconButton(
+              tooltip: 'Possíveis relacionamentos',
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => PossiveisRelacionamentosScreen(
+                    pessoaReferenciaId: pessoa.id,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.account_tree_outlined),
+            ),
           if (pessoa.id != PessoaRepository.usuarioId)
             PopupMenuButton<String>(
               onSelected: (value) async {
@@ -633,6 +652,28 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
               ),
               icon: const Icon(Icons.open_in_new, size: 14),
               label: const Text('Abrir'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (_statusMemorial == 'inacessivel') {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.borda),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.lock_outline, color: AppColors.dourado),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Esta pessoa já está associada a um Memorial, mas ele não está acessível para esta conta.',
+                style: TextStyle(color: AppColors.roxo),
+              ),
             ),
           ],
         ),

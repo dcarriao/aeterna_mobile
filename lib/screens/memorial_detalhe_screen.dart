@@ -57,6 +57,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
   List<Memoria> _memoriasOficiais = [];
   List<Contribuicao> _contribuicoes = [];
   List<MemorialBiographyProposal> _propostasBiografia = [];
+  List<Map<String, dynamic>> _historicoPendente = [];
   List<Pessoa> _todasPessoas = [];
   List<int> _pessoasVinculadas = [];
   Map<int, String> _relacaoPorPessoaId = {};
@@ -100,6 +101,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
   bool _enviandoChat = false;
   bool _carregandoConversa = true;
   bool _gerandoBiografia = false;
+  String? _biografiaIdempotencyKey;
   String _meuNomeCurador = '';
 
   static Map<String, String> _msgBoasVindas(String nomeMemorial) => {
@@ -201,10 +203,8 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
       _carregandoConversa = false;
     });
 
-    // Boas-vindas iniciais também ficam no storage compartilhado.
-    if (historico.isEmpty && memorialId != null) {
-      await _persistirConversaCurador();
-    }
+    // Uma tela vazia não altera o histórico legado. Só turnos enviados pelo
+    // usuário são persistidos em `conversa_curador`.
   }
 
   Future<void> _persistirConversaCurador() async {
@@ -223,6 +223,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
       // 1. Listar todas as contribuições
       final contribs = await _service.listarContribuicoes(widget.memorial.id!);
       final propostas = await _service.listarPropostasBiografia(
+        widget.memorial.id!,
+      );
+      final historicoPendente = await _service.listarHistoricoCuradorPendente(
         widget.memorial.id!,
       );
       final biografia = await _service.obterBiografiaMemorial(
@@ -292,6 +295,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
         setState(() {
           _contribuicoes = contribs;
           _propostasBiografia = propostas;
+          _historicoPendente = historicoPendente;
           if (biografia != null) _biografiaAtual = biografia;
           _memoriasOficiais = oficiais;
           _todasPessoas = pessoas;
@@ -710,31 +714,84 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
   Future<void> _gerarBiografiaIntegral() async {
     final memorialId = widget.memorial.id;
     if (!_souDono || memorialId == null || _gerandoBiografia) return;
+    final idempotencyKey = _biografiaIdempotencyKey ??=
+        'mobile:biografia-integral:$memorialId:${DateTime.now().microsecondsSinceEpoch}';
     setState(() => _gerandoBiografia = true);
     try {
       final proposta = await LegacyCuratorService.instance
           .gerarBiografiaIntegral(
             memorialId: memorialId,
-            idempotencyKey:
-                'mobile:biografia-integral:$memorialId:${DateTime.now().microsecondsSinceEpoch}',
+            idempotencyKey: idempotencyKey,
           );
-      if (!mounted) return;
       if (proposta == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Não foi possível gerar a biografia integral.')),
-        );
-      } else {
-        await _carregarDados();
         if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Não foi possível gerar a biografia integral.')),
+          );
+        }
+      } else {
+        if (mounted) {
+          setState(() {
+            final index = _propostasBiografia.indexWhere(
+              (item) => item.id == proposta.id,
+            );
+            if (index >= 0) {
+              _propostasBiografia[index] = proposta;
+            } else {
+              _propostasBiografia = [..._propostasBiografia, proposta];
+            }
+          });
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Nova proposta integral gerada para revisão.'),
             ),
           );
+          // O retorno da Edge já contém a proposta persistida; o read-back é
+          // apenas uma atualização posterior e não bloqueia sua apresentação.
+          _carregarDados();
         }
+        _biografiaIdempotencyKey = null;
+      }
+    } on CuratorRequestException catch (e) {
+      if (mounted) {
+        final mensagem = switch (e.statusCode) {
+          400 => 'Verifique os dados do memorial e tente novamente.',
+          401 || 403 => 'Você não tem autorização para gerar esta biografia.',
+          422 => 'A Edge não retornou uma biografia integral válida.',
+          429 => 'Muitas tentativas. Tente novamente em instantes.',
+          _ => 'O Curador está indisponível no momento.',
+        };
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(mensagem)),
+        );
       }
     } finally {
       if (mounted) setState(() => _gerandoBiografia = false);
+    }
+  }
+
+  Future<void> _processarHistoricoPendente(
+    Map<String, dynamic> fonte,
+  ) async {
+    final sourceKey = '${fonte['source_key'] ?? ''}'.trim();
+    if (sourceKey.isEmpty) return;
+    try {
+      await LegacyCuratorService.instance.extrairHistoricoMemorial(
+        memorialId: widget.memorial.id!,
+        sourceKey: sourceKey,
+      );
+      await _carregarDados();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Fonte histórica processada.')),
+        );
+      }
+    } on CuratorRequestException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível processar a fonte (${e.statusCode}).')),
+        );
+      }
     }
   }
 
@@ -1348,6 +1405,10 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
             ],
           ),
         ),
+        if (_historicoPendente.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _buildHistoricoPendente(),
+        ],
         if (_possoProporBiografia && !_souDono) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
@@ -1529,6 +1590,47 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildHistoricoPendente() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borda),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Fontes históricas pendentes',
+            style: TextStyle(
+              color: AppColors.roxo,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Processe uma fonte por vez para transformá-la em conhecimento revisável. Nenhuma fonte é alterada automaticamente.',
+            style: TextStyle(color: Color(0xFF6D6575), height: 1.35),
+          ),
+          const SizedBox(height: 8),
+          ..._historicoPendente.map(
+            (fonte) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('${fonte['titulo'] ?? fonte['source_key'] ?? 'Fonte histórica'}'),
+              subtitle: Text('${fonte['content'] ?? ''}'),
+              trailing: IconButton(
+                tooltip: 'Processar fonte',
+                icon: const Icon(Icons.auto_awesome, color: AppColors.roxo),
+                onPressed: () => _processarHistoricoPendente(fonte),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

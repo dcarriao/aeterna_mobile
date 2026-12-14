@@ -1,6 +1,7 @@
 import '../models/pessoa.dart';
 import '../models/pessoa_relacionamento.dart';
 import '../models/tipo_relacionamento.dart';
+import '../models/genealogical_suggestion.dart';
 
 /// Sprint L — Serviço do grafo pessoa-pessoa.
 ///
@@ -59,6 +60,7 @@ class PessoaRelacionamentoService {
           .from('pessoas_relacionamentos')
           .select('pessoa_b_id, relacao_a_para_b, relacao_b_para_a, tipo, id')
           .eq('pessoa_a_id', pessoaId)
+          .eq('confirmado', true)
           .order('pessoa_b_id');
 
       // Dados incompletos: só existe a linha inversa (pessoa é B).
@@ -68,6 +70,7 @@ class PessoaRelacionamentoService {
           .from('pessoas_relacionamentos')
           .select('pessoa_a_id, relacao_a_para_b, relacao_b_para_a, tipo, id')
           .eq('pessoa_b_id', pessoaId)
+          .eq('confirmado', true)
           .order('pessoa_a_id');
       print('[PERF] query=listarRelacionamentos duracao_ms=${sw.elapsedMilliseconds} '
           'ladoA=${rowsA.length} ladoB=${rowsB.length}');
@@ -189,6 +192,7 @@ class PessoaRelacionamentoService {
           .from('pessoas_relacionamentos')
           .select('pessoa_b_id, relacao_b_para_a')
           .eq('pessoa_a_id', pid)
+          .eq('confirmado', true)
           .order('pessoa_b_id');
 
       if (rows.isEmpty) return [];
@@ -255,6 +259,7 @@ class PessoaRelacionamentoService {
           .from('pessoas_relacionamentos')
           .select('pessoa_b_id, relacao_b_para_a, tipo, relacao_a_para_b')
           .eq('pessoa_a_id', pessoaId)
+          .eq('confirmado', true)
           .neq('pessoa_b_id', pessoaId)
           .neq('tipo', 'AMIGO')
           .neq('tipo', 'CONHECIDO')
@@ -314,6 +319,81 @@ class PessoaRelacionamentoService {
   }
 
   int get usuarioId => _usuarioId;
+
+  Future<List<GenealogicalSuggestion>> listarSugestoesGenealogicas({
+    int? pessoaReferenciaId,
+  }) async {
+    if (!PessoaRepository.isConfigured) return const [];
+    try {
+      final rows = await PessoaRepository.supabaseClient.rpc(
+        'listar_sugestoes_genealogicas',
+        params: {
+          'p_pessoa_referencia_id': pessoaReferenciaId ?? PessoaRepository.usuarioId,
+        },
+      );
+      final sugestoes = (rows as List)
+          .whereType<Map>()
+          .map((row) => GenealogicalSuggestion.fromMap(
+                Map<String, dynamic>.from(row),
+              ))
+          .toList();
+      if (sugestoes.isEmpty) return const [];
+      final ids = <int>{
+        for (final s in sugestoes) ...[s.pessoaReferenciaId, s.pessoaCandidataId],
+      };
+      final pessoas = await PessoaRepository.supabaseClient
+          .from('pessoas')
+          .select('id, nome, sobrenome')
+          .inFilter('id', ids.toList());
+      final nomes = <int, String>{
+        for (final p in pessoas)
+          (p['id'] as num).toInt(): '${p['nome'] ?? ''} ${p['sobrenome'] ?? ''}'.trim(),
+      };
+      return sugestoes
+          .map((s) => s.withNames(
+                referencia: nomes[s.pessoaReferenciaId],
+                candidata: nomes[s.pessoaCandidataId],
+              ))
+          .toList();
+    } catch (e) {
+      print('[PessoaRelacionamento] listarSugestoesGenealogicas ERRO: $e');
+      return const [];
+    }
+  }
+
+  Future<Map<String, dynamic>> confirmarSugestoesGenealogicas(
+    List<int> sugestaoIds,
+  ) async {
+    final data = await PessoaRepository.supabaseClient.rpc(
+      'confirmar_sugestoes_genealogicas',
+      params: {'p_sugestao_ids': sugestaoIds},
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : const {};
+  }
+
+  Future<GenealogicalSuggestion?> descartarSugestaoGenealogica(
+    int sugestaoId,
+  ) async {
+    final data = await PessoaRepository.supabaseClient.rpc(
+      'descartar_sugestao_genealogica',
+      params: {'p_sugestao_id': sugestaoId},
+    );
+    if (data is! Map) return null;
+    return GenealogicalSuggestion.fromMap(Map<String, dynamic>.from(data));
+  }
+
+  Future<Map<String, dynamic>?> obterMapaFamiliarGenealogico({
+    int? pessoaReferenciaId,
+  }) async {
+    final data = await PessoaRepository.supabaseClient.rpc(
+      'obter_mapa_familiar_genealogico',
+      params: {
+        'p_pessoa_referencia_id': pessoaReferenciaId,
+        'p_limite': 200,
+      },
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : null;
+  }
 
   /// "Quem é minha esposa/irmão/pai?" — consulta direta do grafo
   /// para um tipo. Útil para a Home ("Hoje faz X anos que você

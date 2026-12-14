@@ -9,7 +9,9 @@ import '../theme/app_theme.dart';
 /// convite tem ciclo de vida real (pendente -> aceito/recusado) e, ao ser
 /// aceito, cria um vínculo bilateral de verdade entre as duas contas.
 class ConvitesScreen extends StatefulWidget {
-  const ConvitesScreen({super.key});
+  const ConvitesScreen({this.token, super.key});
+
+  final String? token;
 
   @override
   State<ConvitesScreen> createState() => _ConvitesScreenState();
@@ -48,6 +50,14 @@ class _ConvitesScreenState extends State<ConvitesScreen>
         _enviados = enviados;
         _carregando = false;
       });
+      if (widget.token != null &&
+          !recebidos.any((convite) => convite.token == widget.token)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('O convite não está disponível para esta conta.'),
+          ),
+        );
+      }
     }
   }
 

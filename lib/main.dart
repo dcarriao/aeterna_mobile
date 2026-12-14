@@ -20,6 +20,7 @@ import 'screens/conta_congelada_screen.dart';
 import 'screens/perfil_screen.dart';
 import 'services/legacy_curator_service.dart';
 import 'screens/compartilhadas_screen.dart';
+import 'screens/convites_screen.dart';
 import 'screens/pessoas_screen.dart';
 import 'screens/pets_screen.dart';
 import 'screens/timeline_screen.dart';
@@ -72,6 +73,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
   bool _carregandoMemorias = false;
   bool _contaCongelada = false;
   String? _usuarioFotoUrl;
+  String? _pendingInviteToken;
   late final AppLinks _appLinks;
   // Canal unificado: Android (MainActivity.kt) e iOS (AppDelegate.swift)
   // respondem a 'getSharedImage' com o caminho da imagem pendente.
@@ -189,6 +191,11 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
 
   Future<void> _processarLinkCompartilhamento(Uri uri) async {
     print('[DeepLink] Recebido deep link: $uri');
+    if (uri.scheme == 'aeterna' && uri.host == 'convite') {
+      _pendingInviteToken = uri.queryParameters['token'];
+      _abrirConvitesSeAutenticado();
+      return;
+    }
     if (uri.scheme == 'aeterna' && uri.host == 'share') {
       final imagePath = uri.queryParameters['image'];
       if (imagePath != null && imagePath.isNotEmpty) {
@@ -235,6 +242,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
         setState(() => _entrou = true);
         _carregarUsuario();
         _carregarMemorias();
+        _abrirConvitesSeAutenticado();
       }
       return;
     }
@@ -304,6 +312,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
         setState(() => _entrou = true);
         _carregarUsuario();
         _carregarMemorias();
+        _abrirConvitesSeAutenticado();
       }
       return;
     }
@@ -324,6 +333,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
           setState(() => _entrou = true);
           _carregarUsuario();
           _carregarMemorias();
+          _abrirConvitesSeAutenticado();
         }
         return;
       }
@@ -669,6 +679,18 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
     } catch (error) {
       print('[M11] registro de acesso efetivo indisponível: $error');
     }
+  }
+
+  void _abrirConvitesSeAutenticado() {
+    final token = _pendingInviteToken;
+    if (token == null || token.isEmpty || !_entrou) return;
+    _pendingInviteToken = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _navigatorKey.currentState?.push<void>(
+        MaterialPageRoute(builder: (_) => ConvitesScreen(token: token)),
+      );
+    });
   }
 
   void _abrirComunidades(BuildContext context) {

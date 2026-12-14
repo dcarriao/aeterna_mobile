@@ -391,6 +391,20 @@ class PessoaTimelineService {
     return MemorialResumo.fromMap((rows.first as Map).cast<String, dynamic>());
   }
 
+  Future<Map<String, dynamic>?> obterStatusMemorialDaPessoa(int pessoaId) async {
+    if (!PessoaRepository.isConfigured) return null;
+    try {
+      final data = await PessoaRepository.supabaseClient.rpc(
+        'status_memorial_da_pessoa',
+        params: {'p_pessoa_id': pessoaId},
+      );
+      return data is Map ? Map<String, dynamic>.from(data) : null;
+    } catch (e) {
+      print('[PessoaTimelineService] status_memorial_da_pessoa ERRO: $e');
+      return null;
+    }
+  }
+
   /// Sprint L — calcula há quantos anos a pessoa `pessoaReferenciaId`
   /// aparece em memórias, e se HOJE é o aniversário de uma dessas
   /// memórias. Retorna `null` se não houver registro hoje.

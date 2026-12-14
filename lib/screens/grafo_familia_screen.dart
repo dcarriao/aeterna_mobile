@@ -50,6 +50,7 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
   List<Memorial> _memoriaisOrfaos = const [];
   /// pessoa_id (falecido) → foto do memorial, fallback se pessoas.foto vazia.
   Map<int, String> _fotoMemorialPorPessoa = const {};
+  Map<int, String> _parentescoMemorialColaborativo = const {};
   bool _carregando = true;
   String? _erro;
 
@@ -85,6 +86,15 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
         ...memoriaisProprios,
         ...memoriaisColab,
       ];
+      final idsMemoriaisColaborativos = memoriaisColab
+          .where((m) => m.id != null)
+          .map((m) => m.id!)
+          .toList();
+      final parentescoMemorialColaborativo = idsMemoriaisColaborativos.isEmpty
+          ? <int, String>{}
+          : await PessoaRepository.parentescoMemoriaisColaborativos(
+              idsMemoriaisColaborativos,
+            );
       // S.9.3.2 — Meus Pets: pets relacionados ao usuário logado
       // (tutoria; um pet com dois tutores aparece uma vez em cada mapa,
       // sem duplicar o registro em pessoas).
@@ -130,7 +140,8 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
           .toSet();
       final memoriaisNaArvore = <int>{
         for (final bId in idsNaArvore)
-          if (memorialPorPessoa[bId] != null) memorialPorPessoa[bId]!,
+          if (falecidoIds.contains(bId) && memorialPorPessoa[bId] != null)
+            memorialPorPessoa[bId]!,
       };
       final nomesNaArvore = grafo
           .map((r) => ((r['nome'] as String?) ?? '').toLowerCase().trim())
@@ -149,7 +160,8 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
           _grafo = grafo;
           _meusPets = meusPets;
           _memorialPorPessoa = memorialPorPessoa;
-          _fotoMemorialPorPessoa = fotoMemorialPorPessoa;
+           _fotoMemorialPorPessoa = fotoMemorialPorPessoa;
+           _parentescoMemorialColaborativo = parentescoMemorialColaborativo;
           _memoriaisOrfaos = orfaos;
           _carregando = false;
         });
@@ -384,7 +396,8 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
     // S.9.4c — memoriais órfãos agrupados pela geração do parentesco.
     final orfaosPorNivel = <int, List<Memorial>>{};
     for (final m in _memoriaisOrfaos) {
-      final nivel = _nivelPorParentesco(m.parentesco);
+      final parentesco = _parentescoMemorialColaborativo[m.id] ?? m.parentesco;
+      final nivel = _nivelPorParentesco(parentesco);
       orfaosPorNivel.putIfAbsent(nivel, () => []).add(m);
     }
 

@@ -1975,7 +1975,7 @@ class PessoaRepository {
     }
   }
 
-  static Future<void> enviarConviteFamiliar({
+  static Future<Map<String, dynamic>?> enviarConviteFamiliar({
     required String email,
     int? pessoaId,
     String? tipoConteudoAlvo,
@@ -1993,20 +1993,17 @@ class PessoaRepository {
       throw Exception('Você não pode convidar a si mesmo.');
     }
 
-    // Se a pessoa já tem conta, já resolvemos o usuario_destino_id na hora
-    // (não depende de aceite para sabermos quem é, só para conceder acesso).
-    final usuarioDestinoId = await obterUsuarioIdPorEmail(emailLimpo);
-
-    await _supabase.from('convites_familiares').insert({
-      'usuario_origem_id': usuarioId,
-      if (pessoaId != null) 'pessoa_id': pessoaId,
-      'email_destino': emailLimpo,
-      if (usuarioDestinoId != null) 'usuario_destino_id': usuarioDestinoId,
-      'status': 'pendente',
-      if (papelSugerido != null) 'papel_sugerido': papelSugerido.valor,
-      if (tipoConteudoAlvo != null) 'tipo_conteudo_alvo': tipoConteudoAlvo,
-      if (conteudoIdAlvo != null) 'conteudo_id_alvo': conteudoIdAlvo,
-    });
+    final data = await _supabase.rpc(
+      'criar_convite_familiar_transacional',
+      params: {
+        'p_email_destino': emailLimpo,
+        'p_pessoa_id': pessoaId,
+        'p_tipo_conteudo_alvo': tipoConteudoAlvo,
+        'p_conteudo_id_alvo': conteudoIdAlvo,
+        'p_papel_sugerido': papelSugerido?.valor,
+      },
+    );
+    return data is Map ? Map<String, dynamic>.from(data) : null;
   }
 
   /// Convites PENDENTES endereçados ao e-mail do usuário logado.
@@ -2015,25 +2012,14 @@ class PessoaRepository {
       return [];
     }
     try {
-      final rowsById = await _supabase
-          .from('convites_familiares')
-          .select('*')
-          .eq('usuario_destino_id', usuarioId)
-          .eq('status', 'pendente')
-          .order('criado_em', ascending: false);
-      final rowsByEmail = await _supabase
-          .from('convites_familiares')
-          .select('*')
-          .ilike('email_destino', usuarioEmail!.trim())
-          .eq('status', 'pendente')
-          .order('criado_em', ascending: false);
-
-      final rowsByInviteId = <int, Map<String, dynamic>>{};
-      for (final row in [...rowsById, ...rowsByEmail]) {
-        rowsByInviteId[(row['id'] as num).toInt()] = row;
-      }
-      final rows = rowsByInviteId.values.toList()
-        ..sort((a, b) => (b['criado_em'] as String).compareTo(a['criado_em'] as String));
+      final data = await _supabase.rpc('listar_convites_familiares_autenticado');
+      final rows = (data as List)
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .where((row) =>
+              row['status'] == 'pendente' &&
+              (row['usuario_origem_id'] as num?)?.toInt() != usuarioId)
+          .toList();
 
       if (rows.isEmpty) return [];
 
@@ -2070,11 +2056,12 @@ class PessoaRepository {
   static Future<List<ConviteFamiliar>> listarConvitesEnviados() async {
     if (!isConfigured) return [];
     try {
-      final rows = await _supabase
-          .from('convites_familiares')
-          .select('*')
-          .eq('usuario_origem_id', usuarioId)
-          .order('criado_em', ascending: false);
+      final data = await _supabase.rpc('listar_convites_familiares_autenticado');
+      final rows = (data as List)
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .where((row) => (row['usuario_origem_id'] as num?)?.toInt() == usuarioId)
+          .toList();
       return rows
           .map<ConviteFamiliar>((r) => ConviteFamiliar.fromMap(r))
           .toList();
@@ -2097,10 +2084,10 @@ class PessoaRepository {
 
   static Future<void> recusarConviteFamiliar(int conviteId) async {
     if (!isConfigured) return;
-    await _supabase
-        .from('convites_familiares')
-        .update({'status': 'recusado'})
-        .eq('id', conviteId);
+    await _supabase.rpc(
+      'recusar_convite_familiar_transacional',
+      params: {'p_convite_id': conviteId},
+    );
   }
 
   /// Familiares (contas reais) vinculados bilateralmente ao usuário logado.

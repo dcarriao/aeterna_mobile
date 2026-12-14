@@ -11,6 +11,16 @@ import '../models/curador_sessao.dart' show CuradorMensagemTipo;
 import '../models/curador_turno_result.dart';
 import '../models/memorial_biography_proposal.dart';
 
+class CuratorRequestException implements Exception {
+  const CuratorRequestException(this.statusCode, this.code);
+
+  final int statusCode;
+  final String code;
+
+  @override
+  String toString() => 'CuratorRequestException($statusCode, $code)';
+}
+
 class LegacyCuratorService {
   LegacyCuratorService._();
 
@@ -742,16 +752,66 @@ class LegacyCuratorService {
             }),
           )
           .timeout(const Duration(seconds: 45));
-      if (response.statusCode != 200) return null;
+      if (response.statusCode != 200) {
+        String code = 'curator_request_failed';
+        try {
+          final error = jsonDecode(response.body);
+          if (error is Map && error['error'] is String) {
+            code = error['error'] as String;
+          }
+        } catch (_) {}
+        throw CuratorRequestException(response.statusCode, code);
+      }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final proposal = data['proposal'];
-      if (proposal is! Map) return null;
+      if (proposal is! Map) {
+        throw const CuratorRequestException(502, 'proposal_unavailable');
+      }
       return MemorialBiographyProposal.fromMap(
         proposal.cast<String, dynamic>(),
       );
+    } on CuratorRequestException {
+      rethrow;
     } catch (_) {
       return null;
     }
+  }
+
+  Future<Map<String, dynamic>?> extrairHistoricoMemorial({
+    required int memorialId,
+    required String sourceKey,
+  }) async {
+    if (!isConfigured || sourceKey.trim().isEmpty) return null;
+    final response = await http
+        .post(
+          Uri.parse(_baseUrl),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $_apiKey',
+          },
+          body: jsonEncode({
+            'model': _model,
+            'context_mode': 'memorial',
+            'action': 'history_extraction',
+            'memorial_id': memorialId,
+            'source_key': sourceKey,
+            'response_format': {'type': 'json_object'},
+            'max_completion_tokens': 300,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      String code = 'history_extraction_failed';
+      try {
+        final error = jsonDecode(response.body);
+        if (error is Map && error['error'] is String) {
+          code = error['error'] as String;
+        }
+      } catch (_) {}
+      throw CuratorRequestException(response.statusCode, code);
+    }
+    final data = jsonDecode(response.body);
+    return data is Map ? Map<String, dynamic>.from(data) : null;
   }
 
   /// Executa um turno pela sessão moderna, com persistência idempotente no
