@@ -98,6 +98,20 @@ export function sessionContextValue(context) {
   }
 }
 
+export function accumulatedKnowledge(context, persisted = []) {
+  let knowledge = sessionContextValue(context) || {};
+  const approved = context?.memorial_context?.conhecimento_biografico_aprovado;
+  if (Array.isArray(approved) && approved.length > 0) {
+    knowledge = mergeKnowledge(knowledge, { fontes_aprovadas: approved }) || knowledge;
+  }
+  for (const item of persisted) {
+    if (text(item?.role) !== 'assistant') continue;
+    const parsed = parseSessionResponse(text(item?.conteudo), false);
+    if (parsed.knowledge) knowledge = mergeKnowledge(knowledge, parsed.knowledge) || knowledge;
+  }
+  return knowledge;
+}
+
 function normalized(value) {
   return text(value).toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
 }

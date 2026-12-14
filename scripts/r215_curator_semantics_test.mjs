@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  accumulatedKnowledge,
   mergeKnowledge,
   parseSessionResponse,
   preservableOriginalNarrative,
@@ -100,6 +101,16 @@ assert.equal(
     session: { ...originalContext.session, contexto_atual: '{"fatos":["um fato novo"]}' },
   }),
   null,
+);
+assert.deepEqual(
+  accumulatedKnowledge(
+    { session: { contexto_atual: '[GERAR_NARRATIVA]' } },
+    [
+      { role: 'assistant', conteudo: JSON.stringify({ conhecimento: { fatos: ['O gol aconteceu.'] } }) },
+      { role: 'user', conteudo: '[GERAR_NARRATIVA]' },
+    ],
+  ),
+  { fatos: ['O gol aconteceu.'] },
 );
 
 console.log('r215_curator_semantics_test=ok');

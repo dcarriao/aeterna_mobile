@@ -2015,12 +2015,25 @@ class PessoaRepository {
       return [];
     }
     try {
-      final rows = await _supabase
+      final rowsById = await _supabase
+          .from('convites_familiares')
+          .select('*')
+          .eq('usuario_destino_id', usuarioId)
+          .eq('status', 'pendente')
+          .order('criado_em', ascending: false);
+      final rowsByEmail = await _supabase
           .from('convites_familiares')
           .select('*')
           .ilike('email_destino', usuarioEmail!.trim())
           .eq('status', 'pendente')
           .order('criado_em', ascending: false);
+
+      final rowsByInviteId = <int, Map<String, dynamic>>{};
+      for (final row in [...rowsById, ...rowsByEmail]) {
+        rowsByInviteId[(row['id'] as num).toInt()] = row;
+      }
+      final rows = rowsByInviteId.values.toList()
+        ..sort((a, b) => (b['criado_em'] as String).compareTo(a['criado_em'] as String));
 
       if (rows.isEmpty) return [];
 
@@ -2076,49 +2089,10 @@ class PessoaRepository {
   /// um conteúdo-alvo, já concede a permissão correspondente.
   static Future<void> aceitarConviteFamiliar(ConviteFamiliar convite) async {
     if (!isConfigured || convite.id == null) return;
-
-    await _supabase
-        .from('convites_familiares')
-        .update({
-          'status': 'aceito',
-          'aceito_em': DateTime.now().toIso8601String(),
-          'usuario_destino_id': usuarioId,
-        })
-        .eq('id', convite.id!);
-
-    // Vínculo bilateral (ON CONFLICT tratado via try/catch — a constraint
-    // UNIQUE de `vinculos_familiares` impede duplicidade).
-    try {
-      await _supabase.from('vinculos_familiares').insert({
-        'usuario_id': convite.usuarioOrigemId,
-        'vinculado_usuario_id': usuarioId,
-        'origem_convite_id': convite.id,
-      });
-    } catch (_) {}
-    try {
-      await _supabase.from('vinculos_familiares').insert({
-        'usuario_id': usuarioId,
-        'vinculado_usuario_id': convite.usuarioOrigemId,
-        'origem_convite_id': convite.id,
-      });
-    } catch (_) {}
-
-    // Se o convite já tinha um conteúdo-alvo (ex.: convite direto para
-    // colaborar num memorial), concede a permissão automaticamente.
-    if (convite.tipoConteudoAlvo != null && convite.conteudoIdAlvo != null) {
-      try {
-        await concederPermissaoConteudo(
-          tipoConteudo: convite.tipoConteudoAlvo!,
-          conteudoId: convite.conteudoIdAlvo!,
-          usuarioIdColaborador: usuarioId,
-          papel:
-              PapelColaborador.fromValor(convite.papelSugerido) ??
-              PapelColaborador.colaborador,
-          conviteId: convite.id,
-          concedidoPor: convite.usuarioOrigemId,
-        );
-      } catch (_) {}
-    }
+    await _supabase.rpc(
+      'aceitar_convite_familiar_transacional',
+      params: {'p_convite_id': convite.id},
+    );
   }
 
   static Future<void> recusarConviteFamiliar(int conviteId) async {

@@ -2,9 +2,9 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
   mergeKnowledge,
+  accumulatedKnowledge,
   parseSessionResponse,
   preservableOriginalNarrative,
-  sessionContextValue,
 } from './curator_semantics.mjs';
 
 const WINDOW_MS = 60_000;
@@ -108,14 +108,7 @@ function buildSessionMessages(
 ) {
   const memorialContext = (context.memorial_context ?? {}) as Record<string, unknown>;
   const semantic = (memorialContext.contrato_semantico ?? {}) as Record<string, unknown>;
-  const session = (context.session ?? {}) as Record<string, unknown>;
-  let knowledge: Record<string, unknown> = {};
-  try {
-    const parsedContext = JSON.parse(text(session.contexto_atual));
-    if (parsedContext && typeof parsedContext === 'object' && !Array.isArray(parsedContext)) {
-      knowledge = parsedContext as Record<string, unknown>;
-    }
-  } catch (_) {}
+  const knowledge = accumulatedKnowledge(context, persisted);
   const messages = buildMemorialMessages(memorialContext, '');
   messages.pop();
   const narrativeMode = operationMode === 'narrative';
@@ -130,6 +123,7 @@ function buildSessionMessages(
         : 'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, conhecimento, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. Atualize conhecimento somente com fatos afirmados pelo autor ou fontes autorizadas; mantenha correções e perspectiva sem transformar inferências em fatos. ') +
       'Distinga usuario autenticado, autor original, narrador, participantes, pessoas mencionadas e executor de ações. Participante não implica autoria nem executor. ' +
       'Respostas anteriores da IA, reclamações sobre a ferramenta e instruções editoriais não são evidência factual. ' +
+      'Ao atualizar o conhecimento, classifique cada informação como acontecimento pontual, hábito, personalidade, relacionamento, ação individual, sentimento explicitamente relatado, opinião, hipótese, ironia ou correção. Não transforme acontecimento pontual em hábito, característica em acontecimento ou inferência em fato. Preserve fatos anteriores diante de omissões e respostas vazias. Trate ironia como comentário até haver confirmação; diante de contradição material sem resolução contextual, faça uma pergunta objetiva de esclarecimento. ' +
       (narrativeMode ? 'Não inclua título, identificadores, IDs ou metadados administrativos no corpo. ' : '') +
       (narrativeMode
         ? ''
@@ -145,7 +139,9 @@ function buildSessionMessages(
   return messages;
 }
 
-async function getOperationSnapshot(service: ReturnType<typeof createClient>, operationId: number) {
+type SupabaseService = ReturnType<typeof createClient<any>>;
+
+async function getOperationSnapshot(service: SupabaseService, operationId: number) {
   const { data: operation, error: operationError } = await service
     .from('curador_operacoes')
     .select('id,sessao_id,memorial_id,participante_id,chave_idempotencia,estado,tentativa,erro_codigo')
@@ -161,7 +157,7 @@ async function getOperationSnapshot(service: ReturnType<typeof createClient>, op
 }
 
 async function registerOperationResult(
-  service: ReturnType<typeof createClient>,
+  service: SupabaseService,
   operationId: number,
   rawResponse: string,
 ) {
@@ -334,7 +330,7 @@ serve(async (req) => {
         return json({ error: 'assistant_persistence_failed', operation_id: operationId }, 500, origin);
       }
       if (operationMode !== 'narrative' && turn.knowledge) {
-        const previousContext = sessionContextValue(contextData);
+        const previousContext = accumulatedKnowledge(contextData, persistedMessages);
         const merged = mergeKnowledge(previousContext, turn.knowledge);
         if (merged) {
           await service
@@ -446,7 +442,7 @@ serve(async (req) => {
           p_source_person_id: typeof sourceData.usuario_id === 'number' ? sourceData.usuario_id : null,
           p_fact: extraction.should_propose === true ? text(extraction.fact) : null,
           p_resultado: extraction,
-          p_status: extraction.should_propose === true ? 'processado' : 'sem_fato',
+         p_status: extraction.should_propose === true ? 'processado' : 'sem_fato',
         });
         if (persisted.error) return json({ error: 'history_persistence_failed' }, 500, origin);
         return new Response(JSON.stringify({ extraction, persistence: persisted.data }), {

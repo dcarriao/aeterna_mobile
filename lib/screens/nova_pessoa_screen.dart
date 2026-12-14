@@ -52,10 +52,6 @@ class _NovaPessoaScreenState extends State<NovaPessoaScreen> {
     final nome = _nomeController.text.trim();
 
     if (_emailValido) {
-      if (await PessoaRepository.temContaPorEmail(email)) {
-        _avisoConvite('$nome já possui conta na aEterna — convite desnecessário.');
-        return;
-      }
       if (await PessoaRepository.convitePendenteParaEmail(email)) {
         _avisoConvite('Já existe um convite pendente para $email.');
         return;
@@ -90,7 +86,7 @@ class _NovaPessoaScreenState extends State<NovaPessoaScreen> {
             : 'Não foi possível abrir o WhatsApp.');
       }
     } else if (_emailValido) {
-      _avisoConvite('Convite enviado por e-mail para $email.');
+      _avisoConvite('Convite registrado para $email. Compartilhe o link de ativação com a pessoa.');
     }
   }
 

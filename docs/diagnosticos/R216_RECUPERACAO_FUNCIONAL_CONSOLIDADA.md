@@ -1,0 +1,205 @@
+# R21.6 - Recuperação funcional consolidada
+
+Data: 2026-12-14
+Branch: `experiment/r215-curator-v19-regularization`
+Base de integração: Mobile `master` `95eb4ec`, Edge `curator-ai` V20
+
+## Estado da execução
+
+As frentes possíveis sem alteração do Web, Auth, RLS ou migrations foram
+implementadas e testadas localmente. A V20 não foi publicada novamente.
+
+As frentes que dependem de RPC/DDL ausente foram deixadas explicitamente
+bloqueadas, sem criar uma implementação falsa ou alterar o banco remoto fora do
+escopo autorizado.
+
+## Curador: continuidade contextual
+
+Implementado em `supabase/functions/curator-ai`:
+
+- conhecimento acumulado agora é reconstruído a partir de:
+  - contexto persistido;
+  - conhecimento aprovado do Memorial;
+  - respostas anteriores da IA que contenham `conhecimento`;
+- uma nova operação narrativa não perde o conhecimento anterior quando o RPC
+  atualiza `contexto_atual` com `[GERAR_NARRATIVA]`;
+- o merge continua ignorando objetos vazios e campos omitidos;
+- correções explícitas continuam substituindo fatos anteriores;
+- o contrato de perguntas agora classifica acontecimento, hábito, personalidade,
+  relacionamento, ação, sentimento, opinião, hipótese, ironia e correção;
+- instruções para não generalizar acontecimentos pontuais e não tratar ironia
+  como fato foram adicionadas ao contrato de compreensão, sem alterar o modelo
+  de perguntas ou criar chamada adicional;
+- o contrato narrativo preserva acontecimento central, perspectiva,
+  participantes, ações e emoções efetivamente relatadas;
+- metadados administrativos, críticas e lacunas continuam fora da narrativa.
+
+Isso trata a classe dos incidentes Coca/Goob e Morumbi no ponto de construção e
+recuperação do contexto, não por regras específicas para nomes ou memórias.
+
+## Comparação de modelos
+
+Não foi executada chamada paga. A credencial OpenAI não está disponível no
+processo local e não foi solicitada pelo chat.
+
+Foi preparado um único comando local que:
+
+- lista modelos disponíveis via `--list-models`;
+- exige IDs explícitos, sem presumir disponibilidade;
+- usa conversas completas sintéticas, não somente fatos estruturados;
+- usa exatamente as mesmas mensagens para todos os modelos;
+- mede fidelidade proxy, continuidade, ações, perspectiva, correções,
+  metadados, latência, tokens, chamadas e custo;
+- usa preços oficiais registrados em
+  `scripts/fixtures/r216_openai_standard_prices.json`.
+
+Arquivos:
+
+- `scripts/fixtures/r216_curator_complete_conversations.json`
+- `scripts/fixtures/r216_openai_standard_prices.json`
+- `scripts/r216_curator_model_comparison.mjs`
+- `scripts/r216_curator_model_comparison.ps1`
+
+Comando, sem executar automaticamente:
+
+```powershell
+$secure = Read-Host "OPENAI_API_KEY" -AsSecureString
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try {
+  $env:OPENAI_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+  .\scripts\r216_curator_model_comparison.ps1 --list-models
+  .\scripts\r216_curator_model_comparison.ps1 `
+    --fixture .\scripts\fixtures\r216_curator_complete_conversations.json `
+    --models gpt-4o-mini,gpt-4o,gpt-4.1-mini `
+    --repeats 1 `
+    --prices .\scripts\fixtures\r216_openai_standard_prices.json
+}
+finally {
+  [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+  Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
+}
+```
+
+A escolha definitiva de modelo permanece pendente da execução e aprovação do
+proprietário. Nenhum modelo de produção foi substituído.
+
+## Etapa 3: enriquecimento biográfico
+
+Confirmado por consulta somente leitura que o banco remoto possui:
+
+- `curator_memorial_context`;
+- `curator_memorial_history_pending`;
+- `curator_memorial_history_item`;
+- `registrar_curator_history_extraction`;
+- `memorial_curator_history_processing`.
+
+Implementado na Edge e na migration
+`20261214120000_r216_transactional_cycles.sql`:
+
+- o registro do histórico usa `INSERT ... ON CONFLICT ... RETURNING` e retorna
+  a proposta já existente quando uma corrida perde a disputa;
+- o registro histórico mantém `proposta_id`, garantindo rastreabilidade
+  atômica entre fonte, processamento e proposta;
+- `fontes`, `perguntas_complementares`, `lacunas`, `duplicidades` e
+  `contradicoes` são gravadas na mesma transação da proposta;
+- a origem continua vinculada ao `source_key` e ao Memorial;
+- nenhuma resposta da IA é tratada como fonte independente;
+- aprovação exclusiva pelo proprietário somente revisa e congela a proposta;
+- publicação explícita é uma operação separada e cria uma versão numerada;
+- reversão cria nova versão e impede apagar uma publicação com versão mais nova.
+
+Validação sintética preparada em `scripts/r216_transactional_fixture.mjs`:
+
+- testa claim idempotente do mesmo `source_key`;
+- testa uma única proposta e uma única publicação sob retry;
+- testa que aprovação não altera a biografia;
+- testa publicação, versão `1` e reversão;
+- testa chamadas concorrentes do RPC de relacionamento.
+
+O fixture não chama o LLM e usa somente um Memorial sintético. Ele exige
+credenciais de execução fornecidas no processo e ainda precisa ser executado
+contra o banco após a aplicação da migration.
+
+## Etapa 4: relacionamentos
+
+Implementado no Mobile e na migration:
+
+- `PessoaRelacionamentoService.criar()` chama
+  `criar_pessoas_relacionamento_transacional`;
+- o RPC exige sessão autenticada e autorização por endpoint ou pessoa criada
+  pelo ator;
+- `pg_advisory_xact_lock` serializa o mesmo par durante a transação;
+- índice único direcional impede duplicidades persistentes;
+- estado parcial é completado na mesma transação;
+- retry retorna as duas direções existentes;
+- o catálogo fallback agora inclui `ENTEADO`, `PADRASTO` e `MADRASTA`.
+
+O RPC não recebe `usuario_id` do cliente: grava o ator derivado de
+`pessoa_autenticada_id()`. Nenhum relacionamento real foi reconstruído ou
+alterado.
+
+## Identidade e convites
+
+Implementado:
+
+- `auth-identity-bridge` agora consulta qualquer tipo de pessoa pelo e-mail e
+  rejeita pets com resposta genérica, impedindo que o e-mail de um pet crie uma
+  conta humana duplicada;
+- a tela de cadastro de pessoa não informa mais que o e-mail já possui conta;
+- a lista de convites recebidos consulta tanto `usuario_destino_id` canônico
+  quanto o e-mail do usuário autenticado;
+- a mensagem não afirma entrega de e-mail quando o repositório somente registra
+  o convite e abre o WhatsApp manualmente.
+
+Limitações remanescentes:
+
+- o aceite de convite familiar ainda executa múltiplas escritas client-side;
+- não há RPC remoto de aceite transacional autorizado pelo destinatário;
+- essa correção exige migration/RPC e não foi criada;
+- convites de ativação, familiares, colaboração, comunidade e billing continuam
+  separados.
+
+## Validação técnica
+
+- `node --check` dos harnesses: passou.
+- testes determinísticos de semântica: passaram.
+- JSON das fixtures: válido.
+- `flutter test --reporter compact`: passou.
+- `flutter analyze`: sem erros bloqueantes; `338` avisos/informações existentes.
+- `scripts/r216_transactional_fixture.mjs`: sintaxe validada, execução remota
+  pendente de credenciais neste ambiente;
+- nenhum benchmark pago executado;
+- nenhuma chamada OpenAI executada nesta frente;
+- nenhuma memória, conversa ou memorial real alterado;
+- migration criada e versionada; aplicação remota não executada porque os MCPs
+  Supabase retornaram `Unauthorized` e não há credenciais Supabase no processo;
+- R22 não aplicada;
+- V20 não substituída.
+
+## Handoff Mobile -> Web
+
+O Web deve consumir somente os contratos existentes:
+
+- sessões: `curador_criar_sessao`, `curator_begin_operation`,
+  `curator_sessao_contexto` e `curator-ai`;
+- histórico: `curator_memorial_history_bundle`,
+  `curator_memorial_history_pending` e `curator_memorial_history_item`;
+- propostas: `proposal_id`, aprovação, revisão, publicação e reversão pelos
+  RPCs oficiais;
+- relacionamentos: catálogo `tipos_relacionamento` e leitura existente;
+- convites: identidade canônica `pessoas.id`, sem confundir ativação com
+  colaboração ou comunidade.
+
+O Web não deve inserir mensagens, propostas, vínculos ou aceite de convite
+diretamente em múltiplas chamadas para substituir RPCs transacionais ausentes.
+
+## Estado operacional
+
+1. A migration está pronta para aplicação controlada no projeto Supabase.
+2. O fixture transacional está pronto para execução com credenciais sintéticas.
+3. A comparação de modelos continua separada e requer a credencial OpenAI no
+   processo.
+
+O ciclo funcional está implementado no código e na migration; a confirmação
+remota permanece pendente exclusivamente por autenticação do ambiente de
+execução, não por falta de RPC ou migration.

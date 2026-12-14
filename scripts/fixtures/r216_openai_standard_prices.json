@@ -1,0 +1,14 @@
+{
+  "source": "https://platform.openai.com/docs/pricing",
+  "retrieved": "2026-12-14",
+  "unit": "USD per 1M tokens, Standard text pricing",
+  "prices": {
+    "gpt-4o-mini": { "input_per_million": 0.15, "output_per_million": 0.6 },
+    "gpt-4o": { "input_per_million": 2.5, "output_per_million": 10.0 },
+    "gpt-4.1-mini": { "input_per_million": 0.4, "output_per_million": 1.6 },
+    "gpt-4.1": { "input_per_million": 2.0, "output_per_million": 8.0 },
+    "gpt-5.4-mini": { "input_per_million": 0.75, "output_per_million": 4.5 },
+    "gpt-5.4-nano": { "input_per_million": 0.2, "output_per_million": 1.25 },
+    "gpt-5.6-luna": { "input_per_million": 0.2, "output_per_million": 1.2 }
+  }
+}
