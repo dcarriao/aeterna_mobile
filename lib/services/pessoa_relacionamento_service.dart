@@ -27,12 +27,9 @@ class PessoaRelacionamentoService {
       return TIPOS_RELACIONAMENTO_INICIAIS;
     }
     try {
-      final rows = await PessoaRepository.supabaseClient
-          .from('tipos_relacionamento')
-          .select('*')
-          .eq('ativo', true)
-          .order('categoria')
-          .order('id');
+      final rows = await PessoaRepository.supabaseClient.rpc(
+        'listar_tipos_relacionamento_autenticado',
+      );
       final lista = rows
           .cast<Map<String, dynamic>>()
           .map(TipoRelacionamento.fromMap)
@@ -360,16 +357,6 @@ class PessoaRelacionamentoService {
     if (!PessoaRepository.isConfigured) return null;
     if (pessoaAId == pessoaBId) return null;
 
-    // Verifica se já existe relação entre as duas pessoas
-    final existentes = await PessoaRepository.supabaseClient
-        .from('pessoas_relacionamentos')
-        .select('id')
-        .or('and(pessoa_a_id.eq.$pessoaAId,pessoa_b_id.eq.$pessoaBId),and(pessoa_a_id.eq.$pessoaBId,pessoa_b_id.eq.$pessoaAId)')
-        .limit(1);
-    if (existentes.isNotEmpty) {
-      throw Exception('duplicate: relação já existe entre as pessoas');
-    }
-
     try {
       // Resolve rótulos do catálogo (se não vierem explícitos).
       String? rotA = relacaoA;
@@ -389,53 +376,26 @@ class PessoaRelacionamentoService {
         rotB ??= t.rotuloB;
       }
 
-      // Linha direta: A → B
-      final rows = await PessoaRepository.supabaseClient
-          .from('pessoas_relacionamentos')
-          .insert({
-            'usuario_id': _usuarioId,
-            'pessoa_a_id': pessoaAId,
-            'pessoa_b_id': pessoaBId,
-            'tipo': tipo,
-            'relacao_a_para_b': rotA,
-            'relacao_b_para_a': rotB,
-            'confirmado': confirmado,
-            if (observacoes != null) 'observacoes': observacoes,
-            if (dataInicio != null)
-              'data_inicio':
-                  '${dataInicio.year}-${dataInicio.month.toString().padLeft(2, '0')}-${dataInicio.day.toString().padLeft(2, '0')}',
-            if (dataFim != null)
-              'data_fim':
-                  '${dataFim.year}-${dataFim.month.toString().padLeft(2, '0')}-${dataFim.day.toString().padLeft(2, '0')}',
-          })
-          .select('id')
-          .single();
-      final idDireta = (rows['id'] as num?)?.toInt();
-
-      // Linha inversa: B → A (labels trocados, tipo invertido)
       final invTipo = _inverseTipo(tipo, rotB);
-      await PessoaRepository.supabaseClient
-          .from('pessoas_relacionamentos')
-          .insert({
-            'usuario_id': _usuarioId,
-            'pessoa_a_id': pessoaBId,
-            'pessoa_b_id': pessoaAId,
-            'tipo': invTipo,
-            'relacao_a_para_b': rotB,
-            'relacao_b_para_a': rotA,
-            'confirmado': confirmado,
-            if (observacoes != null) 'observacoes': observacoes,
-            if (dataInicio != null)
-              'data_inicio':
-                  '${dataInicio.year}-${dataInicio.month.toString().padLeft(2, '0')}-${dataInicio.day.toString().padLeft(2, '0')}',
-            if (dataFim != null)
-              'data_fim':
-                  '${dataFim.year}-${dataFim.month.toString().padLeft(2, '0')}-${dataFim.day.toString().padLeft(2, '0')}',
-          })
-          .select('id')
-          .single();
-
-      return idDireta;
+      final data = await PessoaRepository.supabaseClient.rpc(
+        'criar_pessoas_relacionamento_transacional',
+        params: {
+          'p_pessoa_a_id': pessoaAId,
+          'p_pessoa_b_id': pessoaBId,
+          'p_tipo': tipo,
+          'p_tipo_inverso': invTipo,
+          'p_relacao_a_para_b': rotA,
+          'p_relacao_b_para_a': rotB,
+          'p_confirmado': confirmado,
+          'p_observacoes': observacoes,
+          'p_data_inicio': dataInicio?.toIso8601String().split('T').first,
+          'p_data_fim': dataFim?.toIso8601String().split('T').first,
+        },
+      );
+      if (data is Map && data['id_direta'] is num) {
+        return (data['id_direta'] as num).toInt();
+      }
+      return null;
     } catch (e) {
       print('[PessoaRelacionamento] criar ERRO: $e');
       rethrow;

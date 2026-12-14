@@ -98,6 +98,12 @@ const _TIPOS_INICIAIS = <TipoRelacionamento>[
   TipoRelacionamento(
       id: 'SOGRO', rotuloA: 'Sogro(a)', rotuloB: 'Genro/Nora', categoria: 'familia'),
   TipoRelacionamento(
+      id: 'ENTEADO', rotuloA: 'Enteado(a)', rotuloB: 'Padrasto/Madrasta', categoria: 'familia'),
+  TipoRelacionamento(
+      id: 'PADRASTO', rotuloA: 'Padrasto', rotuloB: 'Enteado(a)', categoria: 'familia'),
+  TipoRelacionamento(
+      id: 'MADRASTA', rotuloA: 'Madrasta', rotuloB: 'Enteado(a)', categoria: 'familia'),
+  TipoRelacionamento(
       id: 'CUNHADO', rotuloA: 'Cunhado(a)', rotuloB: 'Cunhado(a)', categoria: 'familia'),
   TipoRelacionamento(
       id: 'AMIGO', rotuloA: 'Amigo(a)', rotuloB: 'Amigo(a)', categoria: 'amizade'),

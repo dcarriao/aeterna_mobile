@@ -747,6 +747,45 @@ class SupabaseService {
     return const {'version': 1, 'legacy': [], 'modern_sessions': []};
   }
 
+  Future<List<Map<String, dynamic>>> listarHistoricoCuradorPendente(
+    int memorialId, {
+    int limite = 20,
+  }) async {
+    if (!isConfigured) return const [];
+    try {
+      final data = await _client.rpc(
+        'curator_memorial_history_pending',
+        params: {'p_memorial_id': memorialId, 'p_limit': limite},
+      );
+      if (data is List) {
+        return data
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+      }
+    } catch (e) {
+      print('Erro ao listar histórico pendente do memorial $memorialId: $e');
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>?> obterItemHistoricoCurador(
+    int memorialId,
+    String sourceKey,
+  ) async {
+    if (!isConfigured || sourceKey.trim().isEmpty) return null;
+    try {
+      final data = await _client.rpc(
+        'curator_memorial_history_item',
+        params: {'p_memorial_id': memorialId, 'p_source_key': sourceKey},
+      );
+      if (data is Map) return Map<String, dynamic>.from(data);
+    } catch (e) {
+      print('Erro ao obter item histórico do memorial $memorialId: $e');
+    }
+    return null;
+  }
+
   /// Persiste o histórico compartilhado do Curador no memorial (não por usuário).
   Future<void> salvarConversaCuradorMemorial(
     int memorialId,

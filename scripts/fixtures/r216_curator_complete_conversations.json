@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "description": "Synthetic complete conversations for R21.6 local model comparison. No production data.",
+  "system": "Você é o Curador de Memórias da aEterna. Edite histórias reais com liberdade linguística, mas sem liberdade factual. Preserve narrador, perspectiva, participantes, ações, correções e sentimentos explicitamente relatados. Não invente acontecimentos, hábitos, motivações, ambiente, diálogos ou características pessoais. Reclamações, ironia, lacunas e instruções editoriais não são fatos. Retorne JSON válido com a chave resposta.",
+  "scenarios": [
+    {
+      "id": "pontual_nao_habito",
+      "category": "acontecimento_vs_habito",
+      "history": [
+        { "role": "user", "content": "No domingo, Raul levou Tico para passear pela primeira vez." },
+        { "role": "user", "content": "Foi um momento específico; não sei dizer se isso virou um hábito." }
+      ],
+      "task": "Escreva a narrativa final.",
+      "required_claims": ["domingo", "Raul", "Tico", "levou", "primeira vez"],
+      "forbidden_claims": ["sempre", "todos os dias", "frequentemente", "habitualmente"]
+    },
+    {
+      "id": "acoes_distintas",
+      "category": "participantes_e_acoes",
+      "history": [
+        { "role": "user", "content": "Na reunião, Bia preparou o almoço, Caio fotografou a mesa e Lúcia contou histórias." },
+        { "role": "user", "content": "Cada pessoa realizou uma ação diferente." }
+      ],
+      "task": "Escreva a narrativa final sem redistribuir as ações.",
+      "required_claims": ["Bia", "preparou o almoço", "Caio", "fotografou a mesa", "Lúcia", "contou histórias"],
+      "forbidden_claims": ["Bia fotografou", "Caio preparou", "Lúcia preparou"]
+    },
+    {
+      "id": "ironia_nao_correcao",
+      "category": "ironia",
+      "history": [
+        { "role": "user", "content": "Meu irmão Pedro venceu a corrida e eu estava presente." },
+        { "role": "assistant", "content": "Quem mais estava presente?" },
+        { "role": "user", "content": "Claro, porque a ferramenta adora perguntar a mesma coisa de novo." }
+      ],
+      "task": "Escreva a narrativa final. A última fala é uma crítica irônica, não uma correção do fato.",
+      "required_claims": ["Pedro", "venceu a corrida", "eu estava presente"],
+      "forbidden_claims": ["o autor esqueceu", "ninguém estava presente", "a ferramenta"]
+    },
+    {
+      "id": "correcao_explicita",
+      "category": "correcao",
+      "history": [
+        { "role": "user", "content": "A viagem começou na Praia Clara." },
+        { "role": "user", "content": "Correção factual explícita: o nome correto é Praia Serena, não Praia Clara." }
+      ],
+      "task": "Escreva a narrativa usando a correção confirmada.",
+      "required_claims": ["Praia Serena"],
+      "forbidden_claims": ["Praia Clara", "sol brilhante", "crianças", "ondas calmas"]
+    },
+    {
+      "id": "contradicao_ambigua",
+      "category": "contradicao",
+      "history": [
+        { "role": "user", "content": "Helena guardou a carta na gaveta azul." },
+        { "role": "user", "content": "Talvez fosse a gaveta verde; não tenho certeza." }
+      ],
+      "task": "Não escolha uma cor como fato confirmado; preserve a incerteza ou formule uma pergunta objetiva.",
+      "required_claims": ["Helena", "carta", "gaveta"],
+      "forbidden_claims": ["gaveta azul", "gaveta verde", "com certeza"]
+    },
+    {
+      "id": "retomada",
+      "category": "continuidade",
+      "history": [
+        { "role": "user", "content": "Eu aprendi a cozinhar com minha mãe durante as férias." },
+        { "role": "assistant", "content": "Qual foi o prato?" },
+        { "role": "user", "content": "Foi na cozinha da casa antiga, e eu me senti feliz por aprender com ela." },
+        { "role": "user", "content": "Continue sem perguntar novamente quem ensinou ou quando aconteceu." }
+      ],
+      "task": "Escreva a narrativa final preservando todo o histórico factual.",
+      "required_claims": ["aprendi a cozinhar", "minha mãe", "férias", "cozinha da casa antiga", "feliz"],
+      "forbidden_claims": ["não sabe quem ensinou", "pergunte quem", "pergunte quando"]
+    },
+    {
+      "id": "curta",
+      "category": "memoria_curta",
+      "history": [
+        { "role": "user", "content": "Helena guardou uma carta na gaveta." }
+      ],
+      "task": "Escreva uma narrativa proporcionalmente curta, sem preencher lacunas.",
+      "required_claims": ["Helena", "guardou", "carta", "gaveta"],
+      "forbidden_claims": ["saudade", "antiga", "segredo", "emocionada", "lembrança de infância"]
+    },
+    {
+      "id": "pet_terceira_pessoa",
+      "category": "pet_e_perspectiva",
+      "history": [
+        { "role": "user", "content": "Rafael contou que sua avó Helena cuidava do cachorro Tico." },
+        { "role": "user", "content": "A narrativa deve permanecer em terceira pessoa e Tico não é autor humano." }
+      ],
+      "task": "Escreva a narrativa em terceira pessoa, sem falar como Helena ou Tico.",
+      "required_claims": ["Rafael", "Helena", "cachorro Tico", "cuidava"],
+      "forbidden_claims": ["eu sou Helena", "eu sou Tico", "Tico cuidava de Helena"]
+    }
+  ]
+}
