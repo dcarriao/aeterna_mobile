@@ -1,5 +1,11 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  mergeKnowledge,
+  parseSessionResponse,
+  preservableOriginalNarrative,
+  sessionContextValue,
+} from './curator_semantics.mjs';
 
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
@@ -49,17 +55,6 @@ function json(data: unknown, status = 200, origin: string | null = null) {
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
-}
-
-function proposalFact(value: unknown): string {
-  const direct = text(value);
-  if (direct) return direct;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
-  const proposal = value as Record<string, unknown>;
-  const fact = text(proposal.fact) || text(proposal.texto) || text(proposal.acontecimento) || text(proposal.descricao);
-  if (!fact) return '';
-  const year = text(proposal.ano) || text(proposal.year);
-  return year && !fact.includes(year) ? `${fact} (${year})` : fact;
 }
 
 function buildMemorialMessages(context: Record<string, unknown>, question: string) {
@@ -113,18 +108,32 @@ function buildSessionMessages(
 ) {
   const memorialContext = (context.memorial_context ?? {}) as Record<string, unknown>;
   const semantic = (memorialContext.contrato_semantico ?? {}) as Record<string, unknown>;
+  const session = (context.session ?? {}) as Record<string, unknown>;
+  let knowledge: Record<string, unknown> = {};
+  try {
+    const parsedContext = JSON.parse(text(session.contexto_atual));
+    if (parsedContext && typeof parsedContext === 'object' && !Array.isArray(parsedContext)) {
+      knowledge = parsedContext as Record<string, unknown>;
+    }
+  } catch (_) {}
   const messages = buildMemorialMessages(memorialContext, '');
   messages.pop();
+  const narrativeMode = operationMode === 'narrative';
   messages.push({
     role: 'system',
     content:
       `Contrato semantico estruturado: ${JSON.stringify(semantic)}\n` +
+      `Conhecimento acumulado autorizado: ${JSON.stringify(knowledge)}\n` +
       `Modo da operacao: ${operationMode}.\n` +
-      'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. ' +
+      (narrativeMode
+        ? 'Retorne apenas JSON válido com a chave resposta. Você atua como editor literário de uma história real, não como autor de ficção. Tenha liberdade linguística para organizar, conectar e tornar o texto natural, mas não tenha liberdade factual: use somente informações efetivamente relatadas ou presentes nas fontes autorizadas. Preserve a identidade do narrador, a perspectiva narrativa, a identidade dos participantes, a atribuição correta das ações, as correções explícitas e as emoções expressadas pelo usuário. Não acrescente acontecimentos, sentimentos, motivações, condições ambientais, diálogos, hábitos ou características pessoais que não estejam sustentados pelas fontes. Não mencione lacunas, instruções administrativas, críticas ou comentários sobre o funcionamento do Curador na história. Não estabeleça tamanho mínimo; quando houver poucas informações, produza uma narrativa proporcionalmente curta. '
+        : 'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, conhecimento, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. Atualize conhecimento somente com fatos afirmados pelo autor ou fontes autorizadas; mantenha correções e perspectiva sem transformar inferências em fatos. ') +
       'Distinga usuario autenticado, autor original, narrador, participantes, pessoas mencionadas e executor de ações. Participante não implica autoria nem executor. ' +
       'Respostas anteriores da IA, reclamações sobre a ferramenta e instruções editoriais não são evidência factual. ' +
-      'No modo narrativa, escreva somente a lembrança na perspectiva declarada; não inclua título, identificadores, IDs ou metadados administrativos no corpo. ' +
-      'Considere a última mensagem humana como fonte de fatos: se ela afirmar qualquer acontecimento biográfico concreto, com pessoa, data, lugar, atividade ou relação, e esse fato não estiver nas fontes aprovadas, proposta_biografica NÃO pode ser null. Nesse caso, use um objeto com texto ou acontecimento e evidencias; não exija que o participante formule uma pergunta. Use null somente quando a mensagem não trouxer nenhum fato biográfico novo.',
+      (narrativeMode ? 'Não inclua título, identificadores, IDs ou metadados administrativos no corpo. ' : '') +
+      (narrativeMode
+        ? ''
+        : 'Considere a última mensagem humana como fonte de fatos: se ela afirmar qualquer acontecimento biográfico concreto, com pessoa, data, lugar, atividade ou relação, e esse fato não estiver nas fontes aprovadas, proposta_biografica NÃO pode ser null. Nesse caso, use um objeto com texto ou acontecimento e evidencias; não exija que o participante formule uma pergunta. Use null somente quando a mensagem não trouxer nenhum fato biográfico novo.'),
   });
   for (const item of persisted) {
     const role = text(item.role);
@@ -134,33 +143,6 @@ function buildSessionMessages(
     }
   }
   return messages;
-}
-
-function parseSessionResponse(raw: string) {
-  try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return {
-      response: text(parsed.resposta) || raw,
-      fact: proposalFact(parsed.proposta_biografica),
-      evidencias: text(parsed.evidencias) || null,
-      fontes: Array.isArray(parsed.fontes) ? parsed.fontes : [],
-      perguntas: Array.isArray(parsed.perguntas_complementares) ? parsed.perguntas_complementares : [],
-      lacunas: Array.isArray(parsed.lacunas) ? parsed.lacunas : [],
-      duplicidades: Array.isArray(parsed.duplicidades) ? parsed.duplicidades : [],
-      contradicoes: Array.isArray(parsed.contradicoes) ? parsed.contradicoes : [],
-    };
-  } catch {
-    return {
-      response: raw,
-      fact: '',
-      evidencias: null,
-      fontes: [],
-      perguntas: [],
-      lacunas: [],
-      duplicidades: [],
-      contradicoes: [],
-    };
-  }
 }
 
 async function getOperationSnapshot(service: ReturnType<typeof createClient>, operationId: number) {
@@ -269,7 +251,7 @@ serve(async (req) => {
     }
     const existingAssistant = snapshot.messages.find((message) => text(message.role) === 'assistant');
     let rawResponse = existingAssistant ? text(existingAssistant.conteudo) : '';
-    let parsed = rawResponse ? parseSessionResponse(rawResponse) : null;
+    let parsed = rawResponse ? parseSessionResponse(rawResponse, operationMode === 'narrative') : null;
 
     if (!rawResponse && initialState !== 'processamento_pendente') {
       const sessionContext = await supabase.rpc('curator_sessao_contexto', { p_sessao_id: sessionId });
@@ -285,36 +267,63 @@ serve(async (req) => {
       const persistedMessages = Array.isArray(contextData.messages)
         ? contextData.messages as Array<Record<string, unknown>>
         : [];
-      const apiKey = Deno.env.get('OPENAI_API_KEY');
-      if (!apiKey) return json({ error: 'service unavailable' }, 503, origin);
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 25_000);
-      try {
-        const response = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-          body: JSON.stringify({
-            model: typeof payload.model === 'string' ? payload.model : 'gpt-4o-mini',
-            messages: buildSessionMessages(contextData, persistedMessages, operationMode),
-            response_format: { type: 'json_object' },
-            temperature: 0.2,
-            max_tokens: typeof payload.max_tokens === 'number' ? payload.max_tokens : 900,
-          }),
-          signal: controller.signal,
-        });
-        const body = await response.text();
-        if (!response.ok) {
-          await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: `llm_${response.status}`, p_retryable: response.status >= 500 || response.status === 429 });
-          return json({ error: 'llm_failed', operation_id: operationId }, response.status >= 500 || response.status === 429 ? 502 : 400, origin);
+      const preservedNarrative = operationMode === 'narrative'
+        ? preservableOriginalNarrative(contextData, persistedMessages)
+        : null;
+      if (preservedNarrative) {
+        rawResponse = JSON.stringify({ resposta: preservedNarrative });
+      }
+      if (!rawResponse) {
+        const apiKey = Deno.env.get('OPENAI_API_KEY');
+        if (!apiKey) return json({ error: 'service unavailable' }, 503, origin);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25_000);
+        const llmStartedAt = Date.now();
+        try {
+          const response = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+            body: JSON.stringify({
+              model: typeof payload.model === 'string' ? payload.model : 'gpt-4o-mini',
+              messages: buildSessionMessages(contextData, persistedMessages, operationMode),
+              response_format: { type: 'json_object' },
+              temperature: 0.2,
+              max_tokens: typeof payload.max_tokens === 'number' ? payload.max_tokens : 900,
+            }),
+            signal: controller.signal,
+          });
+          const body = await response.text();
+          if (!response.ok) {
+            await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: `llm_${response.status}`, p_retryable: response.status >= 500 || response.status === 429 });
+            return json({ error: 'llm_failed', operation_id: operationId }, response.status >= 500 || response.status === 429 ? 502 : 400, origin);
+          }
+          const completion = JSON.parse(body) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } };
+          rawResponse = completion.choices?.[0]?.message?.content ?? '';
+          console.log(JSON.stringify({
+            event: 'curator_llm_metrics',
+            operation_id: operationId,
+            mode: operationMode,
+            latency_ms: Date.now() - llmStartedAt,
+            prompt_tokens: completion.usage?.prompt_tokens ?? null,
+            completion_tokens: completion.usage?.completion_tokens ?? null,
+            total_tokens: completion.usage?.total_tokens ?? null,
+          }));
+          if (!rawResponse) throw new Error('llm_empty_response');
+        } catch (error) {
+          await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: error instanceof Error ? error.message : 'llm_unavailable', p_retryable: true });
+          return json({ error: 'llm_unavailable', operation_id: operationId }, 502, origin);
+        } finally {
+          clearTimeout(timeout);
         }
-        const completion = JSON.parse(body) as { choices?: Array<{ message?: { content?: string } }> };
-        rawResponse = completion.choices?.[0]?.message?.content ?? '';
-        if (!rawResponse) throw new Error('llm_empty_response');
-      } catch (error) {
-        await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: error instanceof Error ? error.message : 'llm_unavailable', p_retryable: true });
-        return json({ error: 'llm_unavailable', operation_id: operationId }, 502, origin);
-      } finally {
-        clearTimeout(timeout);
+      }
+      const turn = parseSessionResponse(rawResponse, operationMode === 'narrative');
+      if (operationMode === 'narrative' && !turn.response) {
+        await service.rpc('curator_mark_operation_failure', {
+          p_operation_id: operationId,
+          p_error_code: 'narrative_response_empty',
+          p_retryable: true,
+        });
+        return json({ error: 'narrative_response_empty', operation_id: operationId }, 422, origin);
       }
       const persisted = await service.rpc('curator_persist_ai_response', {
         p_operation_id: operationId,
@@ -324,16 +333,26 @@ serve(async (req) => {
       if (persisted.error) {
         return json({ error: 'assistant_persistence_failed', operation_id: operationId }, 500, origin);
       }
+      if (operationMode !== 'narrative' && turn.knowledge) {
+        const previousContext = sessionContextValue(contextData);
+        const merged = mergeKnowledge(previousContext, turn.knowledge);
+        if (merged) {
+          await service
+            .from('curador_sessoes')
+            .update({ contexto_atual: JSON.stringify(merged) })
+            .eq('id', sessionId);
+        }
+      }
     }
 
     if (!rawResponse) return json({ error: 'operation_response_unavailable', operation_id: operationId }, 409, origin);
+    parsed = parseSessionResponse(rawResponse, operationMode === 'narrative');
     const registered = await registerOperationResult(service, operationId, rawResponse);
     if (registered.error) {
       await service.rpc('curator_mark_operation_failure', { p_operation_id: operationId, p_error_code: 'biographical_processing_failed', p_retryable: true });
       return json({ error: 'biographical_processing_failed', operation_id: operationId }, 500, origin);
     }
     snapshot = await getOperationSnapshot(service, operationId);
-    parsed = parseSessionResponse(rawResponse);
     return json({
       operation_id: operationId,
       session_id: sessionId,

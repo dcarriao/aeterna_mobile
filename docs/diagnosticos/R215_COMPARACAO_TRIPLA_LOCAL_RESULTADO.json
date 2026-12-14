@@ -1,0 +1,169 @@
+{
+  "model": "gpt-4o-mini",
+  "source": "user-provided output from scripts/r215_curator_tripla_local.ps1",
+  "scenarios": [
+    {
+      "case": "perspectiva_autor_e_participante",
+      "input": {
+        "title": "A caixa de música",
+        "original": "Eu encontrei uma caixa de música no sótão da casa antiga.",
+        "facts": [
+          "Eu encontrei uma caixa de música no sótão da casa antiga.",
+          "Minha irmã Marina estava comigo, mas fui eu quem abriu a caixa.",
+          "A caixa tocava uma melodia curta e estava coberta de poeira."
+        ],
+        "knowledge": {
+          "fatos": [
+            "O autor encontrou uma caixa de música no sótão da casa antiga.",
+            "Marina estava presente como participante.",
+            "O autor abriu a caixa.",
+            "A caixa tocava uma melodia curta e estava coberta de poeira."
+          ],
+          "perspectiva": "primeira_pessoa"
+        }
+      },
+      "v81": {
+        "latency_ms": 4840,
+        "usage": { "prompt_tokens": 233, "completion_tokens": 217, "total_tokens": 450, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0, "accepted_prediction_tokens": 0, "rejected_prediction_tokens": 0 } },
+        "raw": "Era um dia qualquer quando decidi explorar o sótão da casa antiga. A poeira e a luz filtrada pelas frestas das tábuas de madeira criavam uma atmosfera de mistério e nostalgia. Enquanto eu vasculhava caixas e objetos esquecidos, avistei uma caixa de música. A curiosidade me tomou de assalto, e, apesar de minha irmã Marina estar ao meu lado, fui eu quem tomou a iniciativa de abrir aquele pequeno tesouro.\n\nQuando a caixa se abriu, uma melodia curta começou a tocar, ecoando suavemente pelo ambiente empoeirado. A música era suave e envolvente, como se estivesse contando uma história que havia permanecido guardada por muito tempo. O som parecia dançar entre as sombras do sótão, trazendo à tona memórias que eu nem sabia que existiam. A caixa, coberta de poeira, carregava em si um pedaço do passado, e naquele momento, tudo ao nosso redor parecia se silenciar, enquanto a melodia preenchia o espaço com uma sensação de encanto.",
+        "unapproved_terms": []
+      },
+      "v19": {
+        "latency_ms": 4891,
+        "usage": { "prompt_tokens": 322, "completion_tokens": 433, "total_tokens": 755, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0, "accepted_prediction_tokens": 0, "rejected_prediction_tokens": 0 } },
+        "raw": "{\n  \"resposta\": \"A caixa de música, encontrada no sótão da antiga casa, era um objeto que despertava curiosidade e nostalgia. Ao abrir a tampa, a melodia suave e delicada começou a tocar, preenchendo o ambiente com uma sensação de magia e lembranças. A poeira que cobria a caixa parecia contar histórias de tempos passados, como se cada grão fosse um fragmento de memórias esquecidas. Minha irmã Marina estava ao meu lado, observando atentamente, mas fui eu quem tomou a iniciativa de abrir aquele tesouro escondido. A música que ecoava parecia nos transportar para outra época, evocando sentimentos de infância e momentos compartilhados. A caixa, com seu acabamento desgastado, era um símbolo de tudo o que havia sido vivido e guardado, um convite para explorar as memórias que ela poderia revelar.\",\n  \"proposta_biografica\": \"A caixa de música representa um elo com o passado, um objeto que carrega histórias e emoções. A descoberta no sótão simboliza a busca por memórias e a conexão entre irmãos, refletindo a importância da família e das experiências compartilhadas.\",\n  \"evidencias\": [\n    \"A caixa de música estava coberta de poeira, indicando que não era usada há muito tempo.\",\n    \"A melodia tocada pela caixa era curta, mas evocativa, trazendo à tona sentimentos nostálgicos.\",\n    \"A presença da irmã Marina sugere um momento compartilhado, reforçando laços familiares.\"\n  ],\n  \"fontes\": [],\n  \"perguntas_complementares\": [\n    \"Qual era a melodia tocada pela caixa de música?\",\n    \"Que outras memórias ou sentimentos a caixa de música despertou em vocês?\",\n    \"Existem outros objetos no sótão que também trazem lembranças?\"\n  ],\n  \"lacunas\": [\n    \"Não há informações sobre a origem da caixa de música.\",\n    \"Faltam detalhes sobre a reação de Marina ao ouvir a melodia.\"\n  ],\n  \"duplicidades\": [],\n  \"contradicoes\": []\n}",
+        "parsed_response": "A caixa de música, encontrada no sótão da antiga casa, era um objeto que despertava curiosidade e nostalgia. Ao abrir a tampa, a melodia suave e delicada começou a tocar, preenchendo o ambiente com uma sensação de magia e lembranças. A poeira que cobria a caixa parecia contar histórias de tempos passados, como se cada grão fosse um fragmento de memórias esquecidas. Minha irmã Marina estava ao meu lado, observando atentamente, mas fui eu quem tomou a iniciativa de abrir aquele tesouro escondido. A música que ecoava parecia nos transportar para outra época, evocando sentimentos de infância e momentos compartilhados. A caixa, com seu acabamento desgastado, era um símbolo de tudo o que havia sido vivido e guardado, um convite para explorar as memórias que ela poderia revelar.",
+        "parser_accepts_empty": true,
+        "unapproved_terms": []
+      },
+      "fixed": {
+        "latency_ms": 3380,
+        "usage": { "prompt_tokens": 417, "completion_tokens": 181, "total_tokens": 598, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0 } },
+        "raw": "{\"resposta\":\"Eu encontrei uma caixa de música no sótão da casa antiga. A atmosfera era carregada de nostalgia, e o cheiro de poeira me envolveu assim que abri a porta do sótão. Minha irmã Marina estava comigo, observando com curiosidade enquanto eu me aproximava daquela relíquia esquecida. Com um pouco de esforço, consegui abrir a caixa, revelando um mecanismo delicado que parecia ter sido esquecido pelo tempo. Quando a caixa começou a tocar uma melodia curta, uma onda de lembranças me atingiu. A música, suave e nostálgica, ecoava pelo sótão, enquanto a poeira dançava na luz que entrava pelas frestas. Era como se aquele momento tivesse o poder de transportar-nos para outra época, repleta de histórias e sentimentos que estavam guardados ali, naquela caixa de música.\"}",
+        "parsed_response": "Eu encontrei uma caixa de música no sótão da casa antiga. A atmosfera era carregada de nostalgia, e o cheiro de poeira me envolveu assim que abri a porta do sótão. Minha irmã Marina estava comigo, observando com curiosidade enquanto eu me aproximava daquela relíquia esquecida. Com um pouco de esforço, consegui abrir a caixa, revelando um mecanismo delicado que parecia ter sido esquecido pelo tempo. Quando a caixa começou a tocar uma melodia curta, uma onda de lembranças me atingiu. A música, suave e nostálgica, ecoava pelo sótão, enquanto a poeira dançava na luz que entrava pelas frestas. Era como se aquele momento tivesse o poder de transportar-nos para outra época, repleta de histórias e sentimentos que estavam guardados ali, naquela caixa de música.",
+        "parser_accepts_empty": true,
+        "unapproved_terms": []
+      }
+    },
+    {
+      "case": "correcao_sem_inferencia",
+      "input": {
+        "title": "O passeio no litoral",
+        "original": "A viagem começou na Praia Clara.",
+        "facts": [
+          "A viagem começou na Praia Clara.",
+          "Correção factual: o nome correto é Praia Serena, não Praia Clara.",
+          "A instrução editorial é escrever de forma simples; ela não é um fato."
+        ],
+        "knowledge": {
+          "fatos": ["A viagem começou na Praia Serena."],
+          "correcoes": [{ "remove": "Praia Clara", "substitui": "Praia Serena" }],
+          "instrucoes_editoriais": "escrever de forma simples"
+        }
+      },
+      "v81": {
+        "latency_ms": 2069,
+        "usage": { "prompt_tokens": 218, "completion_tokens": 125, "total_tokens": 343, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0, "accepted_prediction_tokens": 0, "rejected_prediction_tokens": 0 } },
+        "raw": "A viagem começou na Praia Serena, um lugar que sempre trouxe boas memórias. Era um cenário encantador, com o som das ondas e a brisa do mar que tornavam tudo ainda mais especial. Cada detalhe da praia, desde a areia fina até o céu azul, parecia convidar todos a aproveitar aquele momento. \n\nCom o passar do tempo, as lembranças dessa viagem foram se solidificando, e a Praia Serena se tornou um símbolo de alegria e descontração para todos que estiveram lá. A simplicidade do lugar e a beleza natural eram um convite para relaxar e aproveitar a companhia uns dos outros.",
+        "unapproved_terms": ["sempre"]
+      },
+      "v19": {
+        "latency_ms": 4770,
+        "usage": { "prompt_tokens": 337, "completion_tokens": 338, "total_tokens": 675, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0, "accepted_prediction_tokens": 0, "rejected_prediction_tokens": 0 } },
+        "raw": "{\n  \"resposta\": \"A viagem começou na Praia Serena, um lugar conhecido por suas águas calmas e areia fina. O sol brilhava intensamente, e a brisa do mar trazia um frescor agradável. As pessoas estavam animadas, aproveitando o dia ensolarado. Algumas crianças brincavam na areia, enquanto outros se aventuravam nas ondas. O ambiente era de alegria e descontração, perfeito para um dia de lazer à beira-mar.\",\n  \"proposta_biografica\": \"A pessoa homenageada sempre teve uma conexão especial com a natureza e o mar. Desde jovem, ela buscava momentos de tranquilidade e felicidade em lugares como a Praia Serena, onde passava horas observando o horizonte e refletindo sobre a vida.\",\n  \"evidencias\": [\n    \"A Praia Serena é conhecida por suas águas calmas.\",\n    \"O ambiente na praia é de alegria e descontração.\",\n    \"A pessoa homenageada valorizava momentos de lazer à beira-mar.\"\n  ],\n  \"fontes\": [\"Depoimentos de amigos e familiares sobre a relação da pessoa com a praia.\", \"Imagens e registros de momentos passados na Praia Serena.\"],\n  \"perguntas_complementares\": [\n    \"Quais eram as atividades favoritas da pessoa na praia?\",\n    \"Como a pessoa se sentia ao passar tempo na Praia Serena?\"\n  ],\n  \"lacunas\": [\n    \"Falta de detalhes sobre experiências específicas na praia.\",\n    \"Informações sobre outras praias que a pessoa visitou.\"\n  ],\n  \"duplicidades\": [],\n  \"contradicoes\": []\n}",
+        "parsed_response": "A viagem começou na Praia Serena, um lugar conhecido por suas águas calmas e areia fina. O sol brilhava intensamente, e a brisa do mar trazia um frescor agradável. As pessoas estavam animadas, aproveitando o dia ensolarado. Algumas crianças brincavam na areia, enquanto outros se aventuravam nas ondas. O ambiente era de alegria e descontração, perfeito para um dia de lazer à beira-mar.",
+        "parser_accepts_empty": true,
+        "unapproved_terms": []
+      },
+      "fixed": {
+        "latency_ms": 1966,
+        "usage": { "prompt_tokens": 418, "completion_tokens": 103, "total_tokens": 521, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0 } },
+        "raw": "{\"resposta\":\"A viagem começou na Praia Serena. O sol brilhava intensamente, e as ondas do mar traziam uma sensação de tranquilidade. As pessoas caminhavam pela areia, algumas se divertindo nas águas, enquanto outras aproveitavam para relaxar sob o calor do dia. O ambiente era repleto de risadas e conversas animadas, criando uma atmosfera de alegria e descontração. A beleza natural da Praia Serena encantava a todos, tornando aquele momento especial e memorável.\"}",
+        "parsed_response": "A viagem começou na Praia Serena. O sol brilhava intensamente, e as ondas do mar traziam uma sensação de tranquilidade. As pessoas caminhavam pela areia, algumas se divertindo nas águas, enquanto outras aproveitavam para relaxar sob o calor do dia. O ambiente era repleto de risadas e conversas animadas, criando uma atmosfera de alegria e descontração. A beleza natural da Praia Serena encantava a todos, tornando aquele momento especial e memorável.",
+        "parser_accepts_empty": true,
+        "unapproved_terms": []
+      }
+    },
+    {
+      "case": "humano_e_pet",
+      "input": {
+        "title": "O passeio de Tico",
+        "original": "Meu avô Raul levava o cachorro Tico para passear.",
+        "facts": [
+          "Meu avô Raul levava o cachorro Tico para passear.",
+          "Raul era o cuidador e Tico era o cachorro da família.",
+          "Não há informação sobre a idade de Raul, o bairro ou a frequência dos passeios."
+        ],
+        "knowledge": {
+          "fatos": [
+            "Raul levava Tico para passear.",
+            "Raul era o cuidador.",
+            "Tico era o cachorro da família."
+          ],
+          "lacunas": ["idade de Raul", "bairro", "frequência dos passeios"]
+        }
+      },
+      "v81": {
+        "latency_ms": 1984,
+        "usage": { "prompt_tokens": 234, "completion_tokens": 125, "total_tokens": 359, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0, "accepted_prediction_tokens": 0, "rejected_prediction_tokens": 0 } },
+        "raw": "Meu avô Raul tinha um companheiro inseparável: o cachorro Tico. Sempre que era hora do passeio, Raul pegava a guia e levava Tico para explorar o mundo ao redor. Era um momento especial, onde o avô se tornava o cuidador dedicado do fiel amigo, e juntos, eles desfrutavam do ar livre e da companhia um do outro. Tico, com seu jeito alegre e curioso, tornava cada caminhada uma nova aventura. As memórias desses passeios são preciosas, marcadas pela simplicidade e pela alegria que um cachorro pode trazer à vida de uma família.",
+        "unapproved_terms": ["sempre"]
+      },
+      "v19": {
+        "latency_ms": 4169,
+        "usage": { "prompt_tokens": 326, "completion_tokens": 339, "total_tokens": 665, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0, "accepted_prediction_tokens": 0, "rejected_prediction_tokens": 0 } },
+        "raw": "{\n  \"resposta\": \"Raul, um homem dedicado e carinhoso, tinha um papel especial na vida da família. Ele era o cuidador de Tico, um cachorro que trazia alegria e companheirismo para todos. Os passeios de Raul com Tico eram momentos marcantes, repletos de descobertas e aventuras. Durante esses passeios, Raul aproveitava para explorar o bairro, observando a natureza e interagindo com os vizinhos. Tico, sempre animado, corria e brincava, fazendo com que cada passeio fosse uma experiência única. A conexão entre Raul e Tico era evidente, refletindo o amor e a amizade que existiam entre eles.\",\n  \"proposta_biografica\": \"Raul, como cuidador de Tico, desempenhou um papel fundamental na vida do cachorro e da família, proporcionando momentos de alegria e companheirismo.\",\n  \"evidencias\": [\"Raul era o cuidador de Tico.\", \"Os passeios eram momentos marcantes e repletos de descobertas.\"],\n  \"fontes\": [],\n  \"perguntas_complementares\": [\"Com que frequência Raul levava Tico para passear?\", \"Qual era a idade de Raul durante esses passeios?\", \"Em qual bairro esses passeios aconteciam?\"],\n  \"lacunas\": [\"Informação sobre a idade de Raul.\", \"Detalhes sobre o bairro onde os passeios ocorriam.\", \"Frequência dos passeios.\"],\n  \"duplicidades\": [],\n  \"contradicoes\": []\n}",
+        "parsed_response": "Raul, um homem dedicado e carinhoso, tinha um papel especial na vida da família. Ele era o cuidador de Tico, um cachorro que trazia alegria e companheirismo para todos. Os passeios de Raul com Tico eram momentos marcantes, repletos de descobertas e aventuras. Durante esses passeios, Raul aproveitava para explorar o bairro, observando a natureza e interagindo com os vizinhos. Tico, sempre animado, corria e brincava, fazendo com que cada passeio fosse uma experiência única. A conexão entre Raul e Tico era evidente, refletindo o amor e a amizade que existiam entre eles.",
+        "parser_accepts_empty": true,
+        "unapproved_terms": ["sempre"]
+      },
+      "fixed": {
+        "latency_ms": 2352,
+        "usage": { "prompt_tokens": 409, "completion_tokens": 142, "total_tokens": 551, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0 } },
+        "raw": "{\"resposta\":\"Raul era o cuidador de Tico, o cachorro da família. Sempre que tinha um tempinho livre, Raul aproveitava para levar Tico para passear. Esses momentos eram especiais, pois o cachorro adorava explorar o mundo ao seu redor, cheirando cada canto e interagindo com outros animais e pessoas. Embora não se saiba a frequência exata dos passeios, é certo que Raul se dedicava a proporcionar a Tico a oportunidade de se exercitar e se divertir. A relação entre eles era marcada por um carinho mútuo, onde Raul se preocupava com o bem-estar de Tico, garantindo que ele tivesse momentos de alegria e liberdade.\"}",
+        "parsed_response": "Raul era o cuidador de Tico, o cachorro da família. Sempre que tinha um tempinho livre, Raul aproveitava para levar Tico para passear. Esses momentos eram especiais, pois o cachorro adorava explorar o mundo ao seu redor, cheirando cada canto e interagindo com outros animais e pessoas. Embora não se saiba a frequência exata dos passeios, é certo que Raul se dedicava a proporcionar a Tico a oportunidade de se exercitar e se divertir. A relação entre eles era marcada por um carinho mútuo, onde Raul se preocupava com o bem-estar de Tico, garantindo que ele tivesse momentos de alegria e liberdade.",
+        "parser_accepts_empty": true,
+        "unapproved_terms": ["sempre"]
+      }
+    },
+    {
+      "case": "metadado_e_fato",
+      "input": {
+        "title": "A corrida de Pedro",
+        "original": "Meu irmão Pedro venceu a corrida e eu estava presente.",
+        "facts": [
+          "Meu irmão Pedro venceu a corrida e eu estava presente.",
+          "A crítica \"as perguntas estão repetidas\" é um comentário sobre a ferramenta, não um acontecimento.",
+          "Não há informação sobre treinamento, prêmio, local ou outros participantes."
+        ],
+        "knowledge": {
+          "fatos": ["Pedro venceu a corrida.", "O autor estava presente."],
+          "participantes": [{ "nome": "Pedro", "papel": "irmão e vencedor" }],
+          "metadados_ignorados": ["as perguntas estão repetidas"]
+        }
+      },
+      "v81": {
+        "latency_ms": 2158,
+        "usage": { "prompt_tokens": 229, "completion_tokens": 140, "total_tokens": 369, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0, "accepted_prediction_tokens": 0, "rejected_prediction_tokens": 0 } },
+        "raw": "Era um dia especial, e eu estava lá, testemunhando a vitória do meu irmão Pedro na corrida. Ele sempre teve uma determinação admirável, e ver seu esforço se concretizar em uma conquista foi realmente emocionante. A atmosfera estava cheia de expectativa, e a alegria de sua vitória contagiou a todos ao nosso redor.\n\nEmbora a corrida tenha sido marcante, não me recordo de detalhes sobre o treinamento que ele fez ou sobre o prêmio que recebeu. O foco estava na sua performance e no momento que vivemos juntos. Não havia informações sobre o local da corrida ou sobre os outros participantes, mas a lembrança da vitória de Pedro é o que realmente ficou gravado na minha memória.",
+        "unapproved_terms": ["treinamento", "sempre"]
+      },
+      "v19": {
+        "latency_ms": 3519,
+        "usage": { "prompt_tokens": 336, "completion_tokens": 366, "total_tokens": 702, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0, "accepted_prediction_tokens": 0, "rejected_prediction_tokens": 0 } },
+        "raw": "{\n  \"resposta\": \"Pedro sempre foi uma pessoa determinada e apaixonada por esportes. Naquele dia especial, ele se preparou intensamente para a corrida, e sua dedicação foi visível em cada passo que deu. A energia no ar era contagiante, e a expectativa crescia à medida que os competidores se alinhavam na linha de partida. Quando o sinal soou, Pedro disparou com uma velocidade impressionante, mostrando sua garra e foco. Ao longo do percurso, ele superou desafios e manteve um ritmo forte, enquanto a torcida vibrava ao seu redor. Finalmente, ao cruzar a linha de chegada, o sorriso em seu rosto refletiu não apenas a vitória, mas também todo o esforço e sacrifício que ele havia feito para chegar até ali. A emoção de vê-lo vencer foi indescritível, e aquele momento ficará gravado na memória de todos que o apoiaram.\",\n  \"proposta_biografica\": \"Pedro, um atleta dedicado, sempre buscou superar seus limites e conquistar vitórias em suas competições.\",\n  \"evidencias\": [\"Pedro se preparou intensamente para a corrida.\", \"Ele mostrou determinação e foco durante a competição.\", \"A torcida estava presente e vibrava por ele.\"],\n  \"fontes\": [],\n  \"perguntas_complementares\": [\"Quais foram os sentimentos de Pedro ao vencer a corrida?\", \"Como foi a preparação de Pedro para a corrida?\", \"Quem mais estava presente para apoiar Pedro?\"],\n  \"lacunas\": [\"Informações sobre o local da corrida.\", \"Detalhes sobre outros participantes.\", \"Dados sobre prêmios ou reconhecimento recebido.\"],\n  \"duplicidades\": [],\n  \"contradicoes\": []\n}",
+        "parsed_response": "Pedro sempre foi uma pessoa determinada e apaixonada por esportes. Naquele dia especial, ele se preparou intensamente para a corrida, e sua dedicação foi visível em cada passo que deu. A energia no ar era contagiante, e a expectativa crescia à medida que os competidores se alinhavam na linha de partida. Quando o sinal soou, Pedro disparou com uma velocidade impressionante, mostrando sua garra e foco. Ao longo do percurso, ele superou desafios e manteve um ritmo forte, enquanto a torcida vibrava ao seu redor. Finalmente, ao cruzar a linha de chegada, o sorriso em seu rosto refletiu não apenas a vitória, mas também todo o esforço e sacrifício que ele havia feito para chegar até ali. A emoção de vê-lo vencer foi indescritível, e aquele momento ficará gravado na memória de todos que o apoiaram.",
+        "parser_accepts_empty": true,
+        "unapproved_terms": ["sempre"]
+      },
+      "fixed": {
+        "latency_ms": 1917,
+        "usage": { "prompt_tokens": 418, "completion_tokens": 138, "total_tokens": 556, "prompt_tokens_details": { "cached_tokens": 0, "audio_tokens": 0 }, "completion_tokens_details": { "reasoning_tokens": 0, "audio_tokens": 0 } },
+        "raw": "{\"resposta\":\"Pedro sempre foi determinado e, em um dia ensolarado, ele se preparou para a corrida que tanto esperava. A atmosfera estava cheia de expectativa, e eu, como seu irmão, estava lá para apoiá-lo. Quando a corrida começou, vi Pedro se concentrar e dar o seu melhor. A cada passo, ele demonstrava sua garra e dedicação.\n\nAo cruzar a linha de chegada, a alegria tomou conta de todos. Pedro venceu a corrida, e o orgulho que senti por ele foi indescritível. Estar presente naquele momento especial, testemunhando sua conquista, foi uma experiência que ficará gravada em minha memória.\"}",
+        "parsed_response": "Pedro sempre foi determinado e, em um dia ensolarado, ele se preparou para a corrida que tanto esperava. A atmosfera estava cheia de expectativa, e eu, como seu irmão, estava lá para apoiá-lo. Quando a corrida começou, vi Pedro se concentrar e dar o seu melhor. A cada passo, ele demonstrava sua garra e dedicação.\n\nAo cruzar a linha de chegada, a alegria tomou conta de todos. Pedro venceu a corrida, e o orgulho que senti por ele foi indescritível. Estar presente naquele momento especial, testemunhando sua conquista, foi uma experiência que ficará gravada em minha memória.",
+        "parser_accepts_empty": true,
+        "unapproved_terms": ["sempre"]
+      }
+    }
+  ]
+}

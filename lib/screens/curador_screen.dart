@@ -9,6 +9,7 @@ import '../models/memoria.dart';
 import '../models/memoria_relacionamento.dart';
 import '../models/pending_memory.dart';
 import '../models/pessoa.dart';
+import '../curador/curador_fallback.dart';
 import '../curador/perguntas.dart';
 import '../services/curador_sessao_service.dart';
 import '../services/legacy_curator_service.dart';
@@ -485,40 +486,22 @@ class _CuradorScreenState extends State<CuradorScreen> {
         return;
       }
     }
-    if (_legacyService.isConfigured && respostas.isNotEmpty) {
-      final resultado = await _legacyService.gerarNarrativa(
-        widget.contextoOriginal,
-        widget.titulo,
-        respostas,
-      );
-      if (resultado != null && mounted) {
-        setState(() => _narrativa = resultado);
-        return;
-      }
-    }
     if (mounted) {
       setState(() {
-        _narrativa = const MotorPerguntas().montarNarrativa(
-          widget.contextoOriginal,
-          respostas,
-        );
+        _narrativa = _montarContextoEnriquecido();
       });
     }
   }
 
   String _montarContextoEnriquecido() {
     if (_narrativa != null && _narrativa!.isNotEmpty) return _narrativa!;
-    final buffer = StringBuffer();
-    buffer.writeln(widget.contextoOriginal);
-    buffer.writeln();
-    for (final m in _historico.where(
-      (m) => m.role == CuradorMensagemRole.user,
-    )) {
-      if (_ehMetaDaFerramenta(m.conteudo)) continue;
-      buffer.writeln(m.conteudo);
-      buffer.writeln();
-    }
-    return buffer.toString().trim();
+    return montarContextoEnriquecidoFallback(
+      widget.contextoOriginal,
+      _historico
+          .where((m) => m.role == CuradorMensagemRole.user)
+          .map((m) => m.conteudo)
+          .where((conteudo) => !_ehMetaDaFerramenta(conteudo)),
+    );
   }
 
   bool _ehMetaDaFerramenta(String texto) {
