@@ -59,7 +59,7 @@ begin
     from public.pessoas_relacionamentos r
     join public.pessoas parent on parent.id = r.pessoa_b_id and parent.tipo = 'humano'
     join public.pessoas child on child.id = r.pessoa_a_id and child.tipo = 'humano'
-    where r.confirmado = true and r.tipo in ('PAI', 'MAE')
+     where r.confirmado = true and r.tipo in ('PAI', 'MAE', 'PADRASTO', 'MADRASTA')
   ),
   sibling_of as (
     select r.pessoa_a_id as pessoa_id, r.pessoa_b_id as sibling_id, r.id as evidence_id
@@ -110,7 +110,7 @@ begin
     from spouse_of sp join parent_of parent on parent.child_id = sp.spouse_id
     where sp.pessoa_id = p_pessoa_referencia_id
     union
-    select p_pessoa_referencia_id, spouse.spouse_id, 'GENRO','SOGRO','possivel',
+    select p_pessoa_referencia_id, sp.spouse_id, 'GENRO','SOGRO','possivel',
       jsonb_build_array(jsonb_build_object('regra','conjuge_do_descendente','evidencias',jsonb_build_array(parent.evidence_id,sp.evidence_id))),
       jsonb_build_array('O gênero do cônjuge não foi inferido.'), jsonb_build_array('GENRO','NORA')
     from parent_of parent join spouse_of sp on sp.pessoa_id = parent.child_id

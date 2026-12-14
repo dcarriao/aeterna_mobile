@@ -50,9 +50,27 @@ begin
     union
     select id,generation from descendants where direction in ('descendentes','ambas')
   ),
+  spouse_edges as (
+    select case when r.pessoa_a_id = r.pessoa_b_id then null else r.pessoa_a_id end pessoa_a_id,
+      r.pessoa_b_id,
+      r.tipo
+    from public.pessoas_relacionamentos r
+    where r.confirmado=true and r.tipo in ('CONJUGE','COMPANHEIRO') and r.pessoa_a_id <> r.pessoa_b_id
+  ),
+  family_selected as (
+    select id,generation from selected
+    union
+    select case when s.pessoa_a_id = x.id then s.pessoa_b_id else s.pessoa_a_id end, x.generation
+    from selected x join spouse_edges s on s.pessoa_a_id=x.id or s.pessoa_b_id=x.id
+    union
+    select e.child_id, x.generation+1
+    from selected x
+    join spouse_edges s on s.pessoa_a_id=x.id or s.pessoa_b_id=x.id
+    join parent_edges e on e.parent_id=case when s.pessoa_a_id=x.id then s.pessoa_b_id else s.pessoa_a_id end
+  ),
   node_rows as (
     select distinct on (s.id) s.id,s.generation,p.nome,p.sobrenome,p.tipo,p.falecido,p.situacao,p.foto_perfil
-    from selected s join public.pessoas p on p.id=s.id
+    from family_selected s join public.pessoas p on p.id=s.id
     where p.tipo='humano' and public.r219_pessoa_pode_administrar_relacionamento(p.id)
     order by s.id, abs(s.generation), s.generation
   ),
