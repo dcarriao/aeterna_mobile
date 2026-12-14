@@ -99,6 +99,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
   final _chatScrollController = ScrollController();
   bool _enviandoChat = false;
   bool _carregandoConversa = true;
+  bool _gerandoBiografia = false;
   String _meuNomeCurador = '';
 
   static Map<String, String> _msgBoasVindas(String nomeMemorial) => {
@@ -706,6 +707,37 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
     }
   }
 
+  Future<void> _gerarBiografiaIntegral() async {
+    final memorialId = widget.memorial.id;
+    if (!_souDono || memorialId == null || _gerandoBiografia) return;
+    setState(() => _gerandoBiografia = true);
+    try {
+      final proposta = await LegacyCuratorService.instance
+          .gerarBiografiaIntegral(
+            memorialId: memorialId,
+            idempotencyKey:
+                'mobile:biografia-integral:$memorialId:${DateTime.now().microsecondsSinceEpoch}',
+          );
+      if (!mounted) return;
+      if (proposta == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível gerar a biografia integral.')),
+        );
+      } else {
+        await _carregarDados();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Nova proposta integral gerada para revisão.'),
+            ),
+          );
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _gerandoBiografia = false);
+    }
+  }
+
   Future<void> _abrirNovaContribuicao() async {
     final result = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -1209,7 +1241,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Enriquecimentos aprovados',
+              'Conhecimentos e biografias aprovados',
             style: TextStyle(
               color: AppColors.roxo,
               fontWeight: FontWeight.w800,
@@ -1226,13 +1258,15 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
               child: Wrap(
                 spacing: 8,
                 children: [
-                  if (_souDono && proposta.publicadaEm == null)
-                    FilledButton.tonal(
+                   if (_souDono &&
+                       proposta.propostaTipo == 'biografia_integral' &&
+                       proposta.publicadaEm == null)
+                     FilledButton.tonal(
                       onPressed: () => _publicarProposta(proposta),
                       child: const Text('Publicar na biografia'),
                     ),
-                  if (proposta.publicadaEm != null)
-                    TextButton(
+                   if (proposta.publicadaEm != null)
+                     TextButton(
                       onPressed: () => _reverterProposta(proposta),
                       child: const Text('Reverter este enriquecimento'),
                     ),
@@ -1331,6 +1365,29 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
             _propostasBiografia.any((p) => p.status == 'aprovada')) ...[
           const SizedBox(height: 20),
           _buildPropostasBiografiaAprovadas(),
+        ],
+        if (_souDono &&
+            _propostasBiografia.any(
+              (p) =>
+                  p.status == 'aprovada' &&
+                  p.propostaTipo == 'conhecimento',
+            )) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _gerandoBiografia ? null : _gerarBiografiaIntegral,
+            icon: _gerandoBiografia
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.auto_awesome),
+            label: Text(
+              _gerandoBiografia
+                  ? 'Gerando biografia integral...'
+                  : 'Gerar nova biografia integral',
+            ),
+          ),
         ],
         if (!_souDono &&
             _propostasBiografia.any(

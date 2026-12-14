@@ -1135,6 +1135,7 @@ class SupabaseService {
         .insert({
           'memorial_id': memorialId,
           'proposto_por': PessoaRepository.usuarioId,
+          'proposta_tipo': 'conhecimento',
           'biografia_proposta': biografia.trim(),
           'evidencias': evidencias,
           'fontes': fontes,

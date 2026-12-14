@@ -9,6 +9,8 @@ import {
 
 const CURATOR_MODEL = 'gpt-5.4';
 const DEFAULT_MAX_COMPLETION_TOKENS = 900;
+const SESSION_MAX_COMPLETION_TOKENS = 1400;
+const BIOGRAPHY_MAX_COMPLETION_TOKENS = 1800;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
 const requests = new Map<string, { started: number; count: number }>();
@@ -111,6 +113,40 @@ function buildHistoryExtractionMessages(
   return approved;
 }
 
+function buildBiographyGenerationMessages(context: Record<string, unknown>) {
+  const memorial = (context.memorial ?? {}) as Record<string, unknown>;
+  const approvedKnowledge = Array.isArray(context.conhecimento_biografico_aprovado)
+    ? context.conhecimento_biografico_aprovado
+    : [];
+  const contributions = Array.isArray(context.contribuicoes_aprovadas)
+    ? context.contribuicoes_aprovadas
+    : [];
+  const memories = Array.isArray(context.memorias) ? context.memorias : [];
+  const relationships = Array.isArray(context.relacionamentos) ? context.relacionamentos : [];
+  const canonical = (context.pessoa_canonica ?? {}) as Record<string, unknown>;
+  const structured = [
+    `Pessoa homenageada: ${text(canonical.nome)} ${text(canonical.sobrenome)}`.trim(),
+    `Biografia vigente completa: ${text(memorial.biografia) || '(não há biografia vigente)'}`,
+    `Conhecimentos aprovados, com fontes e autoria: ${JSON.stringify(approvedKnowledge)}`,
+    `Relacionamentos confirmados: ${JSON.stringify(relationships)}`,
+    `Memórias autorizadas: ${JSON.stringify(memories)}`,
+    `Contribuições aprovadas, preservando a autoria das percepções: ${JSON.stringify(contributions)}`,
+  ].join('\n');
+  return [
+    {
+      role: 'system',
+      content:
+        `Você é o editor biográfico da aEterna. ${SEMANTIC_CONTRACT}${CONVERSATION_CONTRACT}` +
+        'Produza uma nova biografia integral, única e completa, não um complemento da biografia anterior. Reescreva o conjunto inteiro com liberdade literária e revisão de ortografia, gramática, concordância, pontuação, coesão e coerência. Preserve todos os fatos anteriores ainda válidos e integre naturalmente os conhecimentos aprovados nos trechos pertinentes. Não copie a biografia vigente como bloco imutável, não acrescente frases ao final e elimine redundâncias. Preserve a perspectiva narrativa sustentada pela biografia vigente. Percepções subjetivas devem manter sua autoria e não podem virar verdades universais. Não invente acontecimentos, sentimentos, motivações, períodos ou relações. Não inclua classificações, fontes, IDs, listas, metadados ou explicações técnicas no texto biográfico. Retorne somente JSON válido com as chaves biografia_integral, evidencias, fontes, lacunas, duplicidades e contradicoes.',
+    },
+    { role: 'system', content: structured },
+    {
+      role: 'user',
+      content: 'Reconstrua agora a biografia integral a partir do conjunto autorizado acima.',
+    },
+  ];
+}
+
 function buildSessionMessages(
   context: Record<string, unknown>,
   persisted: Array<Record<string, unknown>>,
@@ -139,7 +175,7 @@ function buildSessionMessages(
       `Modo da operacao: ${operationMode}.\n` +
       (narrativeMode
         ? 'Retorne apenas JSON válido com a chave resposta. Você atua como editor literário de uma história real, não como autor de ficção. Tenha liberdade linguística para organizar, conectar e tornar o texto natural, mas não tenha liberdade factual: use somente informações efetivamente relatadas ou presentes nas fontes autorizadas. Preserve a identidade do narrador, a perspectiva narrativa, a identidade dos participantes, a atribuição correta das ações, as correções explícitas e as emoções expressadas pelo usuário. Não acrescente acontecimentos, sentimentos, motivações, condições ambientais, diálogos, hábitos ou características pessoais que não estejam sustentados pelas fontes. Uma correção factual explícita substitui o valor anterior: não repita o valor corrigido como se ainda fosse verdadeiro nem o inclua na narrativa final, salvo se a própria história exigir explicar a correção. Não mencione lacunas, instruções administrativas, críticas ou comentários sobre o funcionamento do Curador na história. Não estabeleça tamanho mínimo; quando houver poucas informações, produza uma narrativa proporcionalmente curta. '
-         : 'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, conhecimento, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. Atualize conhecimento somente com fatos afirmados pelo autor ou fontes autorizadas; mantenha correções e perspectiva sem transformar inferências em fatos. ') +
+        : 'Retorne apenas JSON válido com as chaves resposta, proposta_biografica, conhecimento, evidencias, fontes, perguntas_complementares, lacunas, duplicidades e contradicoes. Atualize conhecimento somente com fatos afirmados pelo autor ou fontes autorizadas; mantenha correções e perspectiva sem transformar inferências em fatos. Seja compacto: não escreva uma biografia integral neste turno, limite cada conhecimento e evidência a uma frase objetiva, evite duplicar o mesmo fato e finalize o JSON completo. ') +
       'Distinga usuario autenticado, autor original, narrador, participantes, pessoas mencionadas e executor de ações. Participante não implica autoria nem executor. ' +
       'Respostas anteriores da IA, reclamações sobre a ferramenta e instruções editoriais não são evidência factual. ' +
       (narrativeMode ? 'Não inclua título, identificadores, IDs ou metadados administrativos no corpo. ' : '') +
@@ -305,7 +341,7 @@ serve(async (req) => {
               model: CURATOR_MODEL,
               messages: buildSessionMessages(contextData, persistedMessages, operationMode),
               response_format: { type: 'json_object' },
-              max_completion_tokens: DEFAULT_MAX_COMPLETION_TOKENS,
+              max_completion_tokens: SESSION_MAX_COMPLETION_TOKENS,
             }),
             signal: controller.signal,
           });
@@ -385,8 +421,9 @@ serve(async (req) => {
   const contextMode = text(payload.context_mode);
   let requestedMemorialId: number | null = null;
   let requestedSourceKey = '';
+  let requestedIdempotencyKey = '';
   let context: Record<string, unknown> | null = null;
-  if (contextMode === 'memorial' || action === 'history_extraction') {
+  if (contextMode === 'memorial' || action === 'history_extraction' || action === 'biography_generation') {
     const memorialId = Number(payload.memorial_id);
     if (!Number.isInteger(memorialId) || memorialId <= 0) {
       return json({ error: 'invalid memorial_id' }, 400, origin);
@@ -413,6 +450,13 @@ serve(async (req) => {
       payload.messages = buildHistoryExtractionMessages(context, source as Record<string, unknown>);
       payload.response_format = { type: 'json_object' };
       payload.max_completion_tokens = 300;
+    } else if (action === 'biography_generation') {
+      const idempotencyKey = text(payload.idempotency_key);
+      if (!idempotencyKey) return json({ error: 'idempotency_key_required' }, 400, origin);
+      requestedIdempotencyKey = idempotencyKey;
+      payload.messages = buildBiographyGenerationMessages(context);
+      payload.response_format = { type: 'json_object' };
+      payload.max_completion_tokens = BIOGRAPHY_MAX_COMPLETION_TOKENS;
     } else {
       const question = text(payload.question);
       if (!question) return json({ error: 'question_required' }, 400, origin);
@@ -429,10 +473,16 @@ serve(async (req) => {
   delete payload.question;
   delete payload.action;
   delete payload.source_key;
+  delete payload.idempotency_key;
   payload.model = CURATOR_MODEL;
-  payload.max_completion_tokens = typeof payload.max_completion_tokens === 'number'
-    ? Math.min(Math.max(Math.floor(payload.max_completion_tokens), 1), DEFAULT_MAX_COMPLETION_TOKENS)
-    : DEFAULT_MAX_COMPLETION_TOKENS;
+  const requestedMaxCompletionTokens = typeof payload.max_completion_tokens === 'number'
+    ? Math.floor(payload.max_completion_tokens)
+    : contextMode === 'memorial'
+      ? SESSION_MAX_COMPLETION_TOKENS
+      : DEFAULT_MAX_COMPLETION_TOKENS;
+  payload.max_completion_tokens = action === 'biography_generation'
+    ? Math.min(Math.max(requestedMaxCompletionTokens, 1), BIOGRAPHY_MAX_COMPLETION_TOKENS)
+    : Math.min(Math.max(requestedMaxCompletionTokens, 1), DEFAULT_MAX_COMPLETION_TOKENS);
   delete payload.max_tokens;
   delete payload.temperature;
 
@@ -448,6 +498,40 @@ serve(async (req) => {
       signal: controller.signal,
     });
     const body = await response.text();
+    if (action === 'biography_generation' && response.ok && context) {
+      try {
+        const completion = JSON.parse(body) as { choices?: Array<{ message?: { content?: string } }> };
+        const generated = JSON.parse(completion.choices?.[0]?.message?.content ?? '{}') as Record<string, unknown>;
+        const biography = text(generated.biografia_integral);
+        if (!biography) return json({ error: 'integral_biography_empty' }, 422, origin);
+        const persisted = await supabase.rpc('criar_proposta_biografia_integral', {
+          p_memorial_id: requestedMemorialId,
+          p_biografia: biography,
+          p_evidencias: typeof generated.evidencias === 'string'
+            ? generated.evidencias
+            : JSON.stringify(generated.evidencias ?? null),
+          p_fontes: Array.isArray(generated.fontes) ? generated.fontes : [],
+          p_perguntas_complementares: [],
+          p_lacunas: Array.isArray(generated.lacunas) ? generated.lacunas : [],
+          p_duplicidades: Array.isArray(generated.duplicidades) ? generated.duplicidades : [],
+          p_contradicoes: Array.isArray(generated.contradicoes) ? generated.contradicoes : [],
+          p_chave_idempotencia: requestedIdempotencyKey,
+        });
+        if (persisted.error || !persisted.data) return json({ error: 'integral_biography_persistence_failed' }, 500, origin);
+        return json({
+          proposal: persisted.data,
+          biografia_integral: biography,
+          evidencias: generated.evidencias ?? null,
+          fontes: generated.fontes ?? [],
+          lacunas: generated.lacunas ?? [],
+          duplicidades: generated.duplicidades ?? [],
+          contradicoes: generated.contradicoes ?? [],
+          model: CURATOR_MODEL,
+        }, 200, origin);
+      } catch {
+        return json({ error: 'invalid_integral_biography_response' }, 502, origin);
+      }
+    }
     if (action === 'history_extraction' && response.ok && context) {
       try {
         const completion = JSON.parse(body) as { choices?: Array<{ message?: { content?: string } }> };

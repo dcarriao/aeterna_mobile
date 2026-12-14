@@ -66,9 +66,13 @@ try {
   Check 'owner_approval' ($approved.status -eq 'aprovada' -and [int]$approved.avaliado_por -eq [int]$owner.pessoa_id) "state=$($approved.status);reviewer=$($approved.avaliado_por)"
   $beforePublish=@(Invoke-RestMethod -Method Get -Uri "$base/rest/v1/memoriais?select=biografia&id=eq.$memorialId" -Headers @{apikey=$service;Authorization="Bearer $service"})[0]
   Check 'approval_does_not_publish' ([string]::IsNullOrWhiteSpace($beforePublish.biografia)) "biografia_before_publish=$($beforePublish.biografia)"
-  $published=Rpc $ownerJwt 'publicar_proposta_biografia' @{p_proposta_id=$proposalId}
+  $integral=Json 'Post' "$base/functions/v1/curator-ai" @{apikey=$anon;Authorization="Bearer $ownerJwt"} @{model='gpt-5.4';context_mode='memorial';action='biography_generation';memorial_id=$memorialId;idempotency_key="integral-$run";response_format=@{type='json_object'};max_completion_tokens=1800}
+  $integralId=[int]$integral.proposal.id
+  Check 'integral_proposal_created_after_knowledge_approval' ($integral.proposal.proposta_tipo -eq 'biografia_integral' -and $integral.proposal.status -eq 'pendente' -and ([string]$integral.proposal.biografia_proposta).Length -gt 80) "integral_id=$integralId"
+  Rpc $ownerJwt 'aprovar_proposta_biografia' @{p_proposta_id=$integralId}|Out-Null
+  $published=Rpc $ownerJwt 'publicar_proposta_biografia' @{p_proposta_id=$integralId}
   $afterPublish=@(Invoke-RestMethod -Method Get -Uri "$base/rest/v1/memoriais?select=biografia&id=eq.$memorialId" -Headers @{apikey=$service;Authorization="Bearer $service"})[0]
-  $versionSummary=Sql "select count(*)::int as versions from public.memorial_biography_versions where memorial_id=$memorialId and proposta_id=$proposalId;"
+  $versionSummary=Sql "select count(*)::int as versions from public.memorial_biography_versions where memorial_id=$memorialId and proposta_id=$integralId;"
   Check 'owner_published_narrative_version' ($published.publicada_em -ne $null -and $afterPublish.biografia -match 'oficina|1987' -and [int]$versionSummary.versions -eq 1) "published=$($published.publicada_em);versions=$($versionSummary.versions)"
   $approvedConversation=Json 'Post' "$base/functions/v1/curator-ai" @{apikey=$anon;Authorization="Bearer $ownerJwt"} @{model='gpt-5.4';context_mode='memorial';memorial_id=$memorialId;question='Quais fatos já foram confirmados sobre a pessoa homenageada?';response_format=@{type='json_object'};max_completion_tokens=500}
   $approvedText=[string]$approvedConversation.choices[0].message.content

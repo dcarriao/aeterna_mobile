@@ -9,6 +9,7 @@ import '../curador/perguntas.dart';
 import '../models/curador_resposta_ia.dart';
 import '../models/curador_sessao.dart' show CuradorMensagemTipo;
 import '../models/curador_turno_result.dart';
+import '../models/memorial_biography_proposal.dart';
 
 class LegacyCuratorService {
   LegacyCuratorService._();
@@ -710,6 +711,43 @@ class LegacyCuratorService {
       if (content == null || content.trim().isEmpty) return null;
       return CuradorTurnoResult.fromJson(
         jsonDecode(content) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<MemorialBiographyProposal?> gerarBiografiaIntegral({
+    required int memorialId,
+    required String idempotencyKey,
+  }) async {
+    if (!isConfigured) return null;
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse(_baseUrl),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $_apiKey',
+            },
+            body: jsonEncode({
+              'model': _model,
+              'context_mode': 'memorial',
+              'action': 'biography_generation',
+              'memorial_id': memorialId,
+              'idempotency_key': idempotencyKey,
+              'response_format': {'type': 'json_object'},
+              'max_completion_tokens': 1800,
+            }),
+          )
+          .timeout(const Duration(seconds: 45));
+      if (response.statusCode != 200) return null;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final proposal = data['proposal'];
+      if (proposal is! Map) return null;
+      return MemorialBiographyProposal.fromMap(
+        proposal.cast<String, dynamic>(),
       );
     } catch (_) {
       return null;

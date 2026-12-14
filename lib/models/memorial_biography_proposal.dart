@@ -5,6 +5,7 @@ class MemorialBiographyProposal {
     required this.propostoPor,
     required this.biografiaProposta,
     required this.status,
+    this.propostaTipo = 'conhecimento',
     this.biografiaAnterior,
     this.nomePropositor,
     this.motivoRejeicao,
@@ -25,6 +26,7 @@ class MemorialBiographyProposal {
   final int propostoPor;
   final String biografiaProposta;
   final String status;
+  final String propostaTipo;
   final String? biografiaAnterior;
   final String? nomePropositor;
   final String? motivoRejeicao;
@@ -47,6 +49,7 @@ class MemorialBiographyProposal {
       propostoPor: (map['proposto_por'] as num).toInt(),
       biografiaProposta: map['biografia_proposta'] as String? ?? '',
       status: map['status'] as String? ?? 'pendente',
+      propostaTipo: map['proposta_tipo'] as String? ?? 'conhecimento',
       biografiaAnterior: map['biografia_anterior'] as String?,
       nomePropositor: pessoa == null
           ? null
