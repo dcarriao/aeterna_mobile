@@ -85,7 +85,10 @@ proprietário. Nenhum modelo de produção foi substituído.
 
 Para oito cenários e três modelos com `--repeats 1`, a previsão é `24` chamadas
 pagas. O resultado contém `total_calls`, `total_cost_usd` e resumo por modelo;
-o custo final depende dos tokens retornados pela API.
+o custo final depende dos tokens retornados pela API. Com aproximação local de
+4 caracteres por token e o limite de `900` tokens de saída, o teto estimado é:
+`gpt-4o-mini` `$0.0045`, `gpt-4o` `$0.0751`, `gpt-4.1-mini` `$0.0120`, total
+aproximado de `$0.0916`.
 
 ## Etapa 3: enriquecimento biográfico
 
