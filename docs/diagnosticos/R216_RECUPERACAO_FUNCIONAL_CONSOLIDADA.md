@@ -83,6 +83,10 @@ finally {
 A escolha definitiva de modelo permanece pendente da execução e aprovação do
 proprietário. Nenhum modelo de produção foi substituído.
 
+Para oito cenários e três modelos com `--repeats 1`, a previsão é `24` chamadas
+pagas. O resultado contém `total_calls`, `total_cost_usd` e resumo por modelo;
+o custo final depende dos tokens retornados pela API.
+
 ## Etapa 3: enriquecimento biográfico
 
 Confirmado por consulta somente leitura que o banco remoto possui:
@@ -155,6 +159,53 @@ Implementado:
 
 Convites de ativação, familiares, colaboração, comunidade e billing continuam
 contratos distintos.
+
+### Ativação oficial de conta
+
+O contrato oficial de ativação/login é a Edge Function
+`auth-identity-bridge`, não `aceitar_convite_familiar_transacional`.
+
+Request:
+
+```json
+{
+  "email": "string",
+  "password": "string",
+  "nome": "string opcional, obrigatório para e-mail inédito",
+  "sobrenome": "string opcional, obrigatório para e-mail inédito"
+}
+```
+
+Success `200` retorna `access_token`, `refresh_token`, `expires_in`,
+`token_type`, `user_id` e `pessoa_id`.
+
+Regras:
+
+- e-mail inédito cria uma pessoa humana e uma identidade Auth;
+- pessoa humana pendente sem credencial é ativada na mesma linha, mantendo o
+  mesmo `pessoas.id`;
+- pessoa com credencial legada é validada e vinculada/migrada para Auth;
+- pet, pessoa falecida, inativa, duplicidade de e-mail ou credencial inválida
+  recebem falha genérica;
+- ativação não insere `vinculos_familiares`,
+  `pessoas_relacionamentos`, `conteudo_colaboradores` ou
+  `conteudo_permissoes`;
+- ativação nunca duplica a pessoa previamente cadastrada.
+
+### Separação semântica
+
+- **Ativação de conta:** `auth-identity-bridge`; vincula Auth à pessoa, sem
+  permissões, vínculos familiares ou relações do grafo.
+- **Convite familiar:** `convites_familiares`; o RPC transacional cria somente
+  o vínculo bilateral autorizado.
+- **Convite de colaboração:** no contrato atual, é um convite familiar com
+  `tipo_conteudo_alvo`, `conteudo_id_alvo` e `papel_sugerido` previamente
+  autorizados pelo remetente; o aceite concede somente esse conteúdo.
+- **Compartilhamento de conteúdo:** `conteudo_permissoes`/
+  `conteudo_colaboradores`; não cria conta, parentesco ou relação no grafo.
+
+O Web não deve chamar o RPC familiar para ativar conta nem inferir permissão a
+partir de `auth_user_id`, `situacao='ativo'` ou `pessoa_id`.
 
 ## Validação técnica
 
