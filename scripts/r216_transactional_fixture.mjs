@@ -1,4 +1,29 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+
+if (process.env.R216_FIXTURE_TRANSPORT === 'pooler') {
+  if (!process.env.PGPASSWORD) throw new Error('PGPASSWORD=missing');
+  const psql = process.env.PSQL_PATH || 'psql';
+  const sqlPath = new URL('./fixtures/r216_transactional_fixture.sql', import.meta.url);
+  const result = spawnSync(psql, [
+    '-h', process.env.PGHOST || 'aws-1-us-west-2.pooler.supabase.com',
+    '-p', process.env.PGPORT || '5432',
+    '-U', process.env.PGUSER || 'postgres.zfpvfljmnlgsqiqdxmka',
+    '-d', process.env.PGDATABASE || 'postgres',
+    '-v', 'ON_ERROR_STOP=1', '-X', '-f', '-',
+  ], {
+    input: fs.readFileSync(sqlPath, 'utf8'),
+    encoding: 'utf8',
+    env: { ...process.env, PGSSLMODE: 'require' },
+  });
+  if (result.status !== 0) {
+    process.stderr.write(result.stderr || 'pooler_fixture_failed\n');
+    process.exit(result.status || 1);
+  }
+  process.stdout.write(JSON.stringify({ fixture: 'r216_transactional', transport: 'pooler', status: 'ok' }) + '\n');
+  process.exit(0);
+}
 
 const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
 const anonKey = process.env.SUPABASE_ANON_KEY;
