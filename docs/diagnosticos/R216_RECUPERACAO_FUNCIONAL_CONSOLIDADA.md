@@ -188,8 +188,9 @@ Regras:
 - pessoa humana pendente sem credencial é ativada na mesma linha, mantendo o
   mesmo `pessoas.id`;
 - pessoa com credencial legada é validada e vinculada/migrada para Auth;
-- pet, pessoa falecida, inativa, duplicidade de e-mail ou credencial inválida
-  recebem falha genérica;
+- pet/non-human não é elegível para ativação humana; pessoa falecida, inativa,
+  duplicidade de e-mail ou credencial inválida seguem o erro de autenticação
+  existente e não criam uma segunda pessoa;
 - ativação não insere `vinculos_familiares`,
   `pessoas_relacionamentos`, `conteudo_colaboradores` ou
   `conteudo_permissoes`;
