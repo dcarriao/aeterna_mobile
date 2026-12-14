@@ -116,9 +116,10 @@ Validação sintética preparada em `scripts/r216_transactional_fixture.mjs`:
 - testa publicação, versão `1` e reversão;
 - testa chamadas concorrentes do RPC de relacionamento.
 
-O fixture não chama o LLM e usa somente um Memorial sintético. Ele exige
-credenciais de execução fornecidas no processo e ainda precisa ser executado
-contra o banco após a aplicação da migration.
+O fixture não chama o LLM e usa somente um Memorial sintético. Foi executado
+via `scripts/r216_transactional_fixture.mjs` no Session Pooler; a transação
+terminou em `ROLLBACK`. Uma segunda execução concorrente em duas sessões
+PostgreSQL confirmou o mesmo par idempotente.
 
 ## Etapa 4: relacionamentos
 
@@ -142,43 +143,40 @@ alterado.
 
 Implementado:
 
-- `auth-identity-bridge` agora consulta qualquer tipo de pessoa pelo e-mail e
-  rejeita pets com resposta genérica, impedindo que o e-mail de um pet crie uma
-  conta humana duplicada;
 - a tela de cadastro de pessoa não informa mais que o e-mail já possui conta;
 - a lista de convites recebidos consulta tanto `usuario_destino_id` canônico
   quanto o e-mail do usuário autenticado;
-- a mensagem não afirma entrega de e-mail quando o repositório somente registra
-  o convite e abre o WhatsApp manualmente.
+- `aceitar_convite_familiar_transacional(bigint)` valida o destinatário,
+  atualiza o convite, cria os dois vínculos e concede colaboração na mesma
+  transação;
+- o conteúdo-alvo só é concedido quando o remetente é proprietário do recurso;
+- retries de convite aceito retornam `family_invitation_not_pending` sem novas
+  escritas.
 
-Limitações remanescentes:
-
-- o aceite de convite familiar ainda executa múltiplas escritas client-side;
-- não há RPC remoto de aceite transacional autorizado pelo destinatário;
-- essa correção exige migration/RPC e não foi criada;
-- convites de ativação, familiares, colaboração, comunidade e billing continuam
-  separados.
+Convites de ativação, familiares, colaboração, comunidade e billing continuam
+contratos distintos.
 
 ## Validação técnica
 
 - `node --check` dos harnesses: passou.
+- `deno check supabase/functions/curator-ai/index.ts`: passou.
 - testes determinísticos de semântica: passaram.
 - JSON das fixtures: válido.
 - `flutter test --reporter compact`: passou.
-- `flutter analyze`: sem erros bloqueantes; `338` avisos/informações existentes.
-- `scripts/r216_transactional_fixture.mjs`: sintaxe validada, execução remota
-  pendente de credenciais neste ambiente;
+- `flutter analyze`: sem erros bloqueantes; `336` avisos/informações existentes.
+- `scripts/r216_transactional_fixture.mjs` via Session Pooler: passou.
+- concorrência em duas sessões PostgreSQL: passou.
 - nenhum benchmark pago executado;
 - nenhuma chamada OpenAI executada nesta frente;
 - nenhuma memória, conversa ou memorial real alterado;
-- migration criada e versionada; aplicação remota não executada porque os MCPs
-  Supabase retornaram `Unauthorized` e não há credenciais Supabase no processo;
+- migrations `r216_transactional_cycles` e `r216_revert_whitespace_fix` aplicadas
+  pela Management API e verificadas pelo Pooler;
 - R22 não aplicada;
 - V20 não substituída.
 
 ## Handoff Mobile -> Web
 
-O Web deve consumir somente os contratos existentes:
+O Web deve consumir estes contratos:
 
 - sessões: `curador_criar_sessao`, `curator_begin_operation`,
   `curator_sessao_contexto` e `curator-ai`;
@@ -186,20 +184,37 @@ O Web deve consumir somente os contratos existentes:
   `curator_memorial_history_pending` e `curator_memorial_history_item`;
 - propostas: `proposal_id`, aprovação, revisão, publicação e reversão pelos
   RPCs oficiais;
-- relacionamentos: catálogo `tipos_relacionamento` e leitura existente;
-- convites: identidade canônica `pessoas.id`, sem confundir ativação com
-  colaboração ou comunidade.
+- relacionamentos: `listar_tipos_relacionamento_autenticado()` retorna
+  `setof tipos_relacionamento`; criação usa
+  `criar_pessoas_relacionamento_transacional(p_pessoa_a_id, p_pessoa_b_id,
+  p_tipo, p_tipo_inverso, p_relacao_a_para_b, p_relacao_b_para_a,
+  p_confirmado, p_observacoes, p_data_inicio, p_data_fim)` e retorna JSON com
+  `id_direta`, `id_inversa`, `pessoa_a_id`, `pessoa_b_id` e `created_by`;
+- convites: `aceitar_convite_familiar_transacional(p_convite_id)` retorna JSON
+  com `convite_id`, `status`, `usuario_origem_id`, `usuario_destino_id` e
+  `conteudo_concedido`;
+- histórico: `registrar_curator_history_extraction(p_memorial_id,
+  p_source_key, p_source_role, p_source_person_id, p_fact, p_resultado,
+  p_status)` retorna `proposal_id`, `status`, `source_key` e
+  `already_processed`.
+
+Erros contratuais principais: `authenticated_session_required`,
+`memorial_owner_required`, `relationship_authorization_required`,
+`family_invitation_recipient_required`, `family_invitation_not_pending`,
+`proposal_not_pending`, `proposal_not_approved` e
+`newer_biography_version_exists`.
 
 O Web não deve inserir mensagens, propostas, vínculos ou aceite de convite
 diretamente em múltiplas chamadas para substituir RPCs transacionais ausentes.
 
 ## Estado operacional
 
-1. A migration está pronta para aplicação controlada no projeto Supabase.
-2. O fixture transacional está pronto para execução com credenciais sintéticas.
+1. As migrations estão aplicadas no projeto Supabase.
+2. O fixture transacional e a corrida concorrente foram executados sem dados
+   persistentes.
 3. A comparação de modelos continua separada e requer a credencial OpenAI no
    processo.
 
-O ciclo funcional está implementado no código e na migration; a confirmação
-remota permanece pendente exclusivamente por autenticação do ambiente de
-execução, não por falta de RPC ou migration.
+O ciclo funcional está implementado, versionado e aplicado. A Edge V20 em
+produção não foi republicada; o código Edge experimental permanece somente
+nesta branch.
