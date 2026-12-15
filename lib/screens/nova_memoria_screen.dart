@@ -311,8 +311,17 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
       final bytes = await imagem.readAsBytes();
       if (!mounted) return;
       setState(() {
-        _foto = bytes;
-        _nomeArquivo = imagem.name;
+        final temFotoExistente =
+            widget._editando &&
+            !_fotoRemovida &&
+            (_foto != null || _fotoUrlExistente != null);
+        if (temFotoExistente) {
+          _fotosAdicionais.add(bytes);
+          _nomesFotosAdicionais.add(imagem.name);
+        } else {
+          _foto = bytes;
+          _nomeArquivo = imagem.name;
+        }
         _fotoRemovida = false;
       });
     } catch (_) {
@@ -337,8 +346,17 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
       final bytes = await video.readAsBytes();
       if (!mounted) return;
       setState(() {
-        _videoBytes = bytes;
-        _nomeVideo = video.name;
+        final temVideoExistente =
+            widget._editando &&
+            !_videoRemovido &&
+            (_videoBytes != null || _videoUrlExistente != null);
+        if (temVideoExistente) {
+          _videosAdicionais.add(bytes);
+          _nomesVideosAdicionais.add(video.name);
+        } else {
+          _videoBytes = bytes;
+          _nomeVideo = video.name;
+        }
         _videoRemovido = false;
       });
     } catch (_) {
@@ -366,14 +384,23 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _foto = carregadas.first;
-        _nomeArquivo = nomes.first;
-        _fotosAdicionais
-          ..clear()
-          ..addAll(carregadas.skip(1));
-        _nomesFotosAdicionais
-          ..clear()
-          ..addAll(nomes.skip(1));
+        final temFotoExistente =
+            widget._editando &&
+            !_fotoRemovida &&
+            (_foto != null || _fotoUrlExistente != null);
+        if (temFotoExistente) {
+          _fotosAdicionais.addAll(carregadas);
+          _nomesFotosAdicionais.addAll(nomes);
+        } else {
+          _foto = carregadas.first;
+          _nomeArquivo = nomes.first;
+          _fotosAdicionais
+            ..clear()
+            ..addAll(carregadas.skip(1));
+          _nomesFotosAdicionais
+            ..clear()
+            ..addAll(nomes.skip(1));
+        }
         _fotoRemovida = false;
       });
     } catch (_) {
