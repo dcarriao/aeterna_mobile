@@ -98,6 +98,22 @@ class _PossiveisRelacionamentosScreenState
     }
   }
 
+  void _alternarSelecao(GenealogicalSuggestion sugestao, bool selecionada) {
+    setState(() {
+      if (selecionada) {
+        final grupo = sugestao.grupoIncompatibilidade;
+        if (grupo != null && grupo.isNotEmpty) {
+          _selecionadas.removeWhere((id) => _sugestoes.any(
+                (item) => item.id == id && item.grupoIncompatibilidade == grupo,
+              ));
+        }
+        _selecionadas.add(sugestao.id);
+      } else {
+        _selecionadas.remove(sugestao.id);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -156,19 +172,18 @@ class _PossiveisRelacionamentosScreenState
 
   Widget _buildSugestao(GenealogicalSuggestion sugestao) {
     final nome = sugestao.nomeCandidata ?? 'Pessoa #${sugestao.pessoaCandidataId}';
+    final alternativas = sugestao.alternativas.whereType<String>().toList();
+    final condicoes = sugestao.condicoes.whereType<String>().toList();
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: Column(
         children: [
           CheckboxListTile(
-            value: _selecionadas.contains(sugestao.id),
-            onChanged: (value) => setState(() {
-              if (value == true) {
-                _selecionadas.add(sugestao.id);
-              } else {
-                _selecionadas.remove(sugestao.id);
-              }
-            }),
+            value: sugestao.elegivelConfirmacao &&
+                _selecionadas.contains(sugestao.id),
+            onChanged: sugestao.elegivelConfirmacao
+                ? (value) => _alternarSelecao(sugestao, value == true)
+                : null,
             title: Text('$nome · ${sugestao.titulo}'),
             subtitle: Text(
               sugestao.natureza == 'dedutivel'
@@ -196,6 +211,36 @@ class _PossiveisRelacionamentosScreenState
                   'Há uma ambiguidade de ascendência; confirme somente se a alternativa estiver correta.',
                   style: TextStyle(color: AppColors.dourado),
                 ),
+              ),
+            ),
+          if (alternativas.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Alternativas: ${alternativas.join(' / ')}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          if (condicoes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  condicoes.join(' '),
+                  style: const TextStyle(color: AppColors.dourado),
+                ),
+              ),
+            ),
+          if (!sugestao.elegivelConfirmacao)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Esta possibilidade não está disponível para confirmação.'),
               ),
             ),
           Align(

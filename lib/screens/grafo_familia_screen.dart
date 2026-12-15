@@ -71,13 +71,18 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
       // S.9.3.1 (Item 9) — queries independentes paralelizadas.
       final resultados = await Future.wait<dynamic>([
         PessoaRepository.listar(),
-        PessoaRelacionamentoService.instance.carregarGrafo(),
+        PessoaRelacionamentoService.instance.obterMapaFamiliarExpansao(
+          pessoaReferenciaId: PessoaRepository.usuarioId,
+          direcao: 'ambas',
+          profundidade: 4,
+        ),
         SupabaseService.instance.listarMemoriais(),
         SupabaseService.instance.listarMemoriaisColaborativos(),
         SupabaseService.instance.listarMemorialIdsDePets(),
       ]);
       final pessoas = resultados[0] as List<Pessoa>;
-      final grafo = resultados[1] as List<Map<String, dynamic>>;
+       final mapaV2 = resultados[1] as Map<String, dynamic>?;
+       final grafo = _grafoDoMapaV2(mapaV2);
       final memoriaisProprios = resultados[2] as List<Memorial>;
       final memoriaisColab = resultados[3] as List<Memorial>;
       final petMemorialIds = resultados[4] as Set<int>;
@@ -434,6 +439,43 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
     }
 
     return widgets;
+  }
+
+  List<Map<String, dynamic>> _grafoDoMapaV2(Map<String, dynamic>? mapa) {
+    if (mapa == null || mapa['version'] != 2) return const [];
+    final referencia = (mapa['pessoa_referencia_id'] as num?)?.toInt();
+    final pessoas = <int, Map<String, dynamic>>{
+      for (final raw in (mapa['pessoas'] as List? ?? const []))
+        if (raw is Map && raw['id'] is num)
+          (raw['id'] as num).toInt(): Map<String, dynamic>.from(raw),
+    };
+    final rows = <Map<String, dynamic>>[];
+    for (final raw in (mapa['relacionamentos'] as List? ?? const [])) {
+      if (raw is! Map) continue;
+      final a = (raw['pessoa_a_id'] as num?)?.toInt();
+      final b = (raw['pessoa_b_id'] as num?)?.toInt();
+      if (a == null || b == null || a == b || a != referencia && b != referencia) {
+        continue;
+      }
+      final candidata = a == referencia ? b : a;
+      final pessoa = pessoas[candidata];
+      if (pessoa == null || pessoa['tipo'] == 'pet') continue;
+      final rotulo = a == referencia
+          ? raw['relacao_b_para_a']
+          : raw['relacao_a_para_b'];
+      final geracao = (pessoa['geracao'] as num?)?.toInt() ?? 99;
+      rows.add({
+        'pessoa_b_id': candidata,
+        'nome': '${pessoa['nome'] ?? ''} ${pessoa['sobrenome'] ?? ''}'.trim(),
+        'relacao_b_para_a': rotulo ?? raw['tipo'] ?? '',
+        'nivel': geracao.abs(),
+      });
+    }
+    final seen = <String>{};
+    return rows.where((row) {
+      final key = '${row['pessoa_b_id']}:${row['relacao_b_para_a']}';
+      return seen.add(key);
+    }).toList();
   }
 
   /// S.9.4c — classifica o parentesco (texto livre) na geração do mapa.

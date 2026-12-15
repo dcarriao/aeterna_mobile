@@ -13,6 +13,9 @@ class GenealogicalSuggestion {
     required this.ambiguidades,
     required this.alternativas,
     required this.estado,
+    required this.grupoIncompatibilidade,
+    required this.condicoes,
+    required this.elegivelConfirmacao,
     this.nomeReferencia,
     this.nomeCandidata,
   });
@@ -30,6 +33,9 @@ class GenealogicalSuggestion {
   final List<dynamic> ambiguidades;
   final List<dynamic> alternativas;
   final String estado;
+  final String? grupoIncompatibilidade;
+  final List<dynamic> condicoes;
+  final bool elegivelConfirmacao;
   final String? nomeReferencia;
   final String? nomeCandidata;
 
@@ -57,6 +63,9 @@ class GenealogicalSuggestion {
       alternativas:
           map['alternativas'] is List ? map['alternativas'] as List : const [],
       estado: map['estado'] as String? ?? 'pendente',
+      grupoIncompatibilidade: map['grupo_incompatibilidade'] as String?,
+      condicoes: map['condicoes'] is List ? map['condicoes'] as List : const [],
+      elegivelConfirmacao: map['elegivel_confirmacao'] as bool? ?? true,
       nomeReferencia: nome(map, 'nome_referencia'),
       nomeCandidata: nome(map, 'nome_candidata'),
     );
@@ -81,6 +90,9 @@ class GenealogicalSuggestion {
       ambiguidades: ambiguidades,
       alternativas: alternativas,
       estado: estado,
+      grupoIncompatibilidade: grupoIncompatibilidade,
+      condicoes: condicoes,
+      elegivelConfirmacao: elegivelConfirmacao,
       nomeReferencia: referencia ?? nomeReferencia,
       nomeCandidata: candidata ?? nomeCandidata,
     );
