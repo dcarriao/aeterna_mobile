@@ -33,8 +33,13 @@ class GrafoFamiliaScreen extends StatefulWidget {
 }
 
 class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
-  List<Pessoa> _pessoas = const [];
   List<Map<String, dynamic>> _grafo = const [];
+  List<Map<String, dynamic>> _mapaPessoas = const [];
+  List<Map<String, dynamic>> _mapaRelacionamentos = const [];
+  List<Map<String, dynamic>> _mapaParentalidade = const [];
+  int _pessoaReferenciaId = 0;
+  int _profundidadeMapa = 2;
+  bool _podeExpandirMapa = false;
 
   /// S.9.3.2 — pets dos quais o usuário logado é tutor (seção separada,
   /// nunca nas gerações humanas).
@@ -49,8 +54,6 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
   /// automaticamente, posicionados pela geração do parentesco.
   List<Memorial> _memoriaisOrfaos = const [];
   /// pessoa_id (falecido) → foto do memorial, fallback se pessoas.foto vazia.
-  Map<int, String> _fotoMemorialPorPessoa = const {};
-  Map<int, String> _parentescoMemorialColaborativo = const {};
   bool _carregando = true;
   String? _erro;
 
@@ -74,7 +77,7 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
         PessoaRelacionamentoService.instance.obterMapaFamiliarExpansao(
           pessoaReferenciaId: PessoaRepository.usuarioId,
           direcao: 'ambas',
-          profundidade: 4,
+           profundidade: _profundidadeMapa,
         ),
         SupabaseService.instance.listarMemoriais(),
         SupabaseService.instance.listarMemoriaisColaborativos(),
@@ -91,15 +94,6 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
         ...memoriaisProprios,
         ...memoriaisColab,
       ];
-      final idsMemoriaisColaborativos = memoriaisColab
-          .where((m) => m.id != null)
-          .map((m) => m.id!)
-          .toList();
-      final parentescoMemorialColaborativo = idsMemoriaisColaborativos.isEmpty
-          ? <int, String>{}
-          : await PessoaRepository.parentescoMemoriaisColaborativos(
-              idsMemoriaisColaborativos,
-            );
       // S.9.3.2 — Meus Pets: pets relacionados ao usuário logado
       // (tutoria; um pet com dois tutores aparece uma vez em cada mapa,
       // sem duplicar o registro em pessoas).
@@ -112,23 +106,10 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
       // à da lista Pets).
       final memorialPorPessoa = await PessoaRepository.mapaPessoaMemorial();
       final comMemorial = memorialPorPessoa.keys.toSet();
-      final fotoPorMemId = <int, String>{
-        for (final m in memoriais)
-          if (m.id != null &&
-              m.fotoUrl != null &&
-              m.fotoUrl!.isNotEmpty)
-            m.id!: m.fotoUrl!,
-      };
-      final falecidoIds = {
+       final falecidoIds = {
         for (final p in pessoas)
           if (p.falecido) p.id,
       };
-      final fotoMemorialPorPessoa = <int, String>{};
-      for (final e in memorialPorPessoa.entries) {
-        if (!falecidoIds.contains(e.key)) continue;
-        final url = fotoPorMemId[e.value];
-        if (url != null) fotoMemorialPorPessoa[e.key] = url;
-      }
       final meusPets = pessoas
           .where((p) =>
               p.isPet &&
@@ -161,12 +142,19 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
 
       if (mounted) {
         setState(() {
-          _pessoas = pessoas;
-          _grafo = grafo;
+           _grafo = grafo;
+           _mapaPessoas = _mapas(mapaV2?['pessoas']);
+           _mapaRelacionamentos = _mapas(mapaV2?['relacionamentos']);
+           _mapaParentalidade = _mapas(mapaV2?['parentalidade_normalizada']);
+           _pessoaReferenciaId =
+               (mapaV2?['pessoa_referencia_id'] as num?)?.toInt() ??
+               PessoaRepository.usuarioId;
+           final expansao = mapaV2?['expansao'];
+           _podeExpandirMapa = expansao is Map &&
+               (expansao['pode_expandir_ascendentes'] == true ||
+                   expansao['pode_expandir_descendentes'] == true);
           _meusPets = meusPets;
           _memorialPorPessoa = memorialPorPessoa;
-           _fotoMemorialPorPessoa = fotoMemorialPorPessoa;
-           _parentescoMemorialColaborativo = parentescoMemorialColaborativo;
           _memoriaisOrfaos = orfaos;
           _carregando = false;
         });
@@ -210,8 +198,22 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
                               padding:
                                   const EdgeInsets.fromLTRB(20, 16, 20, 40),
                               children: [
-                                ..._buildTree(),
-                                ..._buildMeusPets(),
+                                 _buildFamilyDiagram(),
+                                 if (_memoriaisOrfaos.isNotEmpty) ...[
+                                   const Padding(
+                                     padding: EdgeInsets.only(top: 24, bottom: 12),
+                                     child: Text(
+                                       'Memoriais sem conexão na árvore',
+                                       style: TextStyle(
+                                         color: AppColors.roxo,
+                                         fontSize: 17,
+                                         fontWeight: FontWeight.w800,
+                                       ),
+                                     ),
+                                   ),
+                                   ..._memoriaisOrfaos.map(_buildCardMemorialOrfao),
+                                 ],
+                                 ..._buildMeusPets(),
                               ],
                             ),
                           ),
@@ -389,56 +391,64 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
     );
   }
 
-  List<Widget> _buildTree() {
-    // Agrupa por nível hierárquico.
-    // O grafo já vem filtrado: sem o próprio usuário, sem AMIGO/CONHECIDO/OUTRO.
-    final porNivel = <int, List<Map<String, dynamic>>>{};
-    for (final r in _grafo) {
-      final nivel = (r['nivel'] as num?)?.toInt() ?? 99;
-      porNivel.putIfAbsent(nivel, () => []).add(r);
-    }
+  List<Map<String, dynamic>> _mapas(dynamic value) {
+    if (value is! List) return const [];
+    return value
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
 
-    // S.9.4c — memoriais órfãos agrupados pela geração do parentesco.
-    final orfaosPorNivel = <int, List<Memorial>>{};
-    for (final m in _memoriaisOrfaos) {
-      final parentesco = _parentescoMemorialColaborativo[m.id] ?? m.parentesco;
-      final nivel = _nivelPorParentesco(parentesco);
-      orfaosPorNivel.putIfAbsent(nivel, () => []).add(m);
-    }
-
-    final niveisOrdenados =
-        <int>{...porNivel.keys, ...orfaosPorNivel.keys}.toList()..sort();
-    final widgets = <Widget>[];
-
-    final pessoasPorId = {for (final p in _pessoas) p.id: p};
-
-    for (final nivel in niveisOrdenados) {
-      final titulo = _rotuloNivel(nivel);
-      widgets.add(Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 8, top: 16),
-        child: Text(
-          titulo,
-          style: const TextStyle(
-            color: AppColors.dourado,
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
-          ),
-        ),
+  Widget _buildFamilyDiagram() {
+    if (_mapaPessoas.isEmpty) return const SizedBox.shrink();
+    final nodes = <_FamilyDiagramNode>[];
+    for (final raw in _mapaPessoas) {
+      final id = (raw['id'] as num?)?.toInt();
+      if (id == null || raw['tipo'] == 'pet') continue;
+      final pessoa = Pessoa.fromMap(raw);
+      nodes.add(_FamilyDiagramNode(
+        id: id,
+        pessoa: pessoa,
+        generation: (raw['geracao'] as num?)?.toInt() ?? 0,
       ));
-      for (final r in porNivel[nivel] ?? const []) {
-        final bId = (r['pessoa_b_id'] as num).toInt();
-        final nome = r['nome'] as String? ?? 'Pessoa #$bId';
-        final rotulo = r['relacao_b_para_a'] as String? ?? '';
-        final pessoa = pessoasPorId[bId];
-        widgets.add(_buildCardPessoa(bId, nome, rotulo, pessoa));
-      }
-      for (final m in orfaosPorNivel[nivel] ?? const []) {
-        widgets.add(_buildCardMemorialOrfao(m));
-      }
     }
-
-    return widgets;
+    if (nodes.isEmpty) return const SizedBox.shrink();
+    return _FamilyDiagram(
+      nodes: nodes,
+      relationships: _mapaRelacionamentos,
+      parentalidade: _mapaParentalidade,
+      referenciaId: _pessoaReferenciaId,
+      onOpenPessoa: (pessoa) {
+        if (_memorialPorPessoa.containsKey(pessoa.id) && pessoa.falecido) {
+          _abrirMemorialDe(pessoa);
+          return;
+        }
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => PessoaDetalheScreen(
+              pessoa: pessoa,
+              onAbrirMemoria: (id) {
+                final callback = widget.onAbrirMemoria;
+                if (callback != null) {
+                  callback(id);
+                } else {
+                  _abrirMemoriaFallback(id);
+                }
+              },
+              titulosMemorias: widget.titulosMemorias,
+            ),
+          ),
+        );
+      },
+      onExpand: _podeExpandirMapa
+          ? () async {
+              if (!mounted) return;
+              setState(() => _profundidadeMapa =
+                  (_profundidadeMapa + 2).clamp(2, 6).toInt());
+              await _carregar();
+            }
+          : null,
+    );
   }
 
   List<Map<String, dynamic>> _grafoDoMapaV2(Map<String, dynamic>? mapa) {
@@ -476,38 +486,6 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
       final key = '${row['pessoa_b_id']}:${row['relacao_b_para_a']}';
       return seen.add(key);
     }).toList();
-  }
-
-  /// S.9.4c — classifica o parentesco (texto livre) na geração do mapa.
-  /// Casos não reconhecidos caem em "Outros vínculos" (99), garantindo
-  /// que o memorial NUNCA some do mapa.
-  int _nivelPorParentesco(String parentesco) {
-    final p = parentesco.toLowerCase().trim();
-    if (p.contains('bisav')) return 1;
-    if (p.contains('bisneto') || p.contains('bisneta')) return 6;
-    if (p.contains('av')) return 2; // avô / avó / avos
-    if (p.contains('pai') ||
-        p.contains('mãe') ||
-        p.contains('mae') ||
-        p.contains('padrast') ||
-        p.contains('madrast') ||
-        p.contains('sogr')) return 3;
-    if (p.contains('irm') ||
-        p.contains('espos') ||
-        p.contains('marido') ||
-        p.contains('mulher') ||
-        p.contains('cônjuge') ||
-        p.contains('conjuge') ||
-        p.contains('compan') ||
-        p.contains('prim') ||
-        p.contains('cunhad')) return 4;
-    if (p.contains('filh') ||
-        p.contains('entead') ||
-        p.contains('genro') ||
-        p.contains('nora') ||
-        p.contains('sobrinh')) return 5;
-    if (p.contains('neto') || p.contains('neta')) return 6;
-    return 99;
   }
 
   /// S.9.4c — card de um memorial órfão no mapa: fita preta, rótulo do
@@ -572,18 +550,6 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
     );
   }
 
-  String _rotuloNivel(int nivel) {
-    switch (nivel) {
-      case 1: return 'Geração +3';
-      case 2: return 'Geração +2';
-      case 3: return 'Geração +1 (Pais / Padrastos)';
-      case 4: return 'Minha Geração';
-      case 5: return 'Geração -1 (Filhos / Enteados)';
-      case 6: return 'Geração -2';
-      default: return 'Outros vínculos';
-    }
-  }
-
   Future<void> _abrirMemoriaFallback(int memoriaId) async {
     final m = await PessoaRepository.obterMemoriaPorId(memoriaId);
     if (!mounted) return;
@@ -603,85 +569,346 @@ class _GrafoFamiliaScreenState extends State<GrafoFamiliaScreen> {
     );
   }
 
-  Widget _buildCardPessoa(int id, String nome, String rotulo, Pessoa? pessoa) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: pessoa == null
-              ? null
-              // S.9.4d — falecido com memorial: toque abre o MEMORIAL.
-              : (_memorialPorPessoa.containsKey(pessoa.id) && pessoa.falecido)
-                  ? () => _abrirMemorialDe(pessoa)
-                  : () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => PessoaDetalheScreen(
-                            pessoa: pessoa,
-                            onAbrirMemoria: (id) {
-                              final cb = widget.onAbrirMemoria;
-                              if (cb != null) {
-                                cb(id);
-                              } else {
-                                _abrirMemoriaFallback(id);
-                              }
-                            },
-                            titulosMemorias: widget.titulosMemorias,
+}
+
+class _FamilyDiagramNode {
+  const _FamilyDiagramNode({
+    required this.id,
+    required this.pessoa,
+    required this.generation,
+  });
+
+  final int id;
+  final Pessoa pessoa;
+  final int generation;
+}
+
+class _FamilyDiagram extends StatelessWidget {
+  const _FamilyDiagram({
+    required this.nodes,
+    required this.relationships,
+    required this.parentalidade,
+    required this.referenciaId,
+    required this.onOpenPessoa,
+    this.onExpand,
+  });
+
+  static const _nodeWidth = 178.0;
+  static const _nodeHeight = 108.0;
+  static const _horizontalGap = 18.0;
+  static const _verticalGap = 76.0;
+
+  final List<_FamilyDiagramNode> nodes;
+  final List<Map<String, dynamic>> relationships;
+  final List<Map<String, dynamic>> parentalidade;
+  final int referenciaId;
+  final void Function(Pessoa pessoa) onOpenPessoa;
+  final Future<void> Function()? onExpand;
+
+  @override
+  Widget build(BuildContext context) {
+    final byGeneration = <int, List<_FamilyDiagramNode>>{};
+    for (final node in nodes) {
+      byGeneration.putIfAbsent(node.generation, () => []).add(node);
+    }
+    final generations = byGeneration.keys.toList()..sort();
+    final maxNodes = byGeneration.values.fold<int>(0, (max, row) {
+      return row.length > max ? row.length : max;
+    });
+    final contentWidth = (maxNodes * _nodeWidth) +
+        ((maxNodes - 1).clamp(0, 1000) * _horizontalGap) +
+        32;
+    final contentHeight = generations.length * _nodeHeight +
+        ((generations.length - 1).clamp(0, 1000) * _verticalGap) +
+        32;
+    final positions = <int, Offset>{};
+    for (var row = 0; row < generations.length; row++) {
+      final generation = generations[row];
+      final generationNodes = byGeneration[generation]!..sort((a, b) {
+        if (a.id == referenciaId) return -1;
+        if (b.id == referenciaId) return 1;
+        return a.pessoa.nome.compareTo(b.pessoa.nome);
+      });
+      final rowWidth = generationNodes.length * _nodeWidth +
+          (generationNodes.length - 1) * _horizontalGap;
+      final left = (contentWidth - rowWidth) / 2;
+      for (var index = 0; index < generationNodes.length; index++) {
+        positions[generationNodes[index].id] = Offset(
+          left + index * (_nodeWidth + _horizontalGap),
+          16 + row * (_nodeHeight + _verticalGap),
+        );
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.account_tree, color: AppColors.dourado, size: 20),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text(
+                'Mapa genealógico',
+                style: TextStyle(
+                  color: AppColors.roxo,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Text(
+              'Arraste e aproxime',
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 14,
+          children: const [
+            _DiagramLegend(color: AppColors.roxo, label: 'Parentalidade'),
+            _DiagramLegend(color: AppColors.dourado, label: 'Afinidade'),
+            _DiagramLegend(color: Color(0xFF9B5C87), label: 'Conjugalidade'),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 480,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: DecoratedBox(
+              decoration: const BoxDecoration(color: Color(0xFFF8F4FA)),
+              child: InteractiveViewer(
+                constrained: false,
+                boundaryMargin: const EdgeInsets.all(160),
+                minScale: 0.55,
+                maxScale: 2.2,
+                alignment: Alignment.center,
+                child: SizedBox(
+                  width: contentWidth,
+                  height: contentHeight,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _FamilyDiagramPainter(
+                            positions: positions,
+                            relationships: relationships,
+                            parentalidade: parentalidade,
+                            nodeSize: const Size(_nodeWidth, _nodeHeight),
                           ),
                         ),
                       ),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.borda),
-            ),
-            child: Row(
-              children: [
-                PessoaAvatar(
-                  radius: 16,
-                  fotoUrl: pessoa?.fotoUrl ??
-                      (pessoa?.falecido == true
-                          ? _fotoMemorialPorPessoa[id]
-                          : null),
-                  fotoBytes: pessoa?.fotoBytes,
-                  falecido: pessoa?.falecido ?? false,
-                  isPet: pessoa?.isPet ?? false,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        nome,
-                        style: const TextStyle(
-                          color: AppColors.roxo,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (rotulo.isNotEmpty)
-                        Text(
-                          rotulo,
-                          style: const TextStyle(
-                            color: Color(0xFF7A7280),
-                            fontSize: 11,
+                      for (final node in nodes)
+                        Positioned(
+                          left: positions[node.id]?.dx ?? 0,
+                          top: positions[node.id]?.dy ?? 0,
+                          width: _nodeWidth,
+                          height: _nodeHeight,
+                          child: _FamilyPersonCard(
+                            node: node,
+                            reference: node.id == referenciaId,
+                            onTap: () => onOpenPessoa(node.pessoa),
                           ),
                         ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right,
-                    color: Color(0xFF9B949D), size: 18),
-              ],
+              ),
             ),
+          ),
+        ),
+        if (onExpand != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onExpand,
+              icon: const Icon(Icons.unfold_more, size: 18),
+              label: const Text('Expandir mapa'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _FamilyPersonCard extends StatelessWidget {
+  const _FamilyPersonCard({
+    required this.node,
+    required this.reference,
+    required this.onTap,
+  });
+
+  final _FamilyDiagramNode node;
+  final bool reference;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      elevation: reference ? 5 : 2,
+      shadowColor: reference ? AppColors.dourado : Colors.black12,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: reference ? AppColors.dourado : AppColors.borda,
+              width: reference ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              PessoaAvatar(
+                radius: 25,
+                fotoUrl: node.pessoa.fotoUrl,
+                fotoBytes: node.pessoa.fotoBytes,
+                falecido: node.pessoa.falecido,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (reference)
+                      const Text(
+                        'Você',
+                        style: TextStyle(
+                          color: AppColors.dourado,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    Text(
+                      '${node.pessoa.nome} ${node.pessoa.apelido ?? ''}'.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.roxo,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (node.pessoa.falecido)
+                      const Text(
+                        'In memoriam',
+                        style: TextStyle(color: Colors.black87, fontSize: 10),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
 
+class _DiagramLegend extends StatelessWidget {
+  const _DiagramLegend({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 18, height: 3, color: color),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(fontSize: 10, color: Color(0xFF6D6575))),
+      ],
+    );
+  }
+}
+
+class _FamilyDiagramPainter extends CustomPainter {
+  const _FamilyDiagramPainter({
+    required this.positions,
+    required this.relationships,
+    required this.parentalidade,
+    required this.nodeSize,
+  });
+
+  final Map<int, Offset> positions;
+  final List<Map<String, dynamic>> relationships;
+  final List<Map<String, dynamic>> parentalidade;
+  final Size nodeSize;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final parentPaint = Paint()
+      ..color = AppColors.roxo.withOpacity(0.45)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    final affinityPaint = Paint()
+      ..color = AppColors.dourado.withOpacity(0.8)
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    final spousePaint = Paint()
+      ..color = const Color(0xFF9B5C87)
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke;
+
+    final drawnParents = <String>{};
+    for (final edge in parentalidade) {
+      if (edge['estado_normalizacao'] != 'consistente') continue;
+      final parent = (edge['pessoa_parent_id'] as num?)?.toInt();
+      final child = (edge['pessoa_child_id'] as num?)?.toInt();
+      final start = positions[parent];
+      final end = positions[child];
+      if (parent == null || child == null || start == null || end == null) {
+        continue;
+      }
+      final key = '$parent:$child';
+      if (!drawnParents.add(key)) continue;
+      final affinity = edge['natureza_vinculo'] == 'afinidade';
+      final paint = affinity ? affinityPaint : parentPaint;
+      final startPoint = Offset(start.dx + nodeSize.width / 2,
+          start.dy + nodeSize.height);
+      final endPoint = Offset(end.dx + nodeSize.width / 2, end.dy);
+      final middleY = (startPoint.dy + endPoint.dy) / 2;
+      final path = Path()
+        ..moveTo(startPoint.dx, startPoint.dy)
+        ..lineTo(startPoint.dx, middleY)
+        ..lineTo(endPoint.dx, middleY)
+        ..lineTo(endPoint.dx, endPoint.dy);
+      canvas.drawPath(path, paint);
+    }
+
+    final drawnSpouses = <String>{};
+    for (final relation in relationships) {
+      if (relation['tipo'] != 'CONJUGE' && relation['tipo'] != 'COMPANHEIRO') {
+        continue;
+      }
+      final a = (relation['pessoa_a_id'] as num?)?.toInt();
+      final b = (relation['pessoa_b_id'] as num?)?.toInt();
+      final start = positions[a];
+      final end = positions[b];
+      if (a == null || b == null || start == null || end == null) continue;
+      final key = a < b ? '$a:$b' : '$b:$a';
+      if (!drawnSpouses.add(key)) continue;
+      final aCenter = Offset(start.dx + nodeSize.width / 2,
+          start.dy + nodeSize.height / 2);
+      final bCenter = Offset(end.dx + nodeSize.width / 2,
+          end.dy + nodeSize.height / 2);
+      canvas.drawLine(aCenter, bCenter, spousePaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FamilyDiagramPainter oldDelegate) {
+    return oldDelegate.positions != positions ||
+        oldDelegate.relationships != relationships ||
+        oldDelegate.parentalidade != parentalidade;
+  }
 }
