@@ -31,6 +31,28 @@ class CuradorSessaoService {
     }
   }
 
+  /// Lista sessões do usuário para consulta do histórico e retomada de uma
+  /// sessão ainda em andamento.
+  Future<List<CuradorSessao>> listarSessoes() async {
+    if (!PessoaRepository.isConfigured) return const [];
+    try {
+      final rows = await PessoaRepository.supabaseClient
+          .from('curador_sessoes')
+          .select('*')
+          .eq('usuario_id', PessoaRepository.usuarioId)
+          .order('atualizado_em', ascending: false);
+      return rows
+          .map(
+            (row) =>
+                CuradorSessao.fromMap((row as Map).cast<String, dynamic>()),
+          )
+          .toList();
+    } catch (e) {
+      print('[CuradorSessao] listarSessoes ERRO: $e');
+      return const [];
+    }
+  }
+
   /// Lista todas as mensagens de uma sessão, ordenadas.
   Future<List<CuradorMensagem>> listarMensagens(int sessaoId) async {
     if (!PessoaRepository.isConfigured) return const [];

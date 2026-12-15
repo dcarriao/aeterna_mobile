@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/pessoa.dart';
 import '../theme/app_theme.dart';
+import 'curador_historico_screen.dart';
 import '../widgets/remote_foto.dart';
 import 'cofre_screen.dart';
 import 'explorador_screen.dart';
@@ -417,6 +418,15 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   titulo: 'Meu Plano',
                   icon: Icons.star_outline,
                   children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.auto_awesome_outlined, color: AppColors.dourado, size: 20),
+                      title: const Text('Histórico do Curador', style: TextStyle(color: AppColors.roxo, fontSize: 14, fontWeight: FontWeight.w600)),
+                      subtitle: const Text('Consulte conversas e retome uma sessão em andamento'),
+                      trailing: const Icon(Icons.chevron_right, color: Color(0xFFB0A8B8)),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CuradorHistoricoScreen())),
+                    ),
+                    const Divider(height: 1, color: Color(0xFFEDE8DC)),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.storage_outlined, color: AppColors.dourado),
