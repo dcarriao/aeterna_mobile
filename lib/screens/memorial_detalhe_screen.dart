@@ -69,7 +69,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
   PapelColaborador? _meuPapel;
 
   bool get _souDono => widget.memorial.usuarioId == SupabaseService.usuarioId;
-  bool get _possoEditar => _souDono;
+  bool get _possoEditar => _souDono || _meuPapel == PapelColaborador.editor;
   bool get _possoProporBiografia =>
       _souDono ||
       _meuPapel != null ||
@@ -220,27 +220,57 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
     if (!_service.isConfigured) return;
     setState(() => _carregandoLembrancas = true);
     try {
-      // 1. Listar todas as contribuições
-      final contribs = await _service.listarContribuicoes(widget.memorial.id!);
-      final propostas = await _service.listarPropostasBiografia(
-        widget.memorial.id!,
-      );
-      final historicoPendente = await _service.listarHistoricoCuradorPendente(
-        widget.memorial.id!,
-      );
-      final biografia = await _service.obterBiografiaMemorial(
-        widget.memorial.id!,
-      );
+      // Consultas independentes em paralelo para evitar bloquear a tela em
+      // memoriais com muitas contribuições e histórico.
+      final iniciais = await Future.wait([
+        _service.listarContribuicoes(widget.memorial.id!),
+        _service.listarPropostasBiografia(widget.memorial.id!),
+        _service.listarHistoricoCuradorPendente(widget.memorial.id!),
+        _service.obterBiografiaMemorial(widget.memorial.id!),
+      ]);
+      final contribs = iniciais[0] as List<Contribuicao>;
+      final propostas = iniciais[1] as List<MemorialBiographyProposal>;
+      final historicoPendente = iniciais[2] as List<Map<String, dynamic>>;
+      final biografia = iniciais[3] as String?;
 
       // 2. Listar memórias oficiais e cruzar os vínculos
-      final todasMemorias = await _service.listarMemorias();
-      final memoriaIdsAssociadas = await _service.listarIdsMemoriasDoMemorial(
-        widget.memorial.id!,
-      );
-      final vinculos = await PessoaRepository.listarVinculos();
+      final consultas = <Future<dynamic>>[
+        _service.listarMemorias(),
+        _service.listarIdsMemoriasDoMemorial(widget.memorial.id!),
+        PessoaRepository.listarVinculos(),
+        PessoaRepository.listar(),
+        PessoaRepository.obterPessoasDoMemorial(widget.memorial.id!),
+      ];
+      if (!_souDono) {
+        consultas.add(
+          PessoaRepository.obterMeuPapelNoConteudo(
+            'memorial',
+            widget.memorial.id!,
+          ),
+        );
+      } else {
+        consultas.add(Future.value(null));
+      }
+      if (_souDono) {
+        consultas.add(
+          PessoaRepository.listarColaboradoresDoConteudo(
+            'memorial',
+            widget.memorial.id!,
+          ),
+        );
+      } else {
+        consultas.add(Future.value(<Colaborador>[]));
+      }
+      final resultados = await Future.wait(consultas);
+      final todasMemorias = resultados[0] as List<Memoria>;
+      final memoriaIdsAssociadas = resultados[1] as Set<int>;
+      final vinculos = resultados[2] as Map<int, List<int>>;
+      final pessoas = resultados[3] as List<Pessoa>;
+      final vinculados = resultados[4] as List<Pessoa>;
+      final papel = resultados[5] as PapelColaborador?;
+      final colaboradores = resultados[6] as List<Colaborador>;
 
       // Buscar pessoas com mesmo nome para cruzamento resiliente
-      final pessoas = await PessoaRepository.listar();
       final pessoasComMesmoNome = pessoas
           .where(
             (p) =>
@@ -249,10 +279,6 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
           )
           .map((p) => p.id)
           .toSet();
-
-      final vinculados = await PessoaRepository.obterPessoasDoMemorial(
-        widget.memorial.id!,
-      );
 
       final oficiais = todasMemorias.where((m) {
         if (m.id == null) return false;
@@ -268,20 +294,6 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
 
       // Papel do usuário logado neste memorial (dono é inferido separadamente
       // via `_souDono`; aqui só resolvemos o papel de colaborador real).
-      PapelColaborador? papel;
-      if (!_souDono) {
-        papel = await PessoaRepository.obterMeuPapelNoConteudo(
-          'memorial',
-          widget.memorial.id!,
-        );
-      }
-      final colaboradores = _souDono
-          ? await PessoaRepository.listarColaboradoresDoConteudo(
-              'memorial',
-              widget.memorial.id!,
-            )
-          : <Colaborador>[];
-
       if (mounted) {
         // Carrega rótulos via query oficial: pessoa_a_id = usuarioId → relacao_b_para_a
         final contatos = await PessoaRelacionamentoService.instance
@@ -299,7 +311,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
           if (biografia != null) _biografiaAtual = biografia;
           _memoriasOficiais = oficiais;
           _todasPessoas = pessoas;
-          _pessoasVinculadas = vinculados;
+          _pessoasVinculadas = vinculados.map((p) => p.id).toList();
           _relacaoPorPessoaId = relMap;
           _meuPapel = papel;
           _colaboradores = colaboradores;
@@ -726,7 +738,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
       if (proposta == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Não foi possível gerar a biografia integral.')),
+            const SnackBar(
+              content: Text('Não foi possível gerar a biografia integral.'),
+            ),
           );
         }
       } else {
@@ -761,18 +775,16 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
           429 => 'Muitas tentativas. Tente novamente em instantes.',
           _ => 'O Curador está indisponível no momento.',
         };
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(mensagem)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(mensagem)));
       }
     } finally {
       if (mounted) setState(() => _gerandoBiografia = false);
     }
   }
 
-  Future<void> _processarHistoricoPendente(
-    Map<String, dynamic> fonte,
-  ) async {
+  Future<void> _processarHistoricoPendente(Map<String, dynamic> fonte) async {
     final sourceKey = '${fonte['source_key'] ?? ''}'.trim();
     if (sourceKey.isEmpty) return;
     try {
@@ -789,7 +801,11 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
     } on CuratorRequestException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Não foi possível processar a fonte (${e.statusCode}).')),
+          SnackBar(
+            content: Text(
+              'Não foi possível processar a fonte (${e.statusCode}).',
+            ),
+          ),
         );
       }
     }
@@ -1298,7 +1314,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-              'Conhecimentos e biografias aprovados',
+            'Conhecimentos e biografias aprovados',
             style: TextStyle(
               color: AppColors.roxo,
               fontWeight: FontWeight.w800,
@@ -1315,15 +1331,15 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
               child: Wrap(
                 spacing: 8,
                 children: [
-                   if (_souDono &&
-                       proposta.propostaTipo == 'biografia_integral' &&
-                       proposta.publicadaEm == null)
-                     FilledButton.tonal(
+                  if (_souDono &&
+                      proposta.propostaTipo == 'biografia_integral' &&
+                      proposta.publicadaEm == null)
+                    FilledButton.tonal(
                       onPressed: () => _publicarProposta(proposta),
                       child: const Text('Publicar na biografia'),
                     ),
-                   if (proposta.publicadaEm != null)
-                     TextButton(
+                  if (proposta.publicadaEm != null)
+                    TextButton(
                       onPressed: () => _reverterProposta(proposta),
                       child: const Text('Reverter este enriquecimento'),
                     ),
@@ -1429,9 +1445,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
         ],
         if (_souDono &&
             _propostasBiografia.any(
-              (p) =>
-                  p.status == 'aprovada' &&
-                  p.propostaTipo == 'conhecimento',
+              (p) => p.status == 'aprovada' && p.propostaTipo == 'conhecimento',
             )) ...[
           const SizedBox(height: 12),
           FilledButton.icon(
@@ -1620,7 +1634,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
           ..._historicoPendente.map(
             (fonte) => ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('${fonte['titulo'] ?? fonte['source_key'] ?? 'Fonte histórica'}'),
+              title: Text(
+                '${fonte['titulo'] ?? fonte['source_key'] ?? 'Fonte histórica'}',
+              ),
               subtitle: Text('${fonte['content'] ?? ''}'),
               trailing: IconButton(
                 tooltip: 'Processar fonte',

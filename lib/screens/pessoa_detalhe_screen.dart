@@ -53,7 +53,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
 
   // Sprint H — agregações
   PessoaEstatisticas _stats = const PessoaEstatisticas(
-    totalMemorias: 0, totalFotos: 0, totalVideos: 0, totalContribuicoes: 0);
+    totalMemorias: 0,
+    totalFotos: 0,
+    totalVideos: 0,
+    totalContribuicoes: 0,
+  );
   List<PessoaTimelineEvento> _eventos = const [];
   MemorialResumo? _memorialVinculado;
   String _statusMemorial = 'desconhecido';
@@ -103,50 +107,74 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
 
   Future<void> _carregarAgregacoes() async {
     final sw = Stopwatch()..start();
-    print('[PERF] tela=PerfilPessoa inicio=${DateTime.now().toIso8601String()} pessoa_id=${widget.pessoa.id}');
+    print(
+      '[PERF] tela=PerfilPessoa inicio=${DateTime.now().toIso8601String()} pessoa_id=${widget.pessoa.id}',
+    );
     // S.9.3.1 (Item 9) — 4 queries independentes que rodavam em sequência;
     // paralelizadas sem alterar regra funcional.
     // S.9.4b — humano: patrimônio/linha do tempo = o que ELE publicou;
     // pet: aparições (não publica). Pendente => vazio naturalmente.
     final ehPetCarga = widget.pessoa.isPet;
-    final resultados = await Future.wait([
-      ehPetCarga
-          ? PessoaTimelineService.instance.obterEstatisticas(widget.pessoa.id)
-          : PessoaTimelineService.instance
-              .obterEstatisticasPublicadas(widget.pessoa.id),
-      ehPetCarga
-          ? PessoaTimelineService.instance.obterLinhaDoTempo(widget.pessoa.id)
-          : PessoaTimelineService.instance
-              .obterLinhaDoTempoPublicada(widget.pessoa.id),
-      PessoaTimelineService.instance.obterMemorialDaPessoa(widget.pessoa.id),
-      PessoaTimelineService.instance
-          .obterStatusMemorialDaPessoa(widget.pessoa.id),
-      PessoaRelacionamentoService.instance
-          .listarRelacionamentos(widget.pessoa.id),
-      // S.9.3.2 — minha relação com esta pessoa (badge sob o nome)
-      PessoaRepository.listarRelacionados(PessoaRepository.usuarioId),
-    ]);
-    final stats = resultados[0] as PessoaEstatisticas;
-    final eventos = resultados[1] as List<PessoaTimelineEvento>;
-    final memorial = resultados[2] as MemorialResumo?;
-    final statusMemorial = resultados[3] as Map<String, dynamic>?;
-    final familia = resultados[4] as List<OutraPessoaNaFamilia>;
-    final minhasRelacoes = resultados[5] as Map<int, String>;
-    _minhaRelacao = minhasRelacoes[widget.pessoa.id];
-    print('[PERF] tela=PerfilPessoa pronta_em_ms=${sw.elapsedMilliseconds}');
-    if (mounted) {
+    try {
+      final resultados = await Future.wait([
+        ehPetCarga
+            ? PessoaTimelineService.instance.obterEstatisticas(widget.pessoa.id)
+            : PessoaTimelineService.instance.obterEstatisticasPublicadas(
+                widget.pessoa.id,
+              ),
+        ehPetCarga
+            ? PessoaTimelineService.instance.obterLinhaDoTempo(widget.pessoa.id)
+            : PessoaTimelineService.instance.obterLinhaDoTempoPublicada(
+                widget.pessoa.id,
+              ),
+        PessoaTimelineService.instance.obterMemorialDaPessoa(widget.pessoa.id),
+        PessoaTimelineService.instance.obterStatusMemorialDaPessoa(
+          widget.pessoa.id,
+        ),
+        PessoaRelacionamentoService.instance.listarRelacionamentos(
+          widget.pessoa.id,
+        ),
+        // S.9.3.2 — minha relação com esta pessoa (badge sob o nome)
+        PessoaRepository.listarRelacionados(PessoaRepository.usuarioId),
+      ]);
+      final stats = resultados[0] as PessoaEstatisticas;
+      final eventos = resultados[1] as List<PessoaTimelineEvento>;
+      final memorial = resultados[2] as MemorialResumo?;
+      final statusMemorial = resultados[3] as Map<String, dynamic>?;
+      final familia = resultados[4] as List<OutraPessoaNaFamilia>;
+      final minhasRelacoes = resultados[5] as Map<int, String>;
+      _minhaRelacao = minhasRelacoes[widget.pessoa.id];
+      print('[PERF] tela=PerfilPessoa pronta_em_ms=${sw.elapsedMilliseconds}');
+      if (mounted) {
+        setState(() {
+          _stats = stats;
+          _eventos = eventos;
+          _memorialVinculado = memorial;
+          _statusMemorial =
+              statusMemorial?['status'] as String? ??
+              (memorial == null ? 'desconhecido' : 'acessivel');
+          _familia = familia;
+          _carregandoEventos = false;
+          _carregandoFamilia = false;
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
-        _stats = stats;
-        _eventos = eventos;
-        _memorialVinculado = memorial;
-        _statusMemorial = statusMemorial?['status'] as String? ??
-            (memorial == null ? 'desconhecido' : 'acessivel');
-        _familia = familia;
         _carregandoEventos = false;
         _carregandoFamilia = false;
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível carregar o perfil completo.'),
+        ),
+      );
     }
   }
+
+  bool _podeEditarPessoa(Pessoa pessoa) =>
+      pessoa.id == PessoaRepository.usuarioId ||
+      pessoa.criadoPorId == PessoaRepository.usuarioId;
 
   Future<void> _editar() async {
     // S.9.3.1 — Pet edita em NovaPetScreen (campos de pet); humano em
@@ -168,9 +196,9 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     final motivo = _motivoExclusaoBloqueada(pessoa);
     if (motivo != null) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(motivo)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(motivo)));
       return;
     }
 
@@ -244,15 +272,13 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     final m = await SupabaseService.instance.obterMemorialPorId(memorialId);
     if (!mounted) return;
     if (m == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Memorial não encontrado.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Memorial não encontrado.')));
       return;
     }
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => MemorialDetalheScreen(memorial: m),
-      ),
+      MaterialPageRoute(builder: (_) => MemorialDetalheScreen(memorial: m)),
     );
   }
 
@@ -276,7 +302,8 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     if (nascimento == null) return false;
     final hoje = DateTime.now();
     var idade = hoje.year - nascimento.year;
-    if (DateTime(hoje.year, nascimento.month, nascimento.day).isAfter(hoje)) idade--;
+    if (DateTime(hoje.year, nascimento.month, nascimento.day).isAfter(hoje))
+      idade--;
     return idade < 18;
   }
 
@@ -288,11 +315,12 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
       appBar: AppBar(
         title: Text(pessoa.nome),
         actions: [
-          IconButton(
-            tooltip: 'Editar',
-            onPressed: _editar,
-            icon: const Icon(Icons.edit_outlined),
-          ),
+          if (_podeEditarPessoa(pessoa))
+            IconButton(
+              tooltip: 'Editar',
+              onPressed: _editar,
+              icon: const Icon(Icons.edit_outlined),
+            ),
           if (!pessoa.isPet && (pessoa.falecido || pessoa.situacao != 'ativo'))
             IconButton(
               tooltip: 'Possíveis relacionamentos',
@@ -309,28 +337,110 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
             PopupMenuButton<String>(
               onSelected: (value) async {
                 if (value == 'report') {
-                  await showContentReportDialog(context, targetType: 'user', targetId: pessoa.id);
+                  await showContentReportDialog(
+                    context,
+                    targetType: 'user',
+                    targetId: pessoa.id,
+                  );
                 } else if (value == 'responsibility') {
                   try {
-                    await CommunityService.instance.requestMinorResponsibility(minorPessoaId: pessoa.id, responsiblePessoaId: PessoaRepository.usuarioId, verificationMethod: 'user_requested');
-                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Solicitação enviada para verificação.')));
+                    await CommunityService.instance.requestMinorResponsibility(
+                      minorPessoaId: pessoa.id,
+                      responsiblePessoaId: PessoaRepository.usuarioId,
+                      verificationMethod: 'user_requested',
+                    );
+                    if (mounted)
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Solicitação enviada para verificação.',
+                          ),
+                        ),
+                      );
                   } catch (_) {
-                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível solicitar responsabilidade legal.')));
+                    if (mounted)
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Não foi possível solicitar responsabilidade legal.',
+                          ),
+                        ),
+                      );
                   }
                 } else {
                   final blocked = value == 'block';
-                  final confirmed = await showDialog<bool>(context: context, builder: (_) => AlertDialog(title: Text(blocked ? 'Bloquear pessoa?' : 'Desbloquear pessoa?'), content: Text(blocked ? 'Esta pessoa não poderá interagir com você nas comunidades.' : 'Esta pessoa poderá voltar a interagir com você.'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(blocked ? 'Bloquear' : 'Desbloquear'))])) ?? false;
+                  final confirmed =
+                      await showDialog<bool>(
+                        context: context,
+                        builder: (_) => AlertDialog(
+                          title: Text(
+                            blocked
+                                ? 'Bloquear pessoa?'
+                                : 'Desbloquear pessoa?',
+                          ),
+                          content: Text(
+                            blocked
+                                ? 'Esta pessoa não poderá interagir com você nas comunidades.'
+                                : 'Esta pessoa poderá voltar a interagir com você.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const Text('Cancelar'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              child: Text(blocked ? 'Bloquear' : 'Desbloquear'),
+                            ),
+                          ],
+                        ),
+                      ) ??
+                      false;
                   if (!confirmed) return;
-                  try { await CommunityService.instance.setPersonBlock(pessoa.id, blocked); } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível atualizar o bloqueio.'))); return; }
+                  try {
+                    await CommunityService.instance.setPersonBlock(
+                      pessoa.id,
+                      blocked,
+                    );
+                  } catch (_) {
+                    if (mounted)
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Não foi possível atualizar o bloqueio.',
+                          ),
+                        ),
+                      );
+                    return;
+                  }
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(blocked ? 'Pessoa bloqueada.' : 'Pessoa desbloqueada.')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        blocked ? 'Pessoa bloqueada.' : 'Pessoa desbloqueada.',
+                      ),
+                    ),
+                  );
                 }
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'report', child: Text('Denunciar pessoa')),
-                if (_ehMenor(pessoa)) const PopupMenuItem(value: 'responsibility', child: Text('Solicitar responsabilidade legal')),
-                const PopupMenuItem(value: 'block', child: Text('Bloquear pessoa')),
-                const PopupMenuItem(value: 'unblock', child: Text('Desbloquear pessoa')),
+                const PopupMenuItem(
+                  value: 'report',
+                  child: Text('Denunciar pessoa'),
+                ),
+                if (_ehMenor(pessoa))
+                  const PopupMenuItem(
+                    value: 'responsibility',
+                    child: Text('Solicitar responsabilidade legal'),
+                  ),
+                const PopupMenuItem(
+                  value: 'block',
+                  child: Text('Bloquear pessoa'),
+                ),
+                const PopupMenuItem(
+                  value: 'unblock',
+                  child: Text('Desbloquear pessoa'),
+                ),
               ],
             ),
           if (_podeExcluir(pessoa))
@@ -343,10 +453,7 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
             IconButton(
               tooltip: _motivoExclusaoBloqueada(pessoa) ?? 'Excluir',
               onPressed: _excluir,
-              icon: Icon(
-                Icons.delete_outline,
-                color: Colors.grey.shade400,
-              ),
+              icon: Icon(Icons.delete_outline, color: Colors.grey.shade400),
             ),
         ],
       ),
@@ -397,7 +504,9 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                         Center(
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0x26D4A84F),
                               borderRadius: BorderRadius.circular(8),
@@ -410,8 +519,8 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                               pessoa.isPet
                                   ? (pessoa.especieRacaLabel ?? 'Pet')
                                   : (_minhaRelacao?.isNotEmpty == true
-                                      ? _minhaRelacao!
-                                      : 'Familiar'),
+                                        ? _minhaRelacao!
+                                        : 'Familiar'),
                               style: const TextStyle(
                                 color: AppColors.dourado,
                                 fontSize: 14,
@@ -425,12 +534,16 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.cake_outlined,
-                                  size: 16, color: AppColors.verdeApoio),
+                              const Icon(
+                                Icons.cake_outlined,
+                                size: 16,
+                                color: AppColors.verdeApoio,
+                              ),
                               const SizedBox(width: 6),
                               Text(
-                                DateFormat('dd/MM/yyyy')
-                                    .format(pessoa.dataNascimento!),
+                                DateFormat(
+                                  'dd/MM/yyyy',
+                                ).format(pessoa.dataNascimento!),
                                 style: const TextStyle(
                                   color: Color(0xFF817987),
                                   fontSize: 14,
@@ -439,13 +552,17 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                             ],
                           ),
                         ],
-                        if (pessoa.email != null && pessoa.email!.isNotEmpty) ...[
+                        if (pessoa.email != null &&
+                            pessoa.email!.isNotEmpty) ...[
                           const SizedBox(height: 12),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.email_outlined,
-                                  size: 16, color: AppColors.dourado),
+                              const Icon(
+                                Icons.email_outlined,
+                                size: 16,
+                                color: AppColors.dourado,
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 pessoa.email!,
@@ -457,13 +574,17 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                             ],
                           ),
                         ],
-                        if (pessoa.telefone != null && pessoa.telefone!.isNotEmpty) ...[
+                        if (pessoa.telefone != null &&
+                            pessoa.telefone!.isNotEmpty) ...[
                           const SizedBox(height: 12),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.phone_outlined,
-                                  size: 16, color: AppColors.dourado),
+                              const Icon(
+                                Icons.phone_outlined,
+                                size: 16,
+                                color: AppColors.dourado,
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 pessoa.telefone!,
@@ -520,7 +641,10 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFFF9F6F0),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.dourado.withValues(alpha: 0.3), width: 1.4),
+        border: Border.all(
+          color: AppColors.dourado.withValues(alpha: 0.3),
+          width: 1.4,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -619,7 +743,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.favorite_outline, color: AppColors.dourado, size: 20),
+            const Icon(
+              Icons.favorite_outline,
+              color: AppColors.dourado,
+              size: 20,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -715,7 +843,10 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
           child: SizedBox(
             width: 24,
             height: 24,
-            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.roxo),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.roxo,
+            ),
           ),
         ),
       );
@@ -729,10 +860,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     final vinculosPet = _familia
         .where((f) => f.tipo == 'TUTOR' || f.tipo == 'PET_DE')
         .toList();
-    final familiaVisivel =
-        ehPetPerfil ? vinculosPet : _familia.where((f) {
-      return !(f.tipo == 'TUTOR' || f.tipo == 'PET_DE');
-    }).toList();
+    final familiaVisivel = ehPetPerfil
+        ? vinculosPet
+        : _familia.where((f) {
+            return !(f.tipo == 'TUTOR' || f.tipo == 'PET_DE');
+          }).toList();
     if (familiaVisivel.isEmpty && (ehPetPerfil || vinculosPet.isEmpty)) {
       return _vazioFamilia();
     }
@@ -750,9 +882,7 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
       grupos.putIfAbsent(cat, () => []).add(f);
     }
     const ordem = ['Família', 'Cônjuges', 'Afinidade', 'Amizades', 'Outros'];
-    final categorias = ordem
-        .where(grupos.containsKey)
-        .toList();
+    final categorias = ordem.where(grupos.containsKey).toList();
     // S.9.3.1 — no perfil do pet a seção mostra o(s) tutor(es).
     final ehPet = (_pessoa ?? widget.pessoa).isPet;
     return Column(
@@ -760,8 +890,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
       children: [
         Row(
           children: [
-            Icon(ehPet ? Icons.pets : Icons.diversity_3,
-                color: AppColors.dourado, size: 20),
+            Icon(
+              ehPet ? Icons.pets : Icons.diversity_3,
+              color: AppColors.dourado,
+              size: 20,
+            ),
             const SizedBox(width: 8),
             Text(
               ehPet ? 'Tutores' : 'Família',
@@ -779,7 +912,10 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
               ? 'Quem cuida deste pet na sua história.'
               : 'O lugar desta pessoa na sua história.',
           style: const TextStyle(
-              color: Color(0xFF7A7280), fontSize: 13, height: 1.4),
+            color: Color(0xFF7A7280),
+            fontSize: 13,
+            height: 1.4,
+          ),
         ),
         const SizedBox(height: 16),
         ...categorias.expand((cat) {
@@ -826,41 +962,53 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     if (vinculos.isEmpty) return const [];
     return [
       const SizedBox(height: 20),
-      Row(children: const [
-        Icon(Icons.pets, color: AppColors.dourado, size: 18),
-        SizedBox(width: 8),
-        Text('Pets',
+      Row(
+        children: const [
+          Icon(Icons.pets, color: AppColors.dourado, size: 18),
+          SizedBox(width: 8),
+          Text(
+            'Pets',
             style: TextStyle(
-                color: AppColors.roxo,
-                fontSize: 16,
-                fontWeight: FontWeight.w800)),
-      ]),
-      const SizedBox(height: 8),
-      ...vinculos.map((f) => ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            leading: const CircleAvatar(
-              backgroundColor: Color(0xFFF0EAF5),
-              child: Icon(Icons.pets, color: AppColors.dourado, size: 18),
+              color: AppColors.roxo,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
-            title: Text(f.outraPessoaNome,
-                style: const TextStyle(
-                    color: AppColors.roxo, fontWeight: FontWeight.w700)),
-            subtitle: const Text('Pet', style: TextStyle(fontSize: 12)),
-            trailing: Icon(Icons.chevron_right, color: Colors.grey.shade400),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => PessoaDetalheScreen(
-                  pessoa: Pessoa(
-                      id: f.outraPessoaId,
-                      nome: f.outraPessoaNome,
-                      tipo: 'pet'),
-                  onAbrirMemoria: widget.onAbrirMemoria,
-                  titulosMemorias: widget.titulosMemorias,
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      ...vinculos.map(
+        (f) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          leading: const CircleAvatar(
+            backgroundColor: Color(0xFFF0EAF5),
+            child: Icon(Icons.pets, color: AppColors.dourado, size: 18),
+          ),
+          title: Text(
+            f.outraPessoaNome,
+            style: const TextStyle(
+              color: AppColors.roxo,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          subtitle: const Text('Pet', style: TextStyle(fontSize: 12)),
+          trailing: Icon(Icons.chevron_right, color: Colors.grey.shade400),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => PessoaDetalheScreen(
+                pessoa: Pessoa(
+                  id: f.outraPessoaId,
+                  nome: f.outraPessoaNome,
+                  tipo: 'pet',
                 ),
+                onAbrirMemoria: widget.onAbrirMemoria,
+                titulosMemorias: widget.titulosMemorias,
               ),
             ),
-          )),
+          ),
+        ),
+      ),
     ];
   }
 
@@ -879,8 +1027,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
         children: [
           Row(
             children: [
-              Icon(ehPet ? Icons.pets : Icons.diversity_3,
-                  color: AppColors.dourado, size: 20),
+              Icon(
+                ehPet ? Icons.pets : Icons.diversity_3,
+                color: AppColors.dourado,
+                size: 20,
+              ),
               const SizedBox(width: 8),
               Text(
                 ehPet ? 'Tutores' : 'Família',
@@ -896,9 +1047,9 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
           Text(
             ehPet
                 ? 'Este pet ainda não tem tutor definido. '
-                    'Conecte-o a quem cuida dele.'
+                      'Conecte-o a quem cuida dele.'
                 : 'Esta pessoa ainda não tem relações na sua família. '
-                    'Conecte-a a quem vive junto com ela para começar a construir o grafo familiar.',
+                      'Conecte-a a quem vive junto com ela para começar a construir o grafo familiar.',
             style: const TextStyle(
               color: Color(0xFF7A7280),
               fontSize: 13,
@@ -928,9 +1079,23 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
   }
 
   static const _femininos = {
-    'Mãe', 'Avó', 'Avozinha', 'Bisavó', 'Tia', 'Madrinha',
-    'Irmã', 'Prima', 'Sobrinha', 'Neta', 'Bisneta', 'Nora',
-    'Filha', 'Esposa', 'Companheira', 'Cunhada', 'Sogra',
+    'Mãe',
+    'Avó',
+    'Avozinha',
+    'Bisavó',
+    'Tia',
+    'Madrinha',
+    'Irmã',
+    'Prima',
+    'Sobrinha',
+    'Neta',
+    'Bisneta',
+    'Nora',
+    'Filha',
+    'Esposa',
+    'Companheira',
+    'Cunhada',
+    'Sogra',
   };
 
   String _relacaoTexto(OutraPessoaNaFamilia f) {
@@ -944,7 +1109,8 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
   Future<void> _alterarRelacao(OutraPessoaNaFamilia f) async {
     // S.9.3.2 — relação de pet (tutor) é fixa: não há o que alterar.
     if ((_pessoa ?? widget.pessoa).isPet ||
-        f.tipo == 'TUTOR' || f.tipo == 'PET_DE') {
+        f.tipo == 'TUTOR' ||
+        f.tipo == 'PET_DE') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('O vínculo tutor–pet é fixo.')),
       );
@@ -953,7 +1119,9 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     // S.9.3.1 — alterar relação nunca oferece tipos de pet (o vínculo
     // tutor/pet é fixo, criado pela área Pets).
     final tipos = (await PessoaRelacionamentoService.instance.listarTipos())
-        .where((t) => t.id != 'TUTOR' && t.id != 'PET_DE' && t.categoria != 'pet')
+        .where(
+          (t) => t.id != 'TUTOR' && t.id != 'PET_DE' && t.categoria != 'pet',
+        )
         .toList();
     if (!mounted || tipos.isEmpty) return;
 
@@ -984,7 +1152,8 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
             children: [
               Center(
                 child: Container(
-                  width: 40, height: 4,
+                  width: 40,
+                  height: 4,
                   decoration: BoxDecoration(
                     color: AppColors.borda,
                     borderRadius: BorderRadius.circular(2),
@@ -992,9 +1161,12 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Alterar relação',
+              const Text(
+                'Alterar relação',
                 style: TextStyle(
-                  color: AppColors.roxo, fontSize: 18, fontWeight: FontWeight.w800,
+                  color: AppColors.roxo,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 12),
@@ -1003,22 +1175,28 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                   shrinkWrap: true,
                   children: [
                     for (final cat in ordem)
-                      if (agrupados.containsKey(cat) && agrupados[cat]!.isNotEmpty) ...[
+                      if (agrupados.containsKey(cat) &&
+                          agrupados[cat]!.isNotEmpty) ...[
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4, top: 8),
                           child: Text(
                             rotulos[cat] ?? cat,
                             style: const TextStyle(
-                              color: Color(0xFF7A7280), fontSize: 12,
-                              fontWeight: FontWeight.w700, letterSpacing: 0.5,
+                              color: Color(0xFF7A7280),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.5,
                             ),
                           ),
                         ),
                         for (final t in agrupados[cat]!)
                           ListTile(
-                            title: Text(t.rotuloA,
+                            title: Text(
+                              t.rotuloA,
                               style: const TextStyle(
-                                color: AppColors.roxo, fontWeight: FontWeight.w600, fontSize: 14,
+                                color: AppColors.roxo,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
                               ),
                             ),
                             onTap: () => Navigator.of(ctx).pop(t.id),
@@ -1116,20 +1294,32 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
             ),
           ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: Color(0xFF9B949D), size: 18),
+            icon: const Icon(
+              Icons.more_vert,
+              color: Color(0xFF9B949D),
+              size: 18,
+            ),
             onSelected: (acao) async {
               if (acao == 'remover') {
-                await PessoaRelacionamentoService.instance.deletar(f.relacionamentoId);
+                await PessoaRelacionamentoService.instance.deletar(
+                  f.relacionamentoId,
+                );
                 if (mounted) {
                   setState(() {
-                    _familia = _familia.where((x) => x.relacionamentoId != f.relacionamentoId).toList();
+                    _familia = _familia
+                        .where((x) => x.relacionamentoId != f.relacionamentoId)
+                        .toList();
                   });
                 }
               } else if (acao == 'inativar') {
-                await PessoaRelacionamentoService.instance.inativar(f.relacionamentoId);
+                await PessoaRelacionamentoService.instance.inativar(
+                  f.relacionamentoId,
+                );
                 if (mounted) {
                   setState(() {
-                    _familia = _familia.where((x) => x.relacionamentoId != f.relacionamentoId).toList();
+                    _familia = _familia
+                        .where((x) => x.relacionamentoId != f.relacionamentoId)
+                        .toList();
                   });
                 }
               } else if (acao == 'alterar') {
@@ -1206,7 +1396,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
       children: [
         Row(
           children: const [
-            Icon(Icons.history_edu_outlined, color: AppColors.dourado, size: 20),
+            Icon(
+              Icons.history_edu_outlined,
+              color: AppColors.dourado,
+              size: 20,
+            ),
             SizedBox(width: 8),
             Text(
               'Linha do tempo',
@@ -1231,7 +1425,10 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
               child: SizedBox(
                 width: 24,
                 height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.roxo),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.roxo,
+                ),
               ),
             ),
           )
@@ -1246,10 +1443,14 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
             child: Text(
               (_pessoa ?? widget.pessoa).isPet
                   ? 'Este pet ainda não apareceu em nenhuma memória ou contribuição. '
-                      'Adicione o nome dele em uma memória para ele ganhar vida aqui.'
+                        'Adicione o nome dele em uma memória para ele ganhar vida aqui.'
                   : 'Esta pessoa ainda não apareceu em nenhuma memória ou contribuição. '
-                      'Adicione o nome dela em uma memória para ela ganhar vida aqui.',
-              style: const TextStyle(color: Color(0xFF7A7280), fontSize: 13, height: 1.4),
+                        'Adicione o nome dela em uma memória para ela ganhar vida aqui.',
+              style: const TextStyle(
+                color: Color(0xFF7A7280),
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
           )
         else
@@ -1268,15 +1469,15 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     final icone = ehMemoria
         ? Icons.auto_stories_outlined
         : ehContribuicao
-            ? Icons.add_comment_outlined
-            : ehFoto
-                ? Icons.photo_outlined
-                : Icons.videocam_outlined;
+        ? Icons.add_comment_outlined
+        : ehFoto
+        ? Icons.photo_outlined
+        : Icons.videocam_outlined;
     final cor = ehMemoria
         ? AppColors.roxo
         : ehContribuicao
-            ? AppColors.verdeApoio
-            : AppColors.dourado;
+        ? AppColors.verdeApoio
+        : AppColors.dourado;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -1359,8 +1560,7 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                           child: RemoteFoto.card(
                             url: e.fotoUrl!,
                             height: 120,
-                            errorBuilder: (_, _, _) =>
-                                const SizedBox.shrink(),
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           ),
                         ),
                       ] else if (e.videoUrl != null &&
@@ -1402,8 +1602,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
       children: [
         Row(
           children: [
-            const Icon(Icons.auto_stories_outlined,
-                size: 18, color: AppColors.dourado),
+            const Icon(
+              Icons.auto_stories_outlined,
+              size: 18,
+              color: AppColors.dourado,
+            ),
             const SizedBox(width: 8),
             Text(
               _memoriasVinculadas.isEmpty
@@ -1429,7 +1632,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
             child: const Text(
               'As memórias em que você adicionar esta pessoa aparecerão aqui.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF7A7280), fontSize: 14, height: 1.4),
+              style: TextStyle(
+                color: Color(0xFF7A7280),
+                fontSize: 14,
+                height: 1.4,
+              ),
             ),
           )
         else
@@ -1450,8 +1657,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.auto_stories_outlined,
-                            size: 20, color: AppColors.roxo),
+                        const Icon(
+                          Icons.auto_stories_outlined,
+                          size: 20,
+                          color: AppColors.roxo,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -1465,8 +1675,10 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
                             ),
                           ),
                         ),
-                        const Icon(Icons.chevron_right,
-                            color: Color(0xFF9B949D)),
+                        const Icon(
+                          Icons.chevron_right,
+                          color: Color(0xFF9B949D),
+                        ),
                       ],
                     ),
                   ),
