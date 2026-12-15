@@ -218,3 +218,49 @@ vínculos. O Mapa Familiar Mobile consome o RPC V2 e renderiza nós humanos,
 núcleos e pets em seção separada. A integração do contrato V2 está concluída;
 a interface genealógica continua sendo a apresentação linear por geração, não
 um diagrama visual completo de nós e arestas.
+
+## R21.12.3 — Regularização e completude
+
+### Categorias de regularização
+
+**A — Determináveis após aprovação:** os pares 480/481, 466/467 e 482/483
+possuem rótulos explícitos coerentes e somente os tipos persistidos precisam
+ser regularizados. Os valores propostos estão na migration preparada, sem
+alterar IDs, rótulos ou metadados.
+
+**B — Esclarecimento obrigatório:** 1056/1057 não é uma simples inversão de
+tipo. Os registros representam Raffaela como mãe de Delaine. A confirmação do
+proprietário é necessária antes de alterar endpoints, papéis ou tipos.
+
+**C — Ausentes e não criados:** as referências de homologação confirmam
+Andrey/Raffaela como irmãos, mas esse vínculo não foi criado automaticamente.
+Jaqueline possui a relação `CONJUGE` com Douglas (24/25), porém não tinha
+vínculo direto com Darlan. Nenhuma relação ausente foi criada.
+
+### Expansão V2
+
+O RPC original incluía Douglas no mapa de Darlan, mas não incluía Jaqueline.
+O motivo foi estrutural: a composição adicionava cônjuges dos nós inicialmente
+selecionados, mas não cônjuges dos nós derivados durante a expansão. Andrey já
+estava no retorno do RPC de Darlan; portanto sua ausência no Web não ocorre no
+backend compartilhado.
+
+A migration `20261215110000_r2123_expand_derived_spouses.sql` corrige a
+composição para incluir cônjuges dos nós alcançados, mantendo profundidade,
+limite, autorização, pets separados e deduplicação. Não foram criadas exceções
+por nome ou ID.
+
+Após a correção, em transação revertida:
+
+- Jaqueline passou a aparecer em `pessoas` no mapa de Darlan;
+- a aresta de cônjuge Douglas/Jaqueline apareceu em `relacionamentos`;
+- nenhum pet apareceu em `pessoas`;
+- a relação sintética de cônjuge de um nó derivado foi recuperada uma única
+  vez;
+- a limpeza sintética foi revertida integralmente.
+
+O consumidor Web não está neste workspace. O commit informado `72bddb8` não
+foi resolvido no repositório público `dcarriao/aeterna` via API, portanto não é
+possível apontar a linha exata do filtro Web. O contrato backend entregue agora
+retorna Andrey e Jaqueline corretamente; o Web deve consumir `pessoas` e
+`relacionamentos` sem remover pessoas apenas por `situacao='pendente'`.
