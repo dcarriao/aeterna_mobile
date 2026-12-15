@@ -198,6 +198,11 @@ apresentadas como ambíguas ou excluídas da fundamentação até esclarecimento
 Alternativas continuam sendo invalidadas somente no mesmo par confirmado; não
 há invalidação global de todos os vínculos entre duas pessoas.
 
+A migration `20261215100000_r2122_filter_invalid_genealogy_evidence.sql` agora
+faz `listar_sugestoes_genealogicas` considerar somente parentalidades com
+`estado_normalizacao='consistente'`. Conflitos de representação não alimentam
+novas hipóteses; conflitos factuais continuam exigindo confirmação humana.
+
 ### Correção histórica preparada
 
 `supabase/R2122_MIGRATION_HISTORICA_PREPARADA.sql` contém a proposta
