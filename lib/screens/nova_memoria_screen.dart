@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase/supabase.dart';
 
 import '../models/memoria.dart';
+import '../models/curador_sessao.dart';
 import '../models/pessoa.dart';
 import '../models/community.dart';
 import '../theme/app_theme.dart';
@@ -72,6 +73,10 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
   String? _nomeVideo;
   String? _videoUrlExistente;
   bool _videoRemovido = false;
+  final List<Uint8List> _fotosAdicionais = [];
+  final List<String> _nomesFotosAdicionais = [];
+  final List<Uint8List> _videosAdicionais = [];
+  final List<String> _nomesVideosAdicionais = [];
 
   String _categoria = 'momentos';
   List<int> _pessoasSelecionadas = [];
@@ -160,26 +165,36 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
   }
 
   Future<void> _carregarMidiasDoMomento(DetectedMoment momento) async {
-    if (momento.fotos.isNotEmpty) {
-      final file = await momento.fotos.first.file;
+    for (final asset in momento.fotos) {
+      final file = await asset.file;
       if (file != null) {
         final bytes = await file.readAsBytes();
         if (mounted) {
           setState(() {
-            _foto = bytes;
-            _nomeArquivo = file.path.split('/').last;
+            if (_foto == null) {
+              _foto = bytes;
+              _nomeArquivo = file.path.split('/').last;
+            } else {
+              _fotosAdicionais.add(bytes);
+              _nomesFotosAdicionais.add(file.path.split('/').last);
+            }
           });
         }
       }
     }
-    if (momento.videos.isNotEmpty) {
-      final file = await momento.videos.first.file;
+    for (final asset in momento.videos) {
+      final file = await asset.file;
       if (file != null) {
         final bytes = await file.readAsBytes();
         if (mounted) {
           setState(() {
-            _videoBytes = bytes;
-            _nomeVideo = file.path.split('/').last;
+            if (_videoBytes == null) {
+              _videoBytes = bytes;
+              _nomeVideo = file.path.split('/').last;
+            } else {
+              _videosAdicionais.add(bytes);
+              _nomesVideosAdicionais.add(file.path.split('/').last);
+            }
           });
         }
       }
@@ -187,26 +202,36 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
   }
 
   Future<void> _carregarMidiasDoPendente(PendingMemory pending) async {
-    if (pending.fotos.isNotEmpty) {
-      final file = await pending.fotos.first.file;
+    for (final asset in pending.fotos) {
+      final file = await asset.file;
       if (file != null) {
         final bytes = await file.readAsBytes();
         if (mounted) {
           setState(() {
-            _foto = bytes;
-            _nomeArquivo = file.path.split('/').last;
+            if (_foto == null) {
+              _foto = bytes;
+              _nomeArquivo = file.path.split('/').last;
+            } else {
+              _fotosAdicionais.add(bytes);
+              _nomesFotosAdicionais.add(file.path.split('/').last);
+            }
           });
         }
       }
     }
-    if (pending.videos.isNotEmpty) {
-      final file = await pending.videos.first.file;
+    for (final asset in pending.videos) {
+      final file = await asset.file;
       if (file != null) {
         final bytes = await file.readAsBytes();
         if (mounted) {
           setState(() {
-            _videoBytes = bytes;
-            _nomeVideo = file.path.split('/').last;
+            if (_videoBytes == null) {
+              _videoBytes = bytes;
+              _nomeVideo = file.path.split('/').last;
+            } else {
+              _videosAdicionais.add(bytes);
+              _nomesVideosAdicionais.add(file.path.split('/').last);
+            }
           });
         }
       }
@@ -221,11 +246,21 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
         if (!mounted) return;
         setState(() {
           if (midia.tipo == AssetType.image) {
-            _foto = bytes;
-            _nomeArquivo = file.path.split('/').last;
+            if (_foto == null) {
+              _foto = bytes;
+              _nomeArquivo = file.path.split('/').last;
+            } else {
+              _fotosAdicionais.add(bytes);
+              _nomesFotosAdicionais.add(file.path.split('/').last);
+            }
           } else if (midia.tipo == AssetType.video) {
-            _videoBytes = bytes;
-            _nomeVideo = file.path.split('/').last;
+            if (_videoBytes == null) {
+              _videoBytes = bytes;
+              _nomeVideo = file.path.split('/').last;
+            } else {
+              _videosAdicionais.add(bytes);
+              _nomesVideosAdicionais.add(file.path.split('/').last);
+            }
           }
         });
       }
@@ -316,7 +351,40 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
 
   Future<void> _tirarFoto() => _capturarFoto(ImageSource.camera);
 
-  Future<void> _escolherDaGaleria() => _capturarFoto(ImageSource.gallery);
+  Future<void> _escolherDaGaleria() async {
+    try {
+      final imagens = await _picker.pickMultiImage(
+        imageQuality: 85,
+        maxWidth: 1800,
+      );
+      if (imagens.isEmpty) return;
+      final carregadas = <Uint8List>[];
+      final nomes = <String>[];
+      for (final imagem in imagens) {
+        carregadas.add(await imagem.readAsBytes());
+        nomes.add(imagem.name);
+      }
+      if (!mounted) return;
+      setState(() {
+        _foto = carregadas.first;
+        _nomeArquivo = nomes.first;
+        _fotosAdicionais
+          ..clear()
+          ..addAll(carregadas.skip(1));
+        _nomesFotosAdicionais
+          ..clear()
+          ..addAll(nomes.skip(1));
+        _fotoRemovida = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível abrir a galeria. Tente novamente.'),
+        ),
+      );
+    }
+  }
 
   void _abrirOpcoesFoto() {
     showModalBottomSheet<void>(
@@ -497,6 +565,7 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
     // de "continuar"). Isso garante que o Curador tenha memória de
     // contexto da conversa anterior.
     final sessaoAtiva = await CuradorSessaoService.instance.obterSessaoAtiva();
+    CuradorSessao? sessaoParaRetomar;
     if (sessaoAtiva != null && !isProativo) {
       final retomar = await showDialog<bool>(
         context: context,
@@ -529,11 +598,8 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
           ],
         ),
       );
-      if (retomar == true) {
-        // Cancelar a sessão atual antes de criar uma nova (para não
-        // conflitar com a UNIQUE index de 1 sessão em_andamento).
-        await CuradorSessaoService.instance.cancelarSessao(sessaoAtiva.id!);
-      } else {
+      if (retomar == true) sessaoParaRetomar = sessaoAtiva;
+      if (retomar != true) {
         await CuradorSessaoService.instance.cancelarSessao(sessaoAtiva.id!);
       }
     }
@@ -569,6 +635,7 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
               })
               .where((m) => m['nome']!.isNotEmpty)
               .toList(),
+          sessaoParaRetomar: sessaoParaRetomar,
         ),
       ),
     );
@@ -662,6 +729,7 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
           nomeArquivo: _nomeArquivo ?? 'foto.jpg',
         );
       }
+      await _uploadMidiasAdicionais(m.id!);
 
       String? novoVideoUrl = m.videoUrl;
       if (_videoRemovido) {
@@ -754,6 +822,9 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
       );
     }
     if (memoria.id != null) {
+      await _uploadMidiasAdicionais(memoria.id!);
+    }
+    if (memoria.id != null) {
       for (final pessoaId in _menoresRelacionados) {
         await CommunityService.instance.classifyMinorContent(
           minorPessoaId: pessoaId,
@@ -830,6 +901,23 @@ class _NovaMemoriaScreenState extends State<NovaMemoriaScreen> {
   Future<void> _sincronizarPublicacoesComunitarias(int memoriaId) async {
     for (final communityId in _comunidadesSelecionadas) {
       await CommunityService.instance.publicarMemoria(memoriaId, communityId);
+    }
+  }
+
+  Future<void> _uploadMidiasAdicionais(int memoriaId) async {
+    for (var i = 0; i < _fotosAdicionais.length; i++) {
+      await PessoaRepository.uploadFotoMemoria(
+        memoriaId: memoriaId,
+        bytes: _fotosAdicionais[i],
+        nomeArquivo: _nomesFotosAdicionais[i],
+      );
+    }
+    for (var i = 0; i < _videosAdicionais.length; i++) {
+      await PessoaRepository.uploadVideoMemoria(
+        memoriaId: memoriaId,
+        bytes: _videosAdicionais[i],
+        nomeArquivo: _nomesVideosAdicionais[i],
+      );
     }
   }
 

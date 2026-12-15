@@ -531,6 +531,14 @@ class PessoaRepository {
 
     try {
       if (isUpdate) {
+        final atual = await _supabase
+            .from('pessoas')
+            .select('id, criado_por_id')
+            .eq('id', pessoa.id)
+            .maybeSingle();
+        if (atual == null) return null;
+        final criadoPorId = (atual['criado_por_id'] as num?)?.toInt();
+        if (pessoa.id != usuarioId && criadoPorId != usuarioId) return null;
         await _supabase.from('pessoas').update(data).eq('id', pessoa.id);
         return pessoa.id;
       } else {
@@ -2047,7 +2055,7 @@ class PessoaRepository {
   }
 
   static Future<List<Map<String, dynamic>>>
-      listarConfirmacoesIdentidadeConvite() async {
+  listarConfirmacoesIdentidadeConvite() async {
     final data = await _supabase.rpc('listar_confirmacoes_identidade_convite');
     return (data as List)
         .whereType<Map>()
@@ -2071,13 +2079,17 @@ class PessoaRepository {
       return [];
     }
     try {
-      final data = await _supabase.rpc('listar_convites_familiares_autenticado');
+      final data = await _supabase.rpc(
+        'listar_convites_familiares_autenticado',
+      );
       final rows = (data as List)
           .whereType<Map>()
           .map((row) => Map<String, dynamic>.from(row))
-          .where((row) =>
-              row['status'] == 'pendente' &&
-              (row['usuario_origem_id'] as num?)?.toInt() != usuarioId)
+          .where(
+            (row) =>
+                row['status'] == 'pendente' &&
+                (row['usuario_origem_id'] as num?)?.toInt() != usuarioId,
+          )
           .toList();
 
       if (rows.isEmpty) return [];
@@ -2115,11 +2127,15 @@ class PessoaRepository {
   static Future<List<ConviteFamiliar>> listarConvitesEnviados() async {
     if (!isConfigured) return [];
     try {
-      final data = await _supabase.rpc('listar_convites_familiares_autenticado');
+      final data = await _supabase.rpc(
+        'listar_convites_familiares_autenticado',
+      );
       final rows = (data as List)
           .whereType<Map>()
           .map((row) => Map<String, dynamic>.from(row))
-          .where((row) => (row['usuario_origem_id'] as num?)?.toInt() == usuarioId)
+          .where(
+            (row) => (row['usuario_origem_id'] as num?)?.toInt() == usuarioId,
+          )
           .toList();
       return rows
           .map<ConviteFamiliar>((r) => ConviteFamiliar.fromMap(r))

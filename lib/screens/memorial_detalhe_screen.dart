@@ -69,7 +69,9 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
   PapelColaborador? _meuPapel;
 
   bool get _souDono => widget.memorial.usuarioId == SupabaseService.usuarioId;
-  bool get _possoEditar => _souDono || _meuPapel == PapelColaborador.editor;
+  // A biografia consolidada e sua publicação continuam exclusivas do dono.
+  // Colaboradores, inclusive editors, usam o fluxo de proposta/aprovação.
+  bool get _possoEditar => _souDono;
   bool get _possoProporBiografia =>
       _souDono ||
       _meuPapel != null ||
@@ -502,8 +504,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
     }
   }
 
-  /// Edição de biografia — permitida para dono e para colaboradores com
-  /// papel `editor` (requisito 8 da sprint: memorial não pode ser só leitura).
+  /// Edição direta da biografia consolidada — exclusiva do proprietário.
   Future<void> _editarBiografia() async {
     if (!_possoEditar || widget.memorial.id == null) return;
     final controller = TextEditingController(text: _biografiaAtual);
