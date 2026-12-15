@@ -155,3 +155,61 @@ A consulta autenticada real de Raffaela foi executada em transação com
 `ROLLBACK` e retornou 11 possibilidades fundamentadas: quatro PAI, três MAE,
 um NETO e três TIO. Nenhum relacionamento, sugestão ou permissão real foi
 persistido pela consulta.
+
+## R21.12.2 — Integridade dos dados
+
+### Auditoria direcionada
+
+| ID | Pessoa A | Pessoa B | Tipo | A para B | B para A | Inversa | Diagnóstico | Proposta |
+|---:|---|---|---|---|---|---:|---|---|
+| 480 | Denis | Dionir | FILHO | Filho(a) | Pai | 481 | Inversão de tipo; os papéis explícitos são coerentes | Tipo PAI |
+| 481 | Dionir | Denis | PAI | Pai | Filho(a) | 480 | Inversão de tipo na linha inversa | Tipo FILHO |
+| 466 | Domair | Douglas | MAE | Mãe | Filho(a) | 467 | Inversão de tipo; papel explícito indica mãe de filho | Tipo FILHO |
+| 467 | Douglas | Domair | FILHA | Filho(a) | Mãe | 466 | Inversão de tipo na linha inversa | Tipo MAE |
+| 482 | Denis | Domair | FILHA | Filho(a) | Mãe | 483 | Inversão de tipo; papel explícito indica filho de mãe | Tipo MAE |
+| 483 | Domair | Denis | MAE | Mãe | Filho(a) | 482 | Inversão de tipo na linha inversa | Tipo FILHO |
+| 1056 | Raffaela | Delaine | MAE | Mãe | Filho(a) | 1057 | Relacionamento semanticamente conflitante; não é apenas tipo | Esclarecimento do proprietário |
+| 1057 | Delaine | Raffaela | FILHO | Filho(a) | Mãe | 1056 | Inverso do conflito factual de 1056 | Esclarecimento do proprietário |
+
+Não foram encontrados outros registros com o mesmo estado de normalização na
+auditoria direcionada. Não foram encontrados pares duplicados além das duas
+linhas esperadas de cada relacionamento direto/inverso.
+
+### Origem da gravação inconsistente
+
+O RPC de criação era transacional, mas aceitava `tipo`, `tipo_inverso` e os dois
+rótulos livremente. A confirmação de sugestões também podia enviar a
+orientação sem uma validação central do par de catálogo. Além disso, a edição,
+inativação e exclusão do Mobile executavam operações REST separadas para as
+duas direções.
+
+R21.12.2 adiciona `r212_catalog_pair_valido` e os RPCs transacionais de edição,
+inativação e exclusão. O Mobile deixou de atualizar ou remover as duas linhas
+diretamente pela tabela. O par agora é serializado por advisory lock e a
+validação rejeita combinações de tipo/rótulo que não correspondem ao catálogo
+oficial em nenhuma das orientações suportadas pelo contrato V2.
+
+### Motor de possibilidades
+
+A normalização continua marcando conflitos em vez de corrigir fatos. O motor
+não deve tratar `papel_explicito_prevalece_tipo_inconsistente` como fato
+confirmado para corrigir dados. Relações explicitamente conflitantes devem ser
+apresentadas como ambíguas ou excluídas da fundamentação até esclarecimento.
+Alternativas continuam sendo invalidadas somente no mesmo par confirmado; não
+há invalidação global de todos os vínculos entre duas pessoas.
+
+### Correção histórica preparada
+
+`supabase/R2122_MIGRATION_HISTORICA_PREPARADA.sql` contém a proposta
+transacional, auditável, idempotente e reversível para os pares 466/467,
+480/481 e 482/483. O par 1056/1057 foi deliberadamente excluído da atualização
+automática. O arquivo termina com `ROLLBACK` e não foi aplicado.
+
+### Mobile
+
+`MemoriaisScreen` possui categorias visuais distintas: `Memoriais de pessoas`
+e `Memoriais de pets`, usando `listarMemorialIdsDePets()` para classificar os
+vínculos. O Mapa Familiar Mobile consome o RPC V2 e renderiza nós humanos,
+núcleos e pets em seção separada. A integração do contrato V2 está concluída;
+a interface genealógica continua sendo a apresentação linear por geração, não
+um diagrama visual completo de nós e arestas.

@@ -1040,10 +1040,11 @@ class _PessoaDetalheScreenState extends State<PessoaDetalheScreen> {
     // (a outra pessoa) — portanto tipo = escolhido, sem inversão.
     // Rótulos: relacao_a_para_b = papel do perfil (rotuloB do escolhido);
     // relacao_b_para_a = papel da outra (rotuloA).
-    // atualizarRotulos() replica na linha inversa com _inverseTipo.
+    // A linha do perfil usa a orientação inversa do item escolhido no catálogo.
+    // A atualização transacional valida o par e replica a direção oposta.
     await PessoaRelacionamentoService.instance.atualizarRotulos(
       relacionamentoId: f.relacionamentoId,
-      tipo: t.id,
+      tipo: PessoaRelacionamentoService.instance.inverseTipo(t.id, t.rotuloA),
       relacaoA: t.rotuloB,
       relacaoB: t.rotuloA,
     );

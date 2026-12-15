@@ -213,7 +213,7 @@ class _MemoriaisScreenState extends State<MemoriaisScreen> {
                             const Padding(
                               padding: EdgeInsets.only(bottom: 20),
                               child: Text(
-                                'Homenagens',
+                                  'Memoriais de pessoas',
                                 style: TextStyle(
                                     color: AppColors.roxo,
                                     fontSize: 24,

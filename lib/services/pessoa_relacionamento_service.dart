@@ -565,61 +565,20 @@ class PessoaRelacionamentoService {
   }) async {
     if (!PessoaRepository.isConfigured) return;
     try {
-      // Busca dados atuais para encontrar a linha inversa
-      final row = await PessoaRepository.supabaseClient
-          .from('pessoas_relacionamentos')
-          .select('pessoa_a_id, pessoa_b_id, usuario_id')
-          .eq('id', relacionamentoId)
-          .single();
-      final aId = (row['pessoa_a_id'] as num).toInt();
-      final bId = (row['pessoa_b_id'] as num).toInt();
-      final uId = (row['usuario_id'] as num?)?.toInt() ?? PessoaRepository.usuarioId;
-
-      final data = <String, dynamic>{};
-      if (relacaoA != null) data['relacao_a_para_b'] = relacaoA;
-      if (relacaoB != null) data['relacao_b_para_a'] = relacaoB;
-      if (tipo != null) data['tipo'] = tipo;
-      if (observacoes != null) data['observacoes'] = observacoes;
-      if (dataInicio != null) {
-        data['data_inicio'] =
-            '${dataInicio.year}-${dataInicio.month.toString().padLeft(2, '0')}-${dataInicio.day.toString().padLeft(2, '0')}';
-      }
-      if (dataFim != null) {
-        data['data_fim'] =
-            '${dataFim.year}-${dataFim.month.toString().padLeft(2, '0')}-${dataFim.day.toString().padLeft(2, '0')}';
-      }
-      if (data.isEmpty) return;
-
-      // Atualiza a linha direta
-      await PessoaRepository.supabaseClient
-          .from('pessoas_relacionamentos')
-          .update(data)
-          .eq('id', relacionamentoId);
-
-      // Atualiza a linha inversa com labels trocados
-      final invData = <String, dynamic>{};
-      if (relacaoB != null) invData['relacao_a_para_b'] = relacaoB;
-      if (relacaoA != null) invData['relacao_b_para_a'] = relacaoA;
-      if (tipo != null) {
-        invData['tipo'] = _inverseTipo(tipo, relacaoB ?? relacaoA ?? '');
-      }
-      if (observacoes != null) invData['observacoes'] = observacoes;
-      if (dataInicio != null) {
-        invData['data_inicio'] =
-            '${dataInicio.year}-${dataInicio.month.toString().padLeft(2, '0')}-${dataInicio.day.toString().padLeft(2, '0')}';
-      }
-      if (dataFim != null) {
-        invData['data_fim'] =
-            '${dataFim.year}-${dataFim.month.toString().padLeft(2, '0')}-${dataFim.day.toString().padLeft(2, '0')}';
-      }
-
-      if (invData.isNotEmpty) {
-        await PessoaRepository.supabaseClient
-            .from('pessoas_relacionamentos')
-            .update(invData)
-            .eq('usuario_id', uId)
-            .or('and(pessoa_a_id.eq.$bId,pessoa_b_id.eq.$aId)');
-      }
+      if (tipo == null || relacaoA == null || relacaoB == null) return;
+      await PessoaRepository.supabaseClient.rpc(
+        'atualizar_pessoas_relacionamento_transacional',
+        params: {
+          'p_relacionamento_id': relacionamentoId,
+          'p_tipo': tipo,
+          'p_tipo_inverso': _inverseTipo(tipo, relacaoB),
+          'p_relacao_a_para_b': relacaoA,
+          'p_relacao_b_para_a': relacaoB,
+          'p_observacoes': observacoes,
+          'p_data_inicio': dataInicio?.toIso8601String().split('T').first,
+          'p_data_fim': dataFim?.toIso8601String().split('T').first,
+        },
+      );
     } catch (e) {
       print('[PessoaRelacionamento] atualizarRotulos ERRO: $e');
     }
@@ -629,20 +588,10 @@ class PessoaRelacionamentoService {
   Future<void> inativar(int relacionamentoId) async {
     if (!PessoaRepository.isConfigured) return;
     try {
-      final row = await PessoaRepository.supabaseClient
-          .from('pessoas_relacionamentos')
-          .select('pessoa_a_id, pessoa_b_id, usuario_id')
-          .eq('id', relacionamentoId)
-          .single();
-      final aId = (row['pessoa_a_id'] as num).toInt();
-      final bId = (row['pessoa_b_id'] as num).toInt();
-      final uId = (row['usuario_id'] as num?)?.toInt() ?? PessoaRepository.usuarioId;
-
-      await PessoaRepository.supabaseClient
-          .from('pessoas_relacionamentos')
-          .update({'confirmado': false})
-          .eq('usuario_id', uId)
-          .or('and(pessoa_a_id.eq.$aId,pessoa_b_id.eq.$bId),and(pessoa_a_id.eq.$bId,pessoa_b_id.eq.$aId)');
+      await PessoaRepository.supabaseClient.rpc(
+        'inativar_pessoas_relacionamento_transacional',
+        params: {'p_relacionamento_id': relacionamentoId},
+      );
     } catch (e) {
       print('[PessoaRelacionamento] inativar ERRO: $e');
     }
@@ -652,22 +601,10 @@ class PessoaRelacionamentoService {
   Future<void> deletar(int relacionamentoId) async {
     if (!PessoaRepository.isConfigured) return;
     try {
-      // Busca os dados da relação para encontrar a inversa
-      final row = await PessoaRepository.supabaseClient
-          .from('pessoas_relacionamentos')
-          .select('pessoa_a_id, pessoa_b_id, usuario_id')
-          .eq('id', relacionamentoId)
-          .single();
-      final aId = (row['pessoa_a_id'] as num).toInt();
-      final bId = (row['pessoa_b_id'] as num).toInt();
-      final uId = (row['usuario_id'] as num?)?.toInt() ?? PessoaRepository.usuarioId;
-
-      // Deleta ambas as direções
-      await PessoaRepository.supabaseClient
-          .from('pessoas_relacionamentos')
-          .delete()
-          .eq('usuario_id', uId)
-          .or('and(pessoa_a_id.eq.$aId,pessoa_b_id.eq.$bId),and(pessoa_a_id.eq.$bId,pessoa_b_id.eq.$aId)');
+      await PessoaRepository.supabaseClient.rpc(
+        'deletar_pessoas_relacionamento_transacional',
+        params: {'p_relacionamento_id': relacionamentoId},
+      );
     } catch (e) {
       print('[PessoaRelacionamento] deletar ERRO: $e');
     }
