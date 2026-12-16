@@ -257,8 +257,6 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
     // tentativa; sem refresh token, a sessão local antiga é descartada.
     final prefs = await SharedPreferences.getInstance();
     if (await PessoaRepository.temSessaoAuthPersistida()) {
-      _carregarUsuario();
-      _carregarMemorias();
       return;
     }
     await prefs.setBool('is_logged_in', false);
