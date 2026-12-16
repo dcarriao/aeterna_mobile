@@ -139,40 +139,13 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!autenticado || !mounted) return;
 
       final preferencias = await SharedPreferences.getInstance();
-      // Restaura a MESMA pessoas.id da última sessão válida — nunca contatos.
-      int? uid = preferencias.getInt('session_pessoa_id');
-      var email =
-          preferencias.getString('session_user_email') ??
-          _emailController.text.trim().toLowerCase();
-
-      // Valida que o id ainda é uma pessoa humana autenticável.
-      if (uid != null && uid > 0) {
-        try {
-          final p = await PessoaRepository.obterPorId(uid);
-          if (p == null || p.isPet) {
-            print(
-              '[LOGIN] biometria: session_pessoa_id=$uid invalido — limpando',
-            );
-            uid = null;
-            await preferencias.remove('session_pessoa_id');
-            await preferencias.remove('session_user_id');
-          }
-        } catch (_) {
-          // A biometria já autenticou o dispositivo; não transformar uma
-          // indisponibilidade transitória do banco em pedido de senha.
-        }
-      }
-
-      if ((uid == null || uid <= 0) && email.isNotEmpty) {
-        uid = await PessoaRepository.obterUsuarioIdPorEmail(email);
-      }
-
+      final uid = await PessoaRepository.restaurarSessaoAuth();
       if (uid == null || uid <= 0) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Faça login com e-mail e senha uma vez para ativar a biometria.',
+                'Não foi possível validar a sessão. Tente novamente quando houver conexão.',
               ),
             ),
           );
@@ -182,6 +155,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
       PessoaRepository.usuarioId = uid;
       PessoaRepository.legadoUsuarioId = null;
+      final email =
+          preferencias.getString('session_user_email') ??
+          _emailController.text.trim().toLowerCase();
       if (email.isNotEmpty) PessoaRepository.usuarioEmail = email;
       SupabaseService.usuarioId = uid;
       await preferencias.setBool('is_logged_in', true);

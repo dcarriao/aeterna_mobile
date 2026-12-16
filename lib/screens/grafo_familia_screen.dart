@@ -625,6 +625,9 @@ class _FamilyDiagram extends StatelessWidget {
       byGeneration.putIfAbsent(node.generation, () => []).add(node);
     }
     final generations = byGeneration.keys.toList()..sort();
+    final inconsistencias = parentalidade
+        .where((edge) => edge['estado_normalizacao'] != 'consistente')
+        .length;
     final maxNodes = byGeneration.values.fold<int>(0, (max, row) {
       return row.length > max ? row.length : max;
     });
@@ -689,6 +692,18 @@ class _FamilyDiagram extends StatelessWidget {
             _DiagramLegend(color: Color(0xFF9B5C87), label: 'Conjugalidade'),
           ],
         ),
+        if (inconsistencias > 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            '$inconsistencias vínculo(s) precisam de regularização dos dados. '
+            'O mapa preserva a evidência, mas não corrige registros.',
+            style: const TextStyle(
+              color: Color(0xFF7A4E00),
+              fontSize: 11,
+              height: 1.3,
+            ),
+          ),
+        ],
         const SizedBox(height: 10),
         SizedBox(
           height: 480,

@@ -305,6 +305,11 @@ class PessoaRepository {
         texto.contains('connection reset');
   }
 
+  static Future<bool> temSessaoAuthPersistida() async {
+    final token = await _secureStorage.read(key: _authRefreshTokenKey);
+    return token != null && token.isNotEmpty;
+  }
+
   static Future<void> encerrarSessaoAuth() async {
     try {
       if (isConfigured) await _supabase.auth.signOut();

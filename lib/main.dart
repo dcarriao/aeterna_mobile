@@ -252,92 +252,15 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
       return;
     }
 
+    // Preferências locais não substituem uma sessão backend válida. Em falha
+    // transitória, o refresh token seguro continua preservado para a próxima
+    // tentativa; sem refresh token, a sessão local antiga é descartada.
     final prefs = await SharedPreferences.getInstance();
-    final logado = prefs.getBool('is_logged_in') ?? false;
-    if (!logado) {
+    if (await PessoaRepository.temSessaoAuthPersistida()) {
       _carregarUsuario();
       _carregarMemorias();
       return;
     }
-
-    // Ler session_pessoa_id (pessoas.id). NUNCA usar session_user_id como
-    // pessoas.id direto — podia ser contatos.id / usuarios.id legado.
-    final sessionPessoaId = prefs.getInt('session_pessoa_id');
-    final sessionUserId = prefs.getInt('session_user_id');
-    final email = prefs.getString('session_user_email');
-
-    int? uid = sessionPessoaId;
-    if (uid != null && uid > 0) {
-      // A identidade foi validada no login e fica persistida localmente. Não
-      // exigir uma consulta de rede a cada abertura: falha transitória não é
-      // logout e a RLS continua protegendo as consultas posteriores.
-    }
-
-    // Só mapeia session_user_id via _legacy_usuario_id — nunca assume que
-    // o número legado é o pessoas.id atual.
-    if ((uid == null || uid <= 0) &&
-        sessionUserId != null &&
-        sessionUserId > 0) {
-      try {
-        final rows = await PessoaRepository.supabaseClient
-            .from('pessoas')
-            .select('id')
-            .eq('_legacy_usuario_id', sessionUserId)
-            .limit(1);
-        if (rows.isNotEmpty) {
-          uid = (rows.first['id'] as num).toInt();
-          await prefs.setInt('session_pessoa_id', uid);
-          await prefs.remove('session_user_id');
-        } else {
-          print(
-            '[SESSAO] session_user_id=$sessionUserId sem mapeamento — descartando',
-          );
-          await prefs.remove('session_user_id');
-        }
-      } catch (_) {
-        await prefs.remove('session_user_id');
-      }
-    }
-
-    if (uid != null && uid > 0) {
-      PessoaRepository.usuarioId = uid;
-      PessoaRepository.legadoUsuarioId = null;
-      SupabaseService.usuarioId = uid;
-      await _registrarAcessoEfetivo();
-      if (email != null) PessoaRepository.usuarioEmail = email;
-      // Sprint R.4 — associa o token FCM ao usuário restaurado
-      PushNotificationService.instance.salvarTokenParaUsuario();
-      if (mounted) {
-        setState(() => _entrou = true);
-        _carregarUsuario();
-        _carregarMemorias();
-        _abrirConvitesSeAutenticado();
-      }
-      return;
-    }
-    // Fallback: buscar por email (sessões antigas sem session_pessoa_id)
-    if (email != null && email.isNotEmpty) {
-      final uidByEmail = await PessoaRepository.obterUsuarioIdPorEmail(email);
-      if (uidByEmail != null) {
-        PessoaRepository.usuarioId = uidByEmail;
-        PessoaRepository.legadoUsuarioId = null;
-        PessoaRepository.usuarioEmail = email;
-        SupabaseService.usuarioId = uidByEmail;
-        await _registrarAcessoEfetivo();
-        await prefs.setInt('session_pessoa_id', uidByEmail);
-        await prefs.remove('session_user_id');
-        // Sprint R.4 — associa o token FCM ao usuário restaurado
-        PushNotificationService.instance.salvarTokenParaUsuario();
-        if (mounted) {
-          setState(() => _entrou = true);
-          _carregarUsuario();
-          _carregarMemorias();
-          _abrirConvitesSeAutenticado();
-        }
-        return;
-      }
-    }
-    // Sessão expirou / inválida
     await prefs.setBool('is_logged_in', false);
     await prefs.remove('session_user_email');
     await prefs.remove('session_pessoa_id');
