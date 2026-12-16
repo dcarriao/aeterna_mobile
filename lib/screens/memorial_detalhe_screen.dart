@@ -6,6 +6,7 @@ import '../models/contribuicao.dart';
 import '../models/memorial_biography_proposal.dart';
 import '../models/convite_familiar.dart';
 import '../models/memoria.dart';
+import '../models/curador_turno_result.dart';
 import '../models/pessoa.dart';
 import 'adicionar_relacionamento_screen.dart';
 import '../services/pessoa_relacionamento_service.dart';
@@ -272,26 +273,12 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
       final papel = resultados[5] as PapelColaborador?;
       final colaboradores = resultados[6] as List<Colaborador>;
 
-      // Buscar pessoas com mesmo nome para cruzamento resiliente
-      final pessoasComMesmoNome = pessoas
-          .where(
-            (p) =>
-                p.nome.trim().toLowerCase() ==
-                widget.memorial.nome.trim().toLowerCase(),
-          )
-          .map((p) => p.id)
-          .toSet();
-
       final oficiais = todasMemorias.where((m) {
         if (m.id == null) return false;
         final pessoasIds = vinculos[m.id];
         if (pessoasIds == null) return false;
 
-        final matchesName = pessoasIds.any(
-          (id) => pessoasComMesmoNome.contains(id),
-        );
-
-        return memoriaIdsAssociadas.contains(m.id) || matchesName;
+        return memoriaIdsAssociadas.contains(m.id);
       }).toList();
 
       // Papel do usuário logado neste memorial (dono é inferido separadamente
@@ -2211,6 +2198,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
               final msg = _conversaUi[index];
               final isMe = msg['role'] == 'user';
               final autor = msg['usuario_nome']?.trim();
+              final texto = CuradorTurnoResult.textoLegivel(msg['content']);
 
               return Align(
                 alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
@@ -2245,22 +2233,6 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (msg['historico_origem'] != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            msg['historico_origem'] == 'legado'
-                                ? 'Histórico legado'
-                                : 'Sessão moderna',
-                            style: TextStyle(
-                              color: isMe
-                                  ? Colors.white.withOpacity(0.65)
-                                  : const Color(0xFF8A8192),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
                       if (isMe && autor != null && autor.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
@@ -2274,7 +2246,7 @@ class _MemorialDetalheScreenState extends State<MemorialDetalheScreen>
                           ),
                         ),
                       Text(
-                        msg['content']!,
+                        texto,
                         style: TextStyle(
                           color: isMe ? Colors.white : AppColors.roxo,
                           fontSize: 13,

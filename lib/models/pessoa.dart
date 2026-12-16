@@ -279,6 +279,12 @@ class PessoaRepository {
       legadoUsuarioId = null;
       return pessoaId;
     } catch (e) {
+      // Falhas de rede não invalidam uma sessão ainda recuperável. O caller
+      // pode continuar com a identidade persistida e tentar novamente depois.
+      if (_ehFalhaTransitoriaAuth(e)) {
+        print('[PessoaRepo] restauracao de sessao adiada: $e');
+        return null;
+      }
       await _secureStorage.delete(key: _authRefreshTokenKey);
       await _secureStorage.delete(key: _authSessionModeKey);
       try {
@@ -287,6 +293,16 @@ class PessoaRepository {
       print('[PessoaRepo] sessao Auth invalida: $e');
       return -1;
     }
+  }
+
+  static bool _ehFalhaTransitoriaAuth(Object erro) {
+    if (erro is AuthRetryableFetchException) return true;
+    final texto = erro.toString().toLowerCase();
+    return texto.contains('socketexception') ||
+        texto.contains('timeout') ||
+        texto.contains('failed host lookup') ||
+        texto.contains('network is unreachable') ||
+        texto.contains('connection reset');
   }
 
   static Future<void> encerrarSessaoAuth() async {

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class CuradorTurnoResult {
   const CuradorTurnoResult({
     required this.resposta,
@@ -30,6 +32,34 @@ class CuradorTurnoResult {
       evidencias: _text(json['evidencias']),
       fontes: _strings(json['fontes']),
     );
+  }
+
+  /// Converte respostas estruturadas históricas em texto apresentável sem
+  /// perder os campos estruturados usados pelos fluxos internos.
+  static String textoLegivel(dynamic value) {
+    if (value is Map) {
+      final map = Map<String, dynamic>.from(value);
+      for (final chave in const [
+        'resposta',
+        'pergunta',
+        'content',
+        'proposta_biografica',
+      ]) {
+        final texto = textoLegivel(map[chave]);
+        if (texto.isNotEmpty) return texto;
+      }
+      return '';
+    }
+    if (value is! String) return value?.toString() ?? '';
+    final texto = value.trim();
+    if (!texto.startsWith('{')) return texto;
+    try {
+      final decoded = jsonDecode(texto);
+      final legivel = textoLegivel(decoded);
+      return legivel.isEmpty ? texto : legivel;
+    } catch (_) {
+      return texto;
+    }
   }
 
   static String? _text(dynamic value) {

@@ -48,7 +48,8 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _verificarConfiguracaoBiometria() async {
     try {
       final canAuthenticateWithBiometrics = await _auth.canCheckBiometrics;
-      final canAuthenticate = canAuthenticateWithBiometrics || await _auth.isDeviceSupported();
+      final canAuthenticate =
+          canAuthenticateWithBiometrics || await _auth.isDeviceSupported();
       if (!canAuthenticate) return;
 
       final prefs = await SharedPreferences.getInstance();
@@ -140,17 +141,25 @@ class _LoginScreenState extends State<LoginScreen> {
       final preferencias = await SharedPreferences.getInstance();
       // Restaura a MESMA pessoas.id da última sessão válida — nunca contatos.
       int? uid = preferencias.getInt('session_pessoa_id');
-      var email = preferencias.getString('session_user_email') ??
+      var email =
+          preferencias.getString('session_user_email') ??
           _emailController.text.trim().toLowerCase();
 
       // Valida que o id ainda é uma pessoa humana autenticável.
       if (uid != null && uid > 0) {
-        final p = await PessoaRepository.obterPorId(uid);
-        if (p == null || p.isPet) {
-          print('[LOGIN] biometria: session_pessoa_id=$uid invalido — limpando');
-          uid = null;
-          await preferencias.remove('session_pessoa_id');
-          await preferencias.remove('session_user_id');
+        try {
+          final p = await PessoaRepository.obterPorId(uid);
+          if (p == null || p.isPet) {
+            print(
+              '[LOGIN] biometria: session_pessoa_id=$uid invalido — limpando',
+            );
+            uid = null;
+            await preferencias.remove('session_pessoa_id');
+            await preferencias.remove('session_user_id');
+          }
+        } catch (_) {
+          // A biometria já autenticou o dispositivo; não transformar uma
+          // indisponibilidade transitória do banco em pedido de senha.
         }
       }
 
@@ -184,9 +193,9 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) widget.onEntrar();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Falha na biometria: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Falha na biometria: $e')));
       }
     }
   }
@@ -200,7 +209,13 @@ class _LoginScreenState extends State<LoginScreen> {
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
             return AlertDialog(
-              title: const Text('Recuperar senha', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w800)),
+              title: const Text(
+                'Recuperar senha',
+                style: TextStyle(
+                  color: AppColors.roxo,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -215,7 +230,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
                       labelText: 'E-mail',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ],
@@ -223,47 +240,69 @@ class _LoginScreenState extends State<LoginScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Cancelar', style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.w700)),
+                  child: const Text(
+                    'Cancelar',
+                    style: TextStyle(
+                      color: AppColors.roxo,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
                 FilledButton(
-                  onPressed: enviando ? null : () async {
-                    final email = controller.text.trim();
-                    if (email.isEmpty ||
-                        !email.contains('@') ||
-                        !email.contains('.')) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Por favor, insira um e-mail válido.')),
-                      );
-                      return;
-                    }
-                    setDialogState(() => enviando = true);
-                    final codigo =
-                        await PessoaRepository.avaliarRecuperacaoSenha(email);
-                    if (!ctx.mounted) return;
-                    Navigator.of(ctx).pop();
-                    if (!context.mounted) return;
-                    final msg = switch (codigo) {
-                      'pendente' =>
-                        'Esta conta ainda não tem senha. Use "Criar conta" com este e-mail para definir uma.',
-                      'sem_auth' || 'smtp_indisponivel' =>
-                        'Recuperação por e-mail não está disponível. Use a senha definida no cadastro para entrar.',
-                      'nao_encontrado' =>
-                        'Não encontramos uma conta com este e-mail. Use "Criar conta" para começar.',
-                      _ =>
-                        'Não foi possível recuperar a senha. Use a senha do cadastro ou "Criar conta".',
-                    };
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(msg)),
-                    );
-                  },
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.roxo),
+                  onPressed: enviando
+                      ? null
+                      : () async {
+                          final email = controller.text.trim();
+                          if (email.isEmpty ||
+                              !email.contains('@') ||
+                              !email.contains('.')) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Por favor, insira um e-mail válido.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          setDialogState(() => enviando = true);
+                          final codigo =
+                              await PessoaRepository.avaliarRecuperacaoSenha(
+                                email,
+                              );
+                          if (!ctx.mounted) return;
+                          Navigator.of(ctx).pop();
+                          if (!context.mounted) return;
+                          final msg = switch (codigo) {
+                            'pendente' =>
+                              'Esta conta ainda não tem senha. Use "Criar conta" com este e-mail para definir uma.',
+                            'sem_auth' || 'smtp_indisponivel' =>
+                              'Recuperação por e-mail não está disponível. Use a senha definida no cadastro para entrar.',
+                            'nao_encontrado' =>
+                              'Não encontramos uma conta com este e-mail. Use "Criar conta" para começar.',
+                            _ =>
+                              'Não foi possível recuperar a senha. Use a senha do cadastro ou "Criar conta".',
+                          };
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(msg)));
+                        },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.roxo,
+                  ),
                   child: enviando
-                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
                       : const Text('Verificar'),
                 ),
               ],
             );
-          }
+          },
         );
       },
     );
@@ -298,9 +337,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Center(
-                        child: Image.asset('assets/logo.png', height: 80),
-                      ),
+                      Center(child: Image.asset('assets/logo.png', height: 80)),
                       const SizedBox(height: 32),
                       const Text(
                         'Bem-vindo de volta',
@@ -326,9 +363,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Text(
                           'E-mail',
                           style: TextStyle(
-                              color: AppColors.roxo,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700),
+                            color: AppColors.roxo,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       TextFormField(
@@ -337,8 +375,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         autofillHints: const [AutofillHints.email],
                         decoration: const InputDecoration(
                           hintText: 'Digite seu e-mail',
-                          prefixIcon: Icon(Icons.mail_outline,
-                              color: AppColors.dourado, size: 20),
+                          prefixIcon: Icon(
+                            Icons.mail_outline,
+                            color: AppColors.dourado,
+                            size: 20,
+                          ),
                         ),
                         validator: (valor) {
                           final email = valor?.trim() ?? '';
@@ -356,9 +397,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Text(
                           'Senha',
                           style: TextStyle(
-                              color: AppColors.roxo,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700),
+                            color: AppColors.roxo,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       TextFormField(
@@ -367,8 +409,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         autofillHints: const [AutofillHints.password],
                         decoration: InputDecoration(
                           hintText: 'Digite sua senha',
-                          prefixIcon: const Icon(Icons.lock_outline,
-                              color: AppColors.dourado, size: 20),
+                          prefixIcon: const Icon(
+                            Icons.lock_outline,
+                            color: AppColors.dourado,
+                            size: 20,
+                          ),
                           suffixIcon: IconButton(
                             tooltip: _ocultarSenha
                                 ? 'Mostrar senha'
@@ -419,7 +464,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                       value: _lembrarDados,
                                       activeColor: AppColors.roxo,
                                       onChanged: (valor) {
-                                        setState(() => _lembrarDados = valor ?? false);
+                                        setState(
+                                          () => _lembrarDados = valor ?? false,
+                                        );
                                       },
                                     ),
                                   ),
@@ -483,8 +530,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             foregroundColor: AppColors.roxo,
                           ),
                           icon: const Icon(Icons.fingerprint, size: 20),
-                          label: const Text('Entrar com biometria',
-                              style: TextStyle(fontWeight: FontWeight.w600)),
+                          label: const Text(
+                            'Entrar com biometria',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
                         ),
                       ],
                       const Divider(height: 28),
@@ -507,8 +556,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.roxo,
                         ),
-                        child: const Text('Ainda não tenho conta',
-                            style: TextStyle(fontWeight: FontWeight.w600)),
+                        child: const Text(
+                          'Ainda não tenho conta',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
                       ),
                     ],
                   ),

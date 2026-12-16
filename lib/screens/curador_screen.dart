@@ -160,21 +160,36 @@ class _CuradorScreenState extends State<CuradorScreen> {
     });
     final mensagens = await _sessaoService.listarMensagens(sessao.id!);
 
-    // Pega a última pergunta do assistente (a próxima a exibir).
-    String? ultimaPergunta;
+    // Retoma a última pergunta ainda sem resposta. Se a última mensagem for
+    // do usuário, gera somente a próxima pergunta usando esse turno.
+    CuradorMensagem? ultimaPergunta;
+    CuradorMensagem? ultimaRespostaUsuario;
     for (var i = mensagens.length - 1; i >= 0; i--) {
-      if (mensagens[i].role == CuradorMensagemRole.assistant) {
-        ultimaPergunta = mensagens[i].conteudo;
-        break;
+      final mensagem = mensagens[i];
+      if (ultimaRespostaUsuario == null &&
+          mensagem.role == CuradorMensagemRole.user) {
+        ultimaRespostaUsuario = mensagem;
       }
+      if (ultimaPergunta == null &&
+          mensagem.role == CuradorMensagemRole.assistant &&
+          (mensagem.tipo == CuradorMensagemTipo.pergunta ||
+              mensagem.tipo == CuradorMensagemTipo.finalizacao)) {
+        ultimaPergunta = mensagem;
+      }
+      if (ultimaPergunta != null && ultimaRespostaUsuario != null) break;
     }
 
     if (!mounted) return;
     setState(() {
       _historico.addAll(mensagens);
-      _perguntaAtual = ultimaPergunta ?? '';
+      _perguntaAtual = ultimaPergunta?.conteudo ?? '';
       _carregandoPergunta = false;
     });
+    if (ultimaRespostaUsuario != null &&
+        (ultimaPergunta == null ||
+            ultimaRespostaUsuario.ordem > ultimaPergunta.ordem)) {
+      await _gerarProximaPergunta(conteudo: ultimaRespostaUsuario.conteudo);
+    }
   }
 
   Future<void> _iniciarNovaSessao() async {
@@ -283,6 +298,11 @@ class _CuradorScreenState extends State<CuradorScreen> {
       conteudo: (conteudo == null || conteudo.isEmpty)
           ? '[INICIO_DA_SESSAO]'
           : conteudo,
+      historico: _historico,
+      contextoInicial: widget.contextoOriginal,
+      pessoas: widget.pessoas ?? _pessoasCarregadas,
+      dataEvento: widget.dataMemoria ?? _dataMemoriaCarregada,
+      categoria: widget.categoria ?? _categoriaCarregada,
     );
 
     if (resposta == null) {
@@ -294,11 +314,38 @@ class _CuradorScreenState extends State<CuradorScreen> {
             (widget.pessoas ?? _pessoasCarregadas ?? const []).isNotEmpty,
         temData: widget.dataMemoria != null,
       );
-      final fallback = widget.complementoMemoriaId != null
-          ? 'Como esse novo momento se conecta com o que você já guardou?'
-          : 'Conte um pouco mais sobre o que você viveu.';
-      final proxima = perguntas.isNotEmpty ? perguntas.first.texto : fallback;
-      _persistirPerguntaIA(proxima, false);
+      final fallbacks = widget.complementoMemoriaId != null
+          ? const [
+              'Como esse novo momento se conecta com o que você já guardou?',
+              'O que mudou desde a lembrança anterior?',
+              'Existe algum detalhe novo que você gostaria de preservar?',
+            ]
+          : const [
+              'Conte um pouco mais sobre o que você viveu.',
+              'Qual detalhe dessa lembrança você não quer esquecer?',
+              'O que essa lembrança representa para você hoje?',
+            ];
+      final usadas = _historico
+          .where((m) => m.role == CuradorMensagemRole.assistant)
+          .map((m) => m.conteudo.trim().toLowerCase())
+          .toSet();
+      final disponivel = perguntas.where(
+        (p) => !usadas.contains(p.texto.trim().toLowerCase()),
+      );
+      final fallbackDisponivel = fallbacks.where(
+        (p) => !usadas.contains(p.toLowerCase()),
+      );
+      if (disponivel.isEmpty && fallbackDisponivel.isEmpty) {
+        await _persistirPerguntaIA(
+          'Obrigado por guardar essa lembrança comigo.',
+          true,
+        );
+        return;
+      }
+      final proxima = disponivel.isNotEmpty
+          ? disponivel.first.texto
+          : fallbackDisponivel.first;
+      await _persistirPerguntaIA(proxima, false);
       return;
     }
 

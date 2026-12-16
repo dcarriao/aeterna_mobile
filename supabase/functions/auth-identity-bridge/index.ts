@@ -66,7 +66,6 @@ Deno.serve(async (req) => {
     .from('pessoas')
     .select('id, auth_user_id, senha_hash, salt, tipo, situacao, falecido')
     .eq('email', email)
-    .eq('tipo', 'humano')
     .is('merged_into_id', null)
     .limit(2);
   if (peopleError || !rows || rows.length > 1) {
@@ -113,6 +112,10 @@ Deno.serve(async (req) => {
     id: number; auth_user_id: string | null; senha_hash: string | null;
     salt: string | null; tipo: string; situacao: string; falecido: boolean;
   };
+  if (person.tipo !== 'humano') {
+    await audit(service, person.id, 'legacy_login', 'rejected', digest, person.auth_user_id, 'generic_failure');
+    return jsonResponse(genericFailure, 401, origin);
+  }
   const hasLegacyCredential = Boolean(person.senha_hash && person.salt);
   if (person.falecido || person.situacao === 'inativo' ||
       (person.situacao !== 'ativo' && hasLegacyCredential)) {

@@ -115,7 +115,8 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
             .invokeMethod<String>('getSharedImage')
             .timeout(const Duration(seconds: 2), onTimeout: () => null);
         print(
-            '[FLUTTER_SHARE] tent=${i + 1}/$tentativas payload=${path != null && path.isNotEmpty} path=$path');
+          '[FLUTTER_SHARE] tent=${i + 1}/$tentativas payload=${path != null && path.isNotEmpty} path=$path',
+        );
         if (path != null && path.isNotEmpty) {
           PushNotificationService.registrarDiagnostico('share: pendencia_lida');
           await _processarImagemCompartilhada(path);
@@ -139,13 +140,15 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
       if (!await file.exists()) {
         print('[FLUTTER_SHARE] arquivo inexistente path=$path');
         PushNotificationService.registrarDiagnostico(
-            'share: arquivo_inexistente');
+          'share: arquivo_inexistente',
+        );
         return;
       }
       final bytes = await file.readAsBytes();
       final filename = path.split('/').last;
       final lower = filename.toLowerCase();
-      final isVideo = lower.endsWith('.mp4') ||
+      final isVideo =
+          lower.endsWith('.mp4') ||
           lower.endsWith('.mov') ||
           lower.endsWith('.avi') ||
           lower.endsWith('.mkv') ||
@@ -156,8 +159,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
         // Navigator ainda não pronto — tenta de novo em breve.
         await Future.delayed(const Duration(milliseconds: 500));
       }
-      final resultado =
-          await _navigatorKey.currentState?.push<Memoria>(
+      final resultado = await _navigatorKey.currentState?.push<Memoria>(
         MaterialPageRoute(
           builder: (_) => NovaMemoriaScreen(
             onSalvar: _service.salvarMemoriaComFoto,
@@ -192,7 +194,9 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
   Future<void> _processarLinkCompartilhamento(Uri uri) async {
     if (uri.scheme == 'aeterna' && uri.host == 'convite') {
       _pendingInviteToken = uri.queryParameters['token'];
-      print('[DeepLink] Convite recebido token_present=${_pendingInviteToken?.isNotEmpty == true}');
+      print(
+        '[DeepLink] Convite recebido token_present=${_pendingInviteToken?.isNotEmpty == true}',
+      );
       _abrirConvitesSeAutenticado();
       return;
     }
@@ -264,17 +268,9 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
 
     int? uid = sessionPessoaId;
     if (uid != null && uid > 0) {
-      // Valida que ainda é pessoa humana (evita sessão corrompida).
-      try {
-        final p = await PessoaRepository.obterPorId(uid);
-        if (p == null || p.isPet) {
-          print('[SESSAO] session_pessoa_id=$uid invalido — limpando');
-          uid = null;
-          await prefs.remove('session_pessoa_id');
-        }
-      } catch (_) {
-        uid = null;
-      }
+      // A identidade foi validada no login e fica persistida localmente. Não
+      // exigir uma consulta de rede a cada abertura: falha transitória não é
+      // logout e a RLS continua protegendo as consultas posteriores.
     }
 
     // Só mapeia session_user_id via _legacy_usuario_id — nunca assume que
@@ -293,7 +289,9 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
           await prefs.setInt('session_pessoa_id', uid);
           await prefs.remove('session_user_id');
         } else {
-          print('[SESSAO] session_user_id=$sessionUserId sem mapeamento — descartando');
+          print(
+            '[SESSAO] session_user_id=$sessionUserId sem mapeamento — descartando',
+          );
           await prefs.remove('session_user_id');
         }
       } catch (_) {
@@ -369,8 +367,7 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
 
   Future<void> _carregarVinculosMemorias() async {
     final vinculos = await PessoaRepository.listarVinculos();
-    final compartilhamentos =
-        await PessoaRepository.listarCompartilhamentos();
+    final compartilhamentos = await PessoaRepository.listarCompartilhamentos();
     final datas = await PessoaRepository.carregarDatasMemorias();
     for (var i = 0; i < _memorias.length; i++) {
       final m = _memorias[i];
@@ -427,9 +424,11 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
           await PessoaRepository.listarMemoriasCompartilhadasComigo();
       print('[SHARED_MEDIA] vinculos_compartilhados=${vinculos.length}');
       final recebidas = await _service.listarMemoriasRecebidas(vinculos);
-      print('[SHARED_MEDIA] recebidas_carregadas=${recebidas.length} '
-          'com_foto=${recebidas.where((m) => m.fotoUrl != null).length} '
-          'com_video=${recebidas.where((m) => m.temVideo).length}');
+      print(
+        '[SHARED_MEDIA] recebidas_carregadas=${recebidas.length} '
+        'com_foto=${recebidas.where((m) => m.fotoUrl != null).length} '
+        'com_video=${recebidas.where((m) => m.temVideo).length}',
+      );
       if (mounted) {
         setState(() {
           _memoriasRecebidas
@@ -513,7 +512,8 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
             fotoUrl: resultado.fotoUrl ?? prev.fotoUrl,
             video: resultado.video ?? prev.video,
             videoUrl: resultado.videoUrl ?? prev.videoUrl,
-            temVideo: resultado.temVideo ||
+            temVideo:
+                resultado.temVideo ||
                 prev.temVideo ||
                 (resultado.videoUrl ?? prev.videoUrl) != null,
             pessoasIds: resultado.pessoasIds ?? prev.pessoasIds,
@@ -555,11 +555,9 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
   }
 
   void _abrirMemoriais(BuildContext context) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => const MemoriaisScreen(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const MemoriaisScreen()));
   }
 
   void _abrirPets(BuildContext context) {
@@ -625,8 +623,8 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
               final prefs = await SharedPreferences.getInstance();
               await prefs.setBool('is_logged_in', false);
               await prefs.remove('session_user_email');
-    await prefs.remove('session_pessoa_id');
-    await prefs.remove('session_user_id');
+              await prefs.remove('session_pessoa_id');
+              await prefs.remove('session_user_id');
               if (mounted) {
                 setState(() {
                   _entrou = false;
@@ -676,7 +674,8 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
     try {
       await AccountInactivityService.instance.registrarAcessoEfetivo();
       final state = await AccountInactivityService.instance.obterEstado();
-      if (mounted) setState(() => _contaCongelada = state?['status'] == 'frozen');
+      if (mounted)
+        setState(() => _contaCongelada = state?['status'] == 'frozen');
     } catch (error) {
       print('[M11] registro de acesso efetivo indisponível: $error');
     }
@@ -695,13 +694,15 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
   }
 
   void _abrirComunidades(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const MinhasComunidadesScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const MinhasComunidadesScreen()));
   }
 
   void _abrirFeedComunidades(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityFeedScreen()));
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const CommunityFeedScreen()));
   }
 
   @override
@@ -724,29 +725,29 @@ class _AeternaAppState extends State<AeternaApp> with WidgetsBindingObserver {
               onComecar: () => setState(() => _mostrarOnboarding = false),
             )
           : _contaCongelada
-              ? const ContaCongeladaScreen()
-              : _entrou
-              ? Builder(
-                  builder: (context) => HomeScreen(
-                    memorias: _memorias,
-                    fotoUrl: _usuarioFotoUrl,
-                    onRegistrar: () => _abrirNovaMemoria(context),
-                    onMinhaHistoria: () => _abrirMinhaHistoria(context),
-                    onAbrirMemoria: (memoria) => _abrirDetalhe(context, memoria),
-                    onPessoas: () => _abrirPessoas(context),
-                    onPets: () => _abrirPets(context),
-                    onTimeline: () => _abrirTimeline(context),
-                    onCompartilhadas: () => _abrirCompartilhadas(context),
-                    onPerfil: () => _abrirPerfil(context),
-                     onMemoriais: () => _abrirMemoriais(context),
-                     onComunidades: () => _abrirComunidades(context),
-                     onFeedComunidades: () => _abrirFeedComunidades(context),
-                    onMemoriaCriada: (memoria) {
-                      setState(() => _memorias.insert(0, memoria));
-                    },
-                  ),
-                )
-              : LoginScreen(onEntrar: _efetuarLogin),
+          ? const ContaCongeladaScreen()
+          : _entrou
+          ? Builder(
+              builder: (context) => HomeScreen(
+                memorias: _memorias,
+                fotoUrl: _usuarioFotoUrl,
+                onRegistrar: () => _abrirNovaMemoria(context),
+                onMinhaHistoria: () => _abrirMinhaHistoria(context),
+                onAbrirMemoria: (memoria) => _abrirDetalhe(context, memoria),
+                onPessoas: () => _abrirPessoas(context),
+                onPets: () => _abrirPets(context),
+                onTimeline: () => _abrirTimeline(context),
+                onCompartilhadas: () => _abrirCompartilhadas(context),
+                onPerfil: () => _abrirPerfil(context),
+                onMemoriais: () => _abrirMemoriais(context),
+                onComunidades: () => _abrirComunidades(context),
+                onFeedComunidades: () => _abrirFeedComunidades(context),
+                onMemoriaCriada: (memoria) {
+                  setState(() => _memorias.insert(0, memoria));
+                },
+              ),
+            )
+          : LoginScreen(onEntrar: _efetuarLogin),
     );
   }
 }

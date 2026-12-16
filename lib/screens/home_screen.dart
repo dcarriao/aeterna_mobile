@@ -116,16 +116,33 @@ class _HomeScreenState extends State<HomeScreen> {
     final sw = Stopwatch()..start();
     print('[PERF] tela=Home inicio=${DateTime.now().toIso8601String()}');
     Future.wait([
-      _carregarSugestoes().catchError((e) => print('[PERF] Home sugestoes ERRO: $e')),
-      _carregarPessoasVivas().catchError((e) => print('[PERF] Home pessoasVivas ERRO: $e')),
-      _carregarMemoriasQuePodemCrescer().catchError((e) => print('[PERF] Home memCrescer ERRO: $e')),
-      _carregarSessaoCurador().catchError((e) => print('[PERF] Home sessaoCurador ERRO: $e')),
-      _carregarConexoesPendentes().catchError((e) => print('[PERF] Home conexoes ERRO: $e')),
-      _carregarMemoriasDoDia().catchError((e) => print('[PERF] Home memDoDia ERRO: $e')),
-      _carregarOportunidadeProativa().catchError((e) => print('[PERF] Home proativo ERRO: $e')),
-      _carregarAvisoPreservacao().catchError((e) => print('[PERF] Home preservacao ERRO: $e')),
-    ]).whenComplete(() =>
-        print('[PERF] tela=Home pronta_em_ms=${sw.elapsedMilliseconds}'));
+      _carregarSugestoes().catchError(
+        (e) => print('[PERF] Home sugestoes ERRO: $e'),
+      ),
+      _carregarPessoasVivas().catchError(
+        (e) => print('[PERF] Home pessoasVivas ERRO: $e'),
+      ),
+      _carregarMemoriasQuePodemCrescer().catchError(
+        (e) => print('[PERF] Home memCrescer ERRO: $e'),
+      ),
+      _carregarSessaoCurador().catchError(
+        (e) => print('[PERF] Home sessaoCurador ERRO: $e'),
+      ),
+      _carregarConexoesPendentes().catchError(
+        (e) => print('[PERF] Home conexoes ERRO: $e'),
+      ),
+      _carregarMemoriasDoDia().catchError(
+        (e) => print('[PERF] Home memDoDia ERRO: $e'),
+      ),
+      _carregarOportunidadeProativa().catchError(
+        (e) => print('[PERF] Home proativo ERRO: $e'),
+      ),
+      _carregarAvisoPreservacao().catchError(
+        (e) => print('[PERF] Home preservacao ERRO: $e'),
+      ),
+    ]).whenComplete(
+      () => print('[PERF] tela=Home pronta_em_ms=${sw.elapsedMilliseconds}'),
+    );
   }
 
   Future<void> _carregarAvisoPreservacao() async {
@@ -152,12 +169,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _abrirTelaConexoes() async {
-    final processou = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => ConexoesDescobertasScreen(
-        memorias: widget.memorias,
-        onAbrirMemoria: (m) => widget.onAbrirMemoria(m),
+    final processou = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ConexoesDescobertasScreen(
+          memorias: widget.memorias,
+          onAbrirMemoria: (m) => widget.onAbrirMemoria(m),
+        ),
       ),
-    ));
+    );
     if (processou == true) _carregarConexoesPendentes();
   }
 
@@ -201,8 +220,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final momento = op.detectedMoment;
     if (momento != null) {
       try {
-        final file =
-            await MomentDetectionService.instance.obterMidiaMaisRecente(momento);
+        final file = await MomentDetectionService.instance
+            .obterMidiaMaisRecente(momento);
         if (file != null) {
           mediaBytes = await file.readAsBytes();
         }
@@ -229,8 +248,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (resultado?.memoriaSalva != null) {
       final salva = resultado!.memoriaSalva!;
       if (momento != null) {
-        CuratorDecisionLogService.instance
-            .atualizarAcaoUsuario(momento.id, 'criou_memoria');
+        CuratorDecisionLogService.instance.atualizarAcaoUsuario(
+          momento.id,
+          'criou_memoria',
+        );
       }
       widget.onMemoriaCriada?.call(salva);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -251,8 +272,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _abrirMemoriaDoDia(MemoriaDoDia m) async {
     final mems = widget.memorias;
     if (mems.isEmpty) return;
-    final encontrada =
-        mems.cast<Memoria?>().firstWhere((x) => x?.id == m.id, orElse: () => null);
+    final encontrada = mems.cast<Memoria?>().firstWhere(
+      (x) => x?.id == m.id,
+      orElse: () => null,
+    );
     if (encontrada != null) {
       widget.onAbrirMemoria(encontrada);
       return;
@@ -263,8 +286,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _continuarMemoriaDoDia(MemoriaDoDia m) async {
     final mems = widget.memorias;
     if (mems.isEmpty) return;
-    final encontrada =
-        mems.cast<Memoria?>().firstWhere((x) => x?.id == m.id, orElse: () => null);
+    final encontrada = mems.cast<Memoria?>().firstWhere(
+      (x) => x?.id == m.id,
+      orElse: () => null,
+    );
     if (encontrada == null || encontrada.id == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -349,8 +374,9 @@ class _HomeScreenState extends State<HomeScreen> {
     // familiar. Contagem = memórias que ELES publicaram (ownership).
     final resultadosPV = await Future.wait([
       PessoaRepository.listar(),
-      PessoaRelacionamentoService.instance
-          .listarRelacionamentos(PessoaRepository.usuarioId),
+      PessoaRelacionamentoService.instance.listarRelacionamentos(
+        PessoaRepository.usuarioId,
+      ),
     ]);
     final todas = resultadosPV[0] as List<Pessoa>;
     final rels = resultadosPV[1] as List<OutraPessoaNaFamilia>;
@@ -364,34 +390,43 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final elegiveis = todas
-        .where((p) =>
-            p.id != PessoaRepository.usuarioId &&
-            p.isHumano &&
-            !p.falecido &&
-            p.situacao == 'ativo')
+        .where(
+          (p) =>
+              p.id != PessoaRepository.usuarioId &&
+              p.isHumano &&
+              !p.falecido &&
+              p.situacao == 'ativo',
+        )
         .toList();
     elegiveis.sort((a, b) {
       // Só rótulos do grafo da sessão — nunca pessoas.parentesco (criador).
       final pa = _prioridadePessoaImportante(
-          tipoPorId[a.id] ?? '', parentescoMap[a.id] ?? '');
+        tipoPorId[a.id] ?? '',
+        parentescoMap[a.id] ?? '',
+      );
       final pb = _prioridadePessoaImportante(
-          tipoPorId[b.id] ?? '', parentescoMap[b.id] ?? '');
+        tipoPorId[b.id] ?? '',
+        parentescoMap[b.id] ?? '',
+      );
       if (pa != pb) return pa.compareTo(pb);
       return a.nome.toLowerCase().compareTo(b.nome.toLowerCase());
     });
 
     final top = elegiveis.take(6).toList();
-    final counts =
-        await PessoaRepository.contarMemoriasPublicadas(top.map((p) => p.id));
+    final counts = await PessoaRepository.contarMemoriasPublicadas(
+      top.map((p) => p.id),
+    );
     final pessoas = top
-        .map((p) => PessoaVivaResumo(
-              id: p.id,
-              nome: p.nome,
-              parentesco: parentescoMap[p.id] ?? '',
-              fotoUrl: p.fotoUrl,
-              ultimaInteracao: null,
-              totalEventos: counts[p.id] ?? 0,
-            ))
+        .map(
+          (p) => PessoaVivaResumo(
+            id: p.id,
+            nome: p.nome,
+            parentesco: parentescoMap[p.id] ?? '',
+            fotoUrl: p.fotoUrl,
+            ultimaInteracao: null,
+            totalEventos: counts[p.id] ?? 0,
+          ),
+        )
         .toList();
 
     if (mounted) {
@@ -404,8 +439,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // se HOJE é aniversário de uma memória (tempo juntos).
     final resultado = <int, int>{};
     for (final p in pessoas) {
-      final r =
-          await PessoaTimelineService.instance.calcularAniversario(p.id);
+      final r = await PessoaTimelineService.instance.calcularAniversario(p.id);
       if (r.anos != null) {
         resultado[p.id] = r.anos!;
       }
@@ -421,8 +455,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _carregarMemoriasQuePodemCrescer() async {
     setState(() => _carregandoCrescer = true);
-    final memorias =
-        await MemoryGrowthInvitationService.instance.listarParaHome(limite: 3);
+    final memorias = await MemoryGrowthInvitationService.instance
+        .listarParaHome(limite: 3);
     if (mounted) {
       setState(() {
         _memoriasQuePodemCrescer = memorias;
@@ -442,11 +476,13 @@ class _HomeScreenState extends State<HomeScreen> {
   // sprint (não há área secundária ainda).
   Future<void> _carregarSugestoes() async {
     if (mounted) setState(() => _carregandoSugestoes = true);
-    final todos = await MomentDetectionService.instance.obterMomentosDetectados();
+    final todos = await MomentDetectionService.instance
+        .obterMomentosDetectados();
 
     final qualificados = <DetectedMoment>[];
     for (final momento in todos) {
-      final score = await CuratorInvitationScoringService.instance.calcularScore(momento);
+      final score = await CuratorInvitationScoringService.instance
+          .calcularScore(momento);
       await CuratorDecisionLogService.instance.registrarDecisao(
         momento: momento,
         score: score,
@@ -466,22 +502,29 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _iniciarCriacaoMemoriaComGrupo(DetectedMoment momento) {
-    CuratorDecisionLogService.instance.atualizarAcaoUsuario(momento.id, 'abriu');
-    Navigator.of(context).push<Memoria>(
-      MaterialPageRoute(
-        builder: (_) => NovaMemoriaScreen(
-          onSalvar: SupabaseService.instance.salvarMemoriaComFoto,
-          sugestaoMomento: momento,
-        ),
-      ),
-    ).then((resultado) {
-      if (resultado is Memoria) {
-        CuratorDecisionLogService.instance
-            .atualizarAcaoUsuario(momento.id, 'criou_memoria');
-        widget.onMemoriaCriada?.call(resultado);
-      }
-      _carregarSugestoes();
-    });
+    CuratorDecisionLogService.instance.atualizarAcaoUsuario(
+      momento.id,
+      'abriu',
+    );
+    Navigator.of(context)
+        .push<Memoria>(
+          MaterialPageRoute(
+            builder: (_) => NovaMemoriaScreen(
+              onSalvar: SupabaseService.instance.salvarMemoriaComFoto,
+              sugestaoMomento: momento,
+            ),
+          ),
+        )
+        .then((resultado) {
+          if (resultado is Memoria) {
+            CuratorDecisionLogService.instance.atualizarAcaoUsuario(
+              momento.id,
+              'criou_memoria',
+            );
+            widget.onMemoriaCriada?.call(resultado);
+          }
+          _carregarSugestoes();
+        });
   }
 
   @override
@@ -499,26 +542,31 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(
               children: [
                 _NavItem(
-                    icon: Icons.people_outline,
-                    label: 'Pessoas',
-                    onTap: widget.onPessoas),
+                  icon: Icons.people_outline,
+                  label: 'Pessoas',
+                  onTap: widget.onPessoas,
+                ),
                 // S.9.3.2 — Pets com a mesma visibilidade de Pessoas
                 _NavItem(
-                    icon: Icons.pets_outlined,
-                    label: 'Pets',
-                    onTap: widget.onPets),
+                  icon: Icons.pets_outlined,
+                  label: 'Pets',
+                  onTap: widget.onPets,
+                ),
                 _NavItem(
-                    icon: Icons.timeline_outlined,
-                    label: 'Timeline',
-                    onTap: widget.onTimeline),
+                  icon: Icons.timeline_outlined,
+                  label: 'Timeline',
+                  onTap: widget.onTimeline,
+                ),
                 _NavItem(
-                    icon: Icons.favorite_outline,
-                    label: 'Memoriais',
-                    onTap: widget.onMemoriais),
+                  icon: Icons.favorite_outline,
+                  label: 'Memoriais',
+                  onTap: widget.onMemoriais,
+                ),
                 _NavItem(
-                    icon: Icons.share_outlined,
-                    label: 'Compartilhadas',
-                    onTap: widget.onCompartilhadas),
+                  icon: Icons.share_outlined,
+                  label: 'Compartilhadas',
+                  onTap: widget.onCompartilhadas,
+                ),
               ],
             ),
           ),
@@ -531,69 +579,21 @@ class _HomeScreenState extends State<HomeScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Image.asset('assets/logo.png', height: 72),
-                    Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Comunidades',
-                          onPressed: widget.onComunidades,
-                          icon: const Icon(Icons.groups_outlined,
-                              color: AppColors.dourado, size: 22),
-                        ),
-                        IconButton(
-                          tooltip: 'Feed das comunidades',
-                          onPressed: widget.onFeedComunidades,
-                          icon: const Icon(Icons.dynamic_feed_outlined,
-                              color: AppColors.dourado, size: 22),
-                        ),
-                        IconButton(
-                          tooltip: 'Mapa da Vida',
-                          onPressed: _abrirMapaVida,
-                          icon: const Icon(Icons.timeline,
-                              color: AppColors.dourado, size: 22),
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                    ),
-                    MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        onTap: widget.onPerfil,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0EAF5),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppColors.borda),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: widget.fotoUrl != null && widget.fotoUrl!.isNotEmpty
-                              ? RemoteFoto.avatar(
-                                  url: widget.fotoUrl!,
-                                  size: 40,
-                                  errorBuilder: (_, __, ___) => const Icon(
-                                    Icons.person_outline,
-                                    color: AppColors.roxo,
-                                    size: 20,
-                                  ),
-                                )
-                              : const Icon(Icons.person_outline,
-                                  color: AppColors.roxo, size: 20),
-                        ),
-                      ),
-                    ),
-                  ],
+                _HomeHeader(
+                  fotoUrl: widget.fotoUrl,
+                  onComunidades: widget.onComunidades,
+                  onFeedComunidades: widget.onFeedComunidades,
+                  onMapa: _abrirMapaVida,
+                  onPerfil: widget.onPerfil,
                 ),
 
                 if (_preservationNotice != null) ...[
                   const SizedBox(height: 16),
                   BillingPreservationBanner(
                     notice: _preservationNotice!,
-                    onOpen: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BillingScreen())),
+                    onOpen: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const BillingScreen()),
+                    ),
                   ),
                 ],
 
@@ -608,17 +608,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
 
                 // Sprint N — Curador Proativo Inteligente
-                if (!_carregandoProativo &&
-                    _proactiveOpportunity != null) ...[
+                if (!_carregandoProativo && _proactiveOpportunity != null) ...[
                   const SizedBox(height: 16),
                   ProactiveOpportunityCard(
                     opportunity: _proactiveOpportunity!,
-                    onTransformar: () =>
-                        _transformarOportunidadeProativa(
-                            _proactiveOpportunity!),
+                    onTransformar: () => _transformarOportunidadeProativa(
+                      _proactiveOpportunity!,
+                    ),
                     onDispensar: () =>
-                        _dispensarOportunidadeProativa(
-                            _proactiveOpportunity!),
+                        _dispensarOportunidadeProativa(_proactiveOpportunity!),
                   ),
                 ],
 
@@ -632,7 +630,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 16),
                   _buildBannerConvite(_sugestoes.first),
                 ],
-                
+
                 // Card de Sugestões de Mídia Proativas
                 // Só mostra quando não há oportunidade proativa com mídia (evita
                 // duplicação do mesmo conteúdo na Home).
@@ -733,8 +731,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     (item) => MemoriaPodeCrescerCard(
                       item: item,
                       onAbrirMemoria: (id) => _abrirMemoriaPorId(id),
-                      onAbrirCurador: () =>
-                          _abrirCuradorComplemento(item),
+                      onAbrirCurador: () => _abrirCuradorComplemento(item),
                       onDispensar: () =>
                           _dispensarMemoriaCrescer(item.memoria.memoriaId),
                     ),
@@ -766,11 +763,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
-                  ..._memoriasDoDia.take(3).map((m) => MemoriaDoDiaCard(
-                        item: m,
-                        onRelembrar: () => _abrirMemoriaDoDia(m),
-                        onContinuar: () => _continuarMemoriaDoDia(m),
-                      )),
+                  ..._memoriasDoDia
+                      .take(3)
+                      .map(
+                        (m) => MemoriaDoDiaCard(
+                          item: m,
+                          onRelembrar: () => _abrirMemoriaDoDia(m),
+                          onContinuar: () => _continuarMemoriaDoDia(m),
+                        ),
+                      ),
                 ],
 
                 // SPRINT K — Conexões descobertas
@@ -821,18 +822,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Suas memórias',
-                              style: TextStyle(
-                                  color: AppColors.roxo,
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w800)),
+                          const Text(
+                            'Suas memórias',
+                            style: TextStyle(
+                              color: AppColors.roxo,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             widget.memorias.isEmpty
                                 ? 'Nenhuma ainda'
                                 : '${widget.memorias.length} ${widget.memorias.length == 1 ? 'registro' : 'registros'}',
                             style: const TextStyle(
-                                color: Color(0xFF9B949D), fontSize: 14),
+                              color: Color(0xFF9B949D),
+                              fontSize: 14,
+                            ),
                           ),
                         ],
                       ),
@@ -846,11 +852,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         minimumSize: const Size(0, 46),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 18, vertical: 12),
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                         textStyle: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w700),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('Nova memória'),
@@ -877,15 +888,21 @@ class _HomeScreenState extends State<HomeScreen> {
                         alignment: Alignment.centerRight,
                         child: TextButton.icon(
                           onPressed: widget.onMinhaHistoria,
-                          icon: const Text('Ver todas as memórias',
-                              style: TextStyle(
-                                  color: AppColors.roxo,
-                                  fontWeight: FontWeight.w600)),
-                          label: const Icon(Icons.arrow_forward,
-                              size: 18, color: AppColors.roxo),
+                          icon: const Text(
+                            'Ver todas as memórias',
+                            style: TextStyle(
+                              color: AppColors.roxo,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          label: const Icon(
+                            Icons.arrow_forward,
+                            size: 18,
+                            color: AppColors.roxo,
+                          ),
                         ),
+                      ),
                     ),
-                  ),
                 ],
               ],
             ),
@@ -897,25 +914,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildBannerConvite(DetectedMoment pending) {
     final hasVideos = pending.quantidadeVideos > 0;
-    
+
     final hoje = DateTime.now();
     final ontem = hoje.subtract(const Duration(days: 1));
     String diaStr;
-    if (pending.inicio.year == hoje.year && pending.inicio.month == hoje.month && pending.inicio.day == hoje.day) {
+    if (pending.inicio.year == hoje.year &&
+        pending.inicio.month == hoje.month &&
+        pending.inicio.day == hoje.day) {
       diaStr = 'hoje';
-    } else if (pending.inicio.year == ontem.year && pending.inicio.month == ontem.month && pending.inicio.day == ontem.day) {
+    } else if (pending.inicio.year == ontem.year &&
+        pending.inicio.month == ontem.month &&
+        pending.inicio.day == ontem.day) {
       diaStr = 'ontem';
     } else {
-      diaStr = '${pending.inicio.day.toString().padLeft(2, '0')}/${pending.inicio.month.toString().padLeft(2, '0')}';
+      diaStr =
+          '${pending.inicio.day.toString().padLeft(2, '0')}/${pending.inicio.month.toString().padLeft(2, '0')}';
     }
-    final horaStr = '${pending.inicio.hour.toString().padLeft(2, '0')}:${pending.inicio.minute.toString().padLeft(2, '0')}';
+    final horaStr =
+        '${pending.inicio.hour.toString().padLeft(2, '0')}:${pending.inicio.minute.toString().padLeft(2, '0')}';
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFFF9F6F0),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.dourado.withOpacity(0.3), width: 1.5),
+        border: Border.all(
+          color: AppColors.dourado.withOpacity(0.3),
+          width: 1.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -940,7 +966,9 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Icon(
-                hasVideos ? Icons.videocam_outlined : Icons.photo_library_outlined,
+                hasVideos
+                    ? Icons.videocam_outlined
+                    : Icons.photo_library_outlined,
                 size: 16,
                 color: AppColors.roxo,
               ),
@@ -961,8 +989,12 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               TextButton(
                 onPressed: () {
-                  CuratorInvitationScoringService.instance.registrarMomentoIgnorado(pending.id);
-                  CuratorDecisionLogService.instance.atualizarAcaoUsuario(pending.id, 'ignorou');
+                  CuratorInvitationScoringService.instance
+                      .registrarMomentoIgnorado(pending.id);
+                  CuratorDecisionLogService.instance.atualizarAcaoUsuario(
+                    pending.id,
+                    'ignorou',
+                  );
                   setState(() {
                     _esconderBanner = true;
                   });
@@ -970,7 +1002,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFF7A7280),
                 ),
-                child: const Text('Agora não', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'Agora não',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
               const SizedBox(width: 12),
               FilledButton(
@@ -982,7 +1017,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: const Text('Criar memória', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'Criar memória',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -1009,10 +1047,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: Row(
               children: [
-                PessoaAvatar(
-                  radius: 24,
-                  fotoUrl: p.fotoUrl,
-                ),
+                PessoaAvatar(radius: 24, fotoUrl: p.fotoUrl),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1067,11 +1102,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final pessoaFinal = encontrada.isNotEmpty
         ? encontrada.first
         : await PessoaRepository.obterPorId(resumo.id) ??
-            Pessoa(
-              id: resumo.id,
-              nome: resumo.nome,
-              parentesco: resumo.parentesco,
-            );
+              Pessoa(
+                id: resumo.id,
+                nome: resumo.nome,
+                parentesco: resumo.parentesco,
+              );
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => PessoaDetalheScreen(
@@ -1145,9 +1180,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await SupabaseService.instance.salvarContribuicao(contrib);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Complemento adicionado à história.'),
-          ),
+          const SnackBar(content: Text('Complemento adicionado à história.')),
         );
         _carregarMemoriasQuePodemCrescer();
       }
@@ -1197,9 +1230,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFFF9F6F0),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.dourado.withValues(alpha: 0.4),
-        ),
+        border: Border.all(color: AppColors.dourado.withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
@@ -1259,8 +1290,10 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
-        title: const Text('Descartar conversa?',
-            style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Descartar conversa?',
+          style: TextStyle(color: AppColors.roxo, fontWeight: FontWeight.bold),
+        ),
         content: const Text(
           'A conversa atual do Curador será apagada. Você pode começar uma nova quando quiser.',
           style: TextStyle(color: Color(0xFF625B67), fontSize: 14),
@@ -1268,8 +1301,10 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar',
-                style: TextStyle(color: Color(0xFF7A7280))),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: Color(0xFF7A7280)),
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -1327,25 +1362,32 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           if (legendas.isNotEmpty) ...[
             const SizedBox(height: 6),
-            ...legendas.take(3).map((s) => Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.check_circle_outline,
-                          size: 12, color: AppColors.verdeApoio),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          s,
-                          style: const TextStyle(
-                            color: Color(0xFF7A7280),
-                            fontSize: 12,
+            ...legendas
+                .take(3)
+                .map(
+                  (s) => Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.check_circle_outline,
+                          size: 12,
+                          color: AppColors.verdeApoio,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            s,
+                            style: const TextStyle(
+                              color: Color(0xFF7A7280),
+                              fontSize: 12,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                )),
+                ),
           ],
           const SizedBox(height: 8),
           Row(
@@ -1384,16 +1426,114 @@ class _HomeScreenState extends State<HomeScreen> {
                   backgroundColor: AppColors.roxo,
                   foregroundColor: Colors.white,
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                 ),
                 icon: const Icon(Icons.check, size: 14),
-                label: const Text('Conectar',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                label: const Text(
+                  'Conectar',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                ),
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({
+    required this.fotoUrl,
+    required this.onComunidades,
+    required this.onFeedComunidades,
+    required this.onMapa,
+    required this.onPerfil,
+  });
+
+  final String? fotoUrl;
+  final VoidCallback onComunidades;
+  final VoidCallback onFeedComunidades;
+  final VoidCallback onMapa;
+  final VoidCallback onPerfil;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Flexible(
+          child: Image.asset(
+            'assets/logo.png',
+            width: 122,
+            height: 48,
+            fit: BoxFit.contain,
+          ),
+        ),
+        const Spacer(),
+        IconButton(
+          constraints: const BoxConstraints.tightFor(width: 34, height: 38),
+          padding: EdgeInsets.zero,
+          tooltip: 'Comunidades',
+          onPressed: onComunidades,
+          icon: const Icon(
+            Icons.groups_outlined,
+            color: AppColors.dourado,
+            size: 20,
+          ),
+        ),
+        IconButton(
+          constraints: const BoxConstraints.tightFor(width: 34, height: 38),
+          padding: EdgeInsets.zero,
+          tooltip: 'Feed das comunidades',
+          onPressed: onFeedComunidades,
+          icon: const Icon(
+            Icons.dynamic_feed_outlined,
+            color: AppColors.dourado,
+            size: 20,
+          ),
+        ),
+        IconButton(
+          constraints: const BoxConstraints.tightFor(width: 34, height: 38),
+          padding: EdgeInsets.zero,
+          tooltip: 'Mapa da Vida',
+          onPressed: onMapa,
+          icon: const Icon(Icons.timeline, color: AppColors.dourado, size: 20),
+        ),
+        const SizedBox(width: 2),
+        SizedBox(
+          width: 38,
+          height: 38,
+          child: GestureDetector(
+            onTap: onPerfil,
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0EAF5),
+                borderRadius: BorderRadius.circular(19),
+                border: Border.all(color: AppColors.borda),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: fotoUrl != null && fotoUrl!.isNotEmpty
+                  ? RemoteFoto.avatar(
+                      url: fotoUrl!,
+                      size: 38,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.person_outline,
+                        color: AppColors.roxo,
+                        size: 19,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.person_outline,
+                      color: AppColors.roxo,
+                      size: 19,
+                    ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1415,26 +1555,29 @@ class _NavItem extends StatelessWidget {
     // encolhe em vez de cortar, espaçamento uniforme.
     return Expanded(
       child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: AppColors.roxo, size: 22),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: AppColors.roxo, size: 22),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
                   style: const TextStyle(
-                      color: AppColors.roxo,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600)),
-            ),
-          ],
+                    color: AppColors.roxo,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -1462,22 +1605,31 @@ class _EstadoVazio extends StatelessWidget {
               color: Color(0x26D4A84F),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.auto_stories_outlined,
-                size: 32, color: AppColors.dourado),
+            child: const Icon(
+              Icons.auto_stories_outlined,
+              size: 32,
+              color: AppColors.dourado,
+            ),
           ),
           const SizedBox(height: 20),
-          const Text('Sua história começa aqui',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: AppColors.roxo,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800)),
+          const Text(
+            'Sua história começa aqui',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.roxo,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: 8),
           const Text(
             'Registre sua primeira memória e comece a preservar\nmomentos importantes para sua família.',
             textAlign: TextAlign.center,
-            style:
-                TextStyle(color: Color(0xFF7A7280), fontSize: 14, height: 1.5),
+            style: TextStyle(
+              color: Color(0xFF7A7280),
+              fontSize: 14,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
@@ -1487,10 +1639,10 @@ class _EstadoVazio extends StatelessWidget {
               foregroundColor: Colors.white,
               minimumSize: const Size(0, 46),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
             icon: const Icon(Icons.add_a_photo_outlined, size: 18),
             label: const Text('Criar primeira memória'),

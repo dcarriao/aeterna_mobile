@@ -215,6 +215,29 @@ class SupabaseService {
         .select('id')
         .eq('memorial_id', memorialId);
     ids.addAll(legadas.map<int>((row) => (row['id'] as num).toInt()));
+
+    // Leitura compatível com memórias antigas: a participação formal de uma
+    // pessoa vinculada ao Memorial também integra suas lembranças, sem criar
+    // vínculo novo nem ampliar permissões.
+    final pessoasVinculadas = await _client
+        .from('memorial_pessoas')
+        .select('pessoa_id')
+        .eq('memorial_id', memorialId);
+    final pessoaIds = pessoasVinculadas
+        .map<int>((row) => (row['pessoa_id'] as num).toInt())
+        .toSet()
+        .toList();
+    if (pessoaIds.isNotEmpty) {
+      final participacoes = await _client
+          .from('conteudo_permissoes')
+          .select('conteudo_id')
+          .eq('tipo_conteudo', 'memoria')
+          .eq('papel', 'participante')
+          .inFilter('pessoa_id', pessoaIds);
+      ids.addAll(
+        participacoes.map<int>((row) => (row['conteudo_id'] as num).toInt()),
+      );
+    }
     return ids;
   }
 

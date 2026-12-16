@@ -7,7 +7,8 @@ import '../models/pessoa.dart';
 
 import '../curador/perguntas.dart';
 import '../models/curador_resposta_ia.dart';
-import '../models/curador_sessao.dart' show CuradorMensagemTipo;
+import '../models/curador_sessao.dart'
+    show CuradorMensagem, CuradorMensagemTipo;
 import '../models/curador_turno_result.dart';
 import '../models/memorial_biography_proposal.dart';
 
@@ -39,7 +40,11 @@ class LegacyCuratorService {
       PessoaRepository.supabaseClient.auth.currentSession?.accessToken ?? '';
 
   static const _baseUrl =
-      '${String.fromEnvironment('SUPABASE_URL')}/functions/v1/curator-ai';
+      String.fromEnvironment(
+        'SUPABASE_URL',
+        defaultValue: 'https://zfpvfljmnlgsqiqdxmka.supabase.co',
+      ) +
+      '/functions/v1/curator-ai';
 
   static Future<void> initialize() async {
     if (!instance.isConfigured) return;
@@ -822,6 +827,12 @@ class LegacyCuratorService {
     required String operationKey,
     required String conteudo,
     String operationMode = 'question',
+    List<CuradorMensagem>? historico,
+    String? contextoInicial,
+    String? contextoAtual,
+    List<Map<String, String>>? pessoas,
+    DateTime? dataEvento,
+    String? categoria,
   }) async {
     if (!isConfigured) return null;
     try {
@@ -838,25 +849,51 @@ class LegacyCuratorService {
               'operation_key': operationKey,
               'content': conteudo,
               'operation_mode': operationMode,
+              if (contextoInicial != null) 'contexto_inicial': contextoInicial,
+              if (contextoAtual != null) 'contexto_atual': contextoAtual,
+              if (pessoas != null) 'pessoas': pessoas,
+              if (dataEvento != null)
+                'data_evento': dataEvento.toIso8601String(),
+              if (categoria != null) 'categoria': categoria,
+              if (historico != null)
+                'historico': historico
+                    .map(
+                      (m) => {
+                        'role': m.role.valor,
+                        'content': m.conteudo,
+                        'tipo': m.tipo?.name,
+                      },
+                    )
+                    .toList(),
             }),
           )
           .timeout(const Duration(seconds: 30));
       if (response.statusCode != 200) return null;
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final raw = data['raw_response'];
-      if (raw is String && raw.trim().isNotEmpty) {
-        return CuradorTurnoResult.fromJson(
-          jsonDecode(raw) as Map<String, dynamic>,
-        );
-      }
-      final responseText = data['response'];
-      if (responseText is String && responseText.trim().isNotEmpty) {
-        return CuradorTurnoResult.fromJson({'resposta': responseText});
-      }
+      final payload =
+          _normalizarResposta(data['raw_response']) ??
+          _normalizarResposta(data['response']) ??
+          _normalizarResposta(data['content']);
+      if (payload != null) return CuradorTurnoResult.fromJson(payload);
     } catch (_) {
       return null;
     }
     return null;
+  }
+
+  Map<String, dynamic>? _normalizarResposta(dynamic value) {
+    if (value is Map) return Map<String, dynamic>.from(value);
+    if (value is! String || value.trim().isEmpty) return null;
+    final texto = value.trim();
+    if (!texto.startsWith('{')) return {'resposta': texto};
+    try {
+      final decoded = jsonDecode(texto);
+      return decoded is Map
+          ? Map<String, dynamic>.from(decoded)
+          : {'resposta': texto};
+    } catch (_) {
+      return {'resposta': texto};
+    }
   }
 
   List<String> _parseToStringList(dynamic value) {

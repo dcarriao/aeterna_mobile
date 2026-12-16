@@ -10,7 +10,8 @@ void main() {
       'lacunas': ['Ainda falta saber o significado do encontro.'],
       'duplicidades': [],
       'contradicoes': ['A data diverge de uma lembrança anterior.'],
-      'proposta_biografica': 'A família se reunia ao redor da mesa aos domingos.',
+      'proposta_biografica':
+          'A família se reunia ao redor da mesa aos domingos.',
       'evidencias': 'Relato do colaborador no turno atual.',
       'fontes': ['turno:3', 'autor:pessoa'],
     });
@@ -38,5 +39,20 @@ void main() {
     expect(proposal.status, 'esclarecimento_solicitado');
     expect(proposal.fontes, ['turno:4']);
     expect(proposal.esclarecimento, 'Qual era o local?');
+  });
+
+  test('renders serialized curator JSON as narrative text', () {
+    expect(
+      CuradorTurnoResult.textoLegivel(
+        '{"resposta":"Eu me senti muito bem naquele momento.","fontes":["turno:3"]}',
+      ),
+      'Eu me senti muito bem naquele momento.',
+    );
+    expect(
+      CuradorTurnoResult.textoLegivel(
+        '{"proposta_biografica":"Trecho factual."}',
+      ),
+      'Trecho factual.',
+    );
   });
 }
